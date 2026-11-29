@@ -321,6 +321,54 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "تحديد يدوي (دقائق):",
+                                color = KararColors.TextMuted,
+                                fontSize = 11.sp
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(KararColors.CardSoft)
+                                        .border(1.dp, KararColors.Border, CircleShape)
+                                        .clickable {
+                                            state.update { it.copy(liveLeadMinutes = (it.liveLeadMinutes - 1).coerceAtLeast(0)) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("−", color = KararColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(
+                                    text = if (settings.liveLeadMinutes == 0) "دائماً" else "${settings.liveLeadMinutes} د",
+                                    color = KararColors.Gold,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(KararColors.CardSoft)
+                                        .border(1.dp, KararColors.Border, CircleShape)
+                                        .clickable {
+                                            state.update { it.copy(liveLeadMinutes = (it.liveLeadMinutes + 1).coerceAtMost(240)) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("+", color = KararColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
                 PrayerSelectionCard(
