@@ -75,7 +75,7 @@ object NotificationDesign {
         // Palette من تدرّج السماء نفسه ⇒ صبغ كامل بطاقة النظام (إخفاء أي حواف بيضاء/سوداء)
         val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds)
 
-        return NotificationCompat.Builder(context, NotificationChannels.LIVE)
+        val builder = NotificationCompat.Builder(context, NotificationChannels.LIVE)
             .setSmallIcon(R.drawable.ic_notif_small)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(compactViews)
@@ -89,7 +89,12 @@ object NotificationDesign {
             .setColorized(true)
             .setContentIntent(contentIntent(context))
             .setDeleteIntent(liveDismissIntent(context))
-            .build()
+
+        // دعم الإشعارات الحية المرقّاة (Live Updates / Now Bar) في أندرويد 16+ (API 36+) وسامسونج One UI 7+
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            runCatching { builder.setRequestPromotedOngoing(true) }
+        }
+        return builder.build()
     }
 
     private fun liveViews(
