@@ -776,7 +776,7 @@ private fun SettingsHero(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeroAction(
-                text = if (state.locating) "جارٍ…" else "موقعي",
+                text = if (state.locatingGps) "جارٍ…" else "موقعي",
                 icon = Icons.Filled.MyLocation,
                 color = KararColors.Mint,
                 container = Color(0x1A34D399),
@@ -785,7 +785,7 @@ private fun SettingsHero(
                 onClick = onGps
             )
             HeroAction(
-                text = "مدينتي (IP)",
+                text = if (state.locatingIp) "جارٍ…" else "مدينتي (IP)",
                 icon = Icons.Filled.Public,
                 color = KararColors.Violet,
                 container = Color(0x1A6366F1),

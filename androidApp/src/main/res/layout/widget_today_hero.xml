@@ -12,10 +12,11 @@
     android:layout_height="match_parent"
     android:minWidth="180dp"
     android:layoutDirection="rtl"
-    android:gravity="center"
+    android:gravity="center_horizontal|top"
     android:orientation="vertical"
-    android:paddingStart="4dp"
-    android:paddingEnd="4dp">
+    android:paddingStart="6dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="6dp">
 
     <!-- الكشيدة: رمضـ + رقم اليوم + ـان بخط Reem Kufi -->
     <LinearLayout

@@ -54,8 +54,14 @@ class AppKernel {
     var cityCount: Int = 0
         private set
 
-    var locating: Boolean = false
+    var locatingGps: Boolean = false
         private set
+
+    var locatingIp: Boolean = false
+        private set
+
+    val locating: Boolean
+        get() = locatingGps || locatingIp
 
     var lastLocationError: String? = null
         private set
@@ -180,8 +186,8 @@ class AppKernel {
 
     /** تحديد الموقع عبر GPS ثم مطابقة أقرب مدينة من القاعدة الأوفلاين */
     suspend fun detectLocation() {
-        if (locating) return
-        locating = true
+        if (locatingGps) return
+        locatingGps = true
         lastLocationError = null
         locationServiceDisabled = false
         notifyStateChanged()
@@ -225,7 +231,7 @@ class AppKernel {
                 reportLocationError("لم تُطابَق المدينة من القاعدة الأوفلاين")
             }
         } finally {
-            locating = false
+            locatingGps = false
             notifyStateChanged()
         }
     }
@@ -236,8 +242,8 @@ class AppKernel {
      * من أقرب مدينة أوفلاين إن كانت قريبة (≤ 80 كم).
      */
     suspend fun detectLocationByIp() {
-        if (locating) return
-        locating = true
+        if (locatingIp) return
+        locatingIp = true
         lastLocationError = null
         notifyStateChanged()
         try {
@@ -266,7 +272,7 @@ class AppKernel {
             }
             showToast("تم تحديد الموقع عبر IP: $cityName", ToastKind.LOCATION)
         } finally {
-            locating = false
+            locatingIp = false
             notifyStateChanged()
         }
     }

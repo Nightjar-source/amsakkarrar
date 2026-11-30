@@ -34,6 +34,12 @@ class AppState {
     var locating by mutableStateOf(kernel.locating)
         private set
 
+    var locatingGps by mutableStateOf(kernel.locatingGps)
+        private set
+
+    var locatingIp by mutableStateOf(kernel.locatingIp)
+        private set
+
     var lastLocationError by mutableStateOf(kernel.lastLocationError)
         private set
 
@@ -60,6 +66,8 @@ class AppState {
         nearby = kernel.nearby
         cityCount = kernel.cityCount
         locating = kernel.locating
+        locatingGps = kernel.locatingGps
+        locatingIp = kernel.locatingIp
         lastLocationError = kernel.lastLocationError
         jinanReady = kernel.jinanReady
         locationServiceDisabled = kernel.locationServiceDisabled

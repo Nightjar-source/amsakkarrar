@@ -1234,13 +1234,16 @@ private fun ToastPill(
 
     Box(
         modifier = Modifier
-            .widthIn(max = 340.dp)
-            .fillMaxWidth()
-            .graphicsLayer { translationX = animatedOffsetX }
-            .pointerInput(Unit) {
+            .widthIn(min = 120.dp, max = 330.dp)
+            .graphicsLayer {
+                translationX = animatedOffsetX
+                alpha = (1f - kotlin.math.abs(animatedOffsetX) / 480f).coerceIn(0f, 1f)
+            }
+            .pointerInput(message.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
-                        if (kotlin.math.abs(offsetX) > 180f) {
+                        if (kotlin.math.abs(offsetX) > 120f) {
+                            offsetX = if (offsetX > 0f) 900f else -900f
                             onDismiss()
                         } else {
                             offsetX = 0f
@@ -1256,7 +1259,7 @@ private fun ToastPill(
             .background(pillColor)
             .border(1.dp, KararColors.Teal.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
             .shadow(10.dp, RoundedCornerShape(20.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1264,7 +1267,7 @@ private fun ToastPill(
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(tint.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
@@ -1273,7 +1276,7 @@ private fun ToastPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
             Text(
@@ -1284,7 +1287,7 @@ private fun ToastPill(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (!message.actionLabel.isNullOrBlank()) {
                 Box(
@@ -1302,16 +1305,6 @@ private fun ToastPill(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "إغلاق",
-                tint = onPill.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onDismiss)
-                    .padding(3.dp)
-            )
         }
     }
 }
