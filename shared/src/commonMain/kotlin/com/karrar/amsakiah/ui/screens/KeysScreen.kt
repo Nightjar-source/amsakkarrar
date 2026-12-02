@@ -38,6 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.ui.adaptive.adaptiveCardColumns
+import com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin
+import com.karrar.amsakiah.ui.adaptive.contentEnd
+import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
@@ -122,29 +126,25 @@ fun KeysScreen(
         )
     )
 
-    val layout = com.karrar.amsakiah.ui.adaptive.rememberAppAdaptiveLayout()
-    val columns = when (layout.widthSizeClass) {
-        com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.COMPACT -> {
-            if (layout.heightSizeClass == com.karrar.amsakiah.ui.adaptive.AppHeightSizeClass.COMPACT) {
-                GridCells.Fixed(2)
-            } else {
-                GridCells.Fixed(1)
-            }
-        }
-        com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.MEDIUM -> GridCells.Fixed(2)
-        com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.EXPANDED,
-        com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.LARGE,
-        com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.EXTRA_LARGE -> GridCells.Adaptive(minSize = 280.dp)
-    }
+    val margin = adaptiveHorizontalMargin()
+    val columns = adaptiveCardColumns()
 
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
         LazyVerticalGrid(
             columns = columns,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .widthIn(max = 1040.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = contentPadding.contentStart(margin),
+                end = contentPadding.contentEnd(margin),
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(tiles, key = { it.id }) { tile ->

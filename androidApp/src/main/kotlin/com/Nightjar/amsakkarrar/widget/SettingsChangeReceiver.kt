@@ -4,18 +4,22 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.Nightjar.amsakkarrar.notifications.LiveNotificationManager
+import com.Nightjar.amsakkarrar.notifications.PrayerAlarmScheduler
 
 /**
  * مستقبل بث تغيير الإعدادات أو المدينة لحظيًا.
- * يحدث الودجتات والإشعار الحي فور قيام المستخدم بتغيير المدينة من داخل التطبيق
- * حتى لو كان التطبيق مغلقاً أو يعمل في الخلفية.
+ * يحدث الودجتات والإشعار الحي والمنبهات والجدولة المحلية فور قيام المستخدم بتغيير
+ * الإعدادات من داخل التطبيق أو الويدجت — يعمل أوفلاين بالكامل.
  */
 class SettingsChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_SETTINGS_CHANGED || intent.action == Intent.ACTION_LOCALE_CHANGED) {
             val pendingResult = goAsync()
-            LiveNotificationManager.update(context)
-            WidgetUpdater.updateAllAsync(context) {
+            val appContext = context.applicationContext
+            runCatching { PrayerAlarmScheduler(appContext).rescheduleAll() }
+            runCatching { WidgetRefreshWorker.syncPeriodic(appContext) }
+            LiveNotificationManager.update(appContext)
+            WidgetUpdater.updateAllAsync(appContext) {
                 pendingResult.finish()
             }
         }

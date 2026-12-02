@@ -13,9 +13,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -103,6 +105,7 @@ import com.karrar.amsakiah.ui.components.CityPickerSheet
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.motionSpatial
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
 import kotlinx.coroutines.launch
@@ -1659,11 +1662,19 @@ private fun StepperRow(
 
 @Composable
 private fun StepChip(label: String, onClick: () -> Unit) {
+    val stepSource = remember { MutableInteractionSource() }
     Box(
         Modifier
-            .size(30.dp)
+            .size(36.dp)
+            .clip(CircleShape)
+            .pressScale(stepSource, 0.88f)
             .background(KararColors.CardSoft, CircleShape)
-            .clickable(onClick = onClick),
+            .border(1.dp, KararColors.Border, CircleShape)
+            .clickable(
+                interactionSource = stepSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1680,11 +1691,17 @@ private fun StepChip(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun SmallAction(label: String, icon: Boolean = false, onClick: () -> Unit) {
+    val actionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(Color(0x1AFFD700), RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .pressScale(actionSource, 0.92f)
+            .background(Color(0x1AFFD700), CircleShape)
+            .clickable(
+                interactionSource = actionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)

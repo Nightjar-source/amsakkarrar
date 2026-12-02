@@ -9,6 +9,7 @@ import com.karrar.amsakiah.core.state.AppKernel
 
 // الـUI facade تستورد أنواع التنبيه من النواة — يسمح ببقاء كود الشاشات كما هو.
 typealias ToastKind = com.karrar.amsakiah.core.state.ToastKind
+typealias ToastSection = com.karrar.amsakiah.core.state.ToastSection
 typealias ToastMessage = com.karrar.amsakiah.core.state.ToastMessage
 
 /**
@@ -94,9 +95,17 @@ class AppState {
     /** الاكتشاف الذكي التلقائي للمدينة عند الإقلاع عند الحاجة فقط */
     suspend fun autoDetectLocationOnStartup() { kernel.autoDetectLocationOnStartup() }
 
-    /** أظهر تنبيهًا عائمًا */
-    fun showToast(text: String, kind: ToastKind = ToastKind.INFO, actionLabel: String? = null) {
-        kernel.showToast(text, kind, actionLabel)
+    /** أظهر تنبيهًا عائمًا مع أيقونة القسم */
+    fun showToast(
+        text: String,
+        kind: ToastKind = ToastKind.INFO,
+        actionLabel: String? = null,
+        section: ToastSection = when (kind) {
+            ToastKind.LOCATION -> ToastSection.LOCATION_GPS
+            else -> ToastSection.GENERAL
+        }
+    ) {
+        kernel.showToast(text, kind, actionLabel, section)
     }
 
     /** اخفِ التنبيه الحالي */

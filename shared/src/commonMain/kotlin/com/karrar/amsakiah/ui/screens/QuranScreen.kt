@@ -49,6 +49,7 @@ import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
 import com.karrar.amsakiah.ui.motion.effectsSpec
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.motion.spatialSpec
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -147,38 +148,52 @@ private fun QuranIndex(contentPadding: PaddingValues, onOpen: (SurahInfo) -> Uni
                 surah.number.toString() == q
         }
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 280.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp + contentPadding.calculateStartPadding(layoutDirection),
-            end = 16.dp + contentPadding.calculateEndPadding(layoutDirection),
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (filtered.isEmpty()) {
-            item {
-                Text(
-                    "لا توجد سورة بهذا الاسم — جرّب البحث بالاسم أو الرقم.",
-                    color = KararColors.TextMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(vertical = 32.dp, horizontal = 8.dp)
-                )
+    val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()
+    val columns = com.karrar.amsakiah.ui.adaptive.adaptiveCardColumns()
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyVerticalGrid(
+            columns = columns,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = hMargin + contentPadding.calculateStartPadding(layoutDirection),
+                end = hMargin + contentPadding.calculateEndPadding(layoutDirection),
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (filtered.isEmpty()) {
+                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        "لا توجد سورة بهذا الاسم — جرّب البحث بالاسم أو الرقم.",
+                        color = KararColors.TextMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 32.dp, horizontal = 8.dp)
+                    )
+                }
             }
-        }
-        items(filtered, key = { it.number }) { surah ->
-            RowSurah(surah, onOpen)
+            items(filtered, key = { it.number }) { surah ->
+                RowSurah(surah, onOpen)
+            }
         }
     }
 }
 
 @Composable
 private fun RowSurah(surah: SurahInfo, onOpen: (SurahInfo) -> Unit) {
+    val cardSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
     GlassCard(
-        modifier = Modifier.fillMaxWidth().clickable { onOpen(surah) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .pressScale(cardSource, 0.96f)
+            .clickable(
+                interactionSource = cardSource,
+                indication = null,
+                onClick = { onOpen(surah) }
+            ),
         corner = 18.dp,
         color = KararColors.CardSoft,
         borderColor = KararColors.Border,
@@ -234,19 +249,28 @@ private fun RowSurah(surah: SurahInfo, onOpen: (SurahInfo) -> Unit) {
  */
 @Composable
 private fun QuranReader(state: AppState, surah: SurahInfo, onClose: () -> Unit) {
-    var body by remember { mutableStateOf<String?>(null) }
+    var body by remember(surah.number) {
+        mutableStateOf(com.karrar.amsakiah.core.quran.QuranTexts.formattedCached(surah.number))
+    }
 
     LaunchedEffect(surah.number) {
-        // تحميل مرة واحدة لكل عملية (≈750KB) — على خيط خلفي.
+        // تحميل المصحف + تنسيق السورة على Dispatchers.Default مع تحضير السورة المجاورة للتقليب الفوري.
         withContext(Dispatchers.Default) {
             if (!com.karrar.amsakiah.core.quran.QuranTexts.isLoaded) {
                 runCatching {
                     com.karrar.amsakiah.resources.Res.readBytes("files/quran_texts.json")
                 }.getOrNull()?.let { com.karrar.amsakiah.core.quran.QuranTexts.load(it) }
             }
+            val loaded = com.karrar.amsakiah.core.quran.QuranTexts.formattedSurah(surah.number)
+            body = loaded
+            // تسخين صامت للسورة التالية والسابقة بالخلفية لأداء فوري (< 1ms) عند التقليب
+            if (surah.number < 114) {
+                runCatching { com.karrar.amsakiah.core.quran.QuranTexts.formattedSurah(surah.number + 1) }
+            }
+            if (surah.number > 1) {
+                runCatching { com.karrar.amsakiah.core.quran.QuranTexts.formattedSurah(surah.number - 1) }
+            }
         }
-        val loaded = com.karrar.amsakiah.core.quran.QuranTexts.bySurah(surah.number)
-        body = loaded
     }
 
     val text = body ?: run {
@@ -267,7 +291,7 @@ private fun QuranReader(state: AppState, surah: SurahInfo, onClose: () -> Unit) 
         title = "سورة ${surah.name}",
         subtitle = "${surah.revelation} · ${surah.verses} آية",
         onBack = onClose,
-        bodyText = remember(text) { formatSurahBody(surah.number, text) },
+        bodyText = text,
         isFavorite = 1000 + surah.number in state.settings.favoriteJinanItems,
         onToggleFavorite = {
             state.update { s ->
@@ -278,25 +302,12 @@ private fun QuranReader(state: AppState, surah: SurahInfo, onClose: () -> Unit) 
         },
         onSaveNote = { note ->
             state.update { s -> s.copy(notes = s.notes + note) }
-            state.showToast("حُفظت في «المهام والملاحظات»", com.karrar.amsakiah.ui.state.ToastKind.SUCCESS)
+            state.showToast(
+                "حُفظت في «المهام والملاحظات»",
+                com.karrar.amsakiah.ui.state.ToastKind.SUCCESS,
+                section = com.karrar.amsakiah.ui.state.ToastSection.QURAN
+            )
         }
     )
-}
-
-/**
- * ينسق نص السورة المباركة كنص مصحفي مستمر متدفق:
- * الآيات متصلة مع رموز الآيات ۝ ورقمها مع ضبط النص، وبسملة مستقلة في الصدر.
- */
-private fun formatSurahBody(number: Int, raw: String): String {
-    val marked = Regex("""﴿(\d+)﴾""").replace(raw) { m ->
-        val ayahNum = m.groupValues[1]
-        " ﴿$ayahNum﴾ "
-    }
-    val clean = marked.replace(Regex("""\s+"""), " ").trim()
-    return if (number != 1 && number != 9) {
-        "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n$clean"
-    } else {
-        clean
-    }
 }
 

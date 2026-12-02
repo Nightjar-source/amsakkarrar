@@ -153,12 +153,15 @@ fun DailyDeedsScreen(
         rawGroups.filter { it.second.isNotEmpty() }
     }.orEmpty()
 
+    val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                end = contentPadding.calculateEndPadding(layoutDirection),
                 top = contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding() + 24.dp
             )
@@ -168,7 +171,7 @@ fun DailyDeedsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                .padding(start = hMargin, end = hMargin, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PrayerCalculator.hijriMonths.forEachIndexed { index, name ->

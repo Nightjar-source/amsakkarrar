@@ -51,7 +51,10 @@ import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.jinan.JinanContentData
 import com.karrar.amsakiah.core.jinan.JinanItem
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
+import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatial
+import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
 
@@ -106,13 +109,18 @@ fun JinanScreen(
     // عند البحث: كل «الأبواب» تُفتح تلقائيًا لتظهر النتائج.
     val isSearching = query.isNotBlank()
 
+    val layout = com.karrar.amsakiah.ui.adaptive.rememberAppAdaptiveLayout()
+    val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()
+    val useTwoCols = !layout.widthSizeClass.let { it == com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.COMPACT }
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = 920.dp)
+                .fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp + contentPadding.calculateStartPadding(layoutDirection),
-                end = 16.dp + contentPadding.calculateEndPadding(layoutDirection),
+                start = hMargin + contentPadding.calculateStartPadding(layoutDirection),
+                end = hMargin + contentPadding.calculateEndPadding(layoutDirection),
                 top = contentPadding.calculateTopPadding() + 8.dp,
                 bottom = contentPadding.calculateBottomPadding() + 24.dp
             ),
@@ -135,14 +143,14 @@ fun JinanScreen(
                 item(key = "body:$partId") {
                     AnimatedVisibility(
                         visible = !partCollapsed,
-                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                        enter = expandVertically(
+                            expandFrom = Alignment.Top,
+                            animationSpec = motionSpatialFluid()
+                        ) + fadeIn(motionEffects()),
                         exit = shrinkVertically(
                             shrinkTowards = Alignment.Top,
-                            animationSpec = motionSpatial(
-                                stiffness = KararTokens.Motion.SpatialStiffnessFast,
-                                dampingRatio = KararTokens.Motion.SpatialDampingFast
-                            )
-                        ) + fadeOut(),
+                            animationSpec = motionSpatialFluid()
+                        ) + fadeOut(motionEffects()),
                         label = "part-$partId"
                     ) {
                         // طبقة رسم واحدة للمستوى المطوّي حتى يتداول الرسوم
@@ -167,14 +175,14 @@ fun JinanScreen(
                                 )
                                 AnimatedVisibility(
                                     visible = !chapterCollapsed,
-                                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                                    enter = expandVertically(
+                                        expandFrom = Alignment.Top,
+                                        animationSpec = motionSpatialFluid()
+                                    ) + fadeIn(motionEffects()),
                                     exit = shrinkVertically(
                                         shrinkTowards = Alignment.Top,
-                                        animationSpec = motionSpatial(
-                                            stiffness = KararTokens.Motion.SpatialStiffnessFast,
-                                            dampingRatio = KararTokens.Motion.SpatialDampingFast
-                                        )
-                                    ) + fadeOut(),
+                                        animationSpec = motionSpatialFluid()
+                                    ) + fadeOut(motionEffects()),
                                     label = "chapter-$chapterId"
                                 ) {
                                     Column(
@@ -196,23 +204,44 @@ fun JinanScreen(
                                             )
                                             AnimatedVisibility(
                                                 visible = !sectionCollapsed,
-                                                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                                                enter = expandVertically(
+                                                    expandFrom = Alignment.Top,
+                                                    animationSpec = motionSpatialFluid()
+                                                ) + fadeIn(motionEffects()),
                                                 exit = shrinkVertically(
                                                     shrinkTowards = Alignment.Top,
-                                                    animationSpec = motionSpatial(
-                                                        stiffness = KararTokens.Motion.SpatialStiffnessFast,
-                                                        dampingRatio = KararTokens.Motion.SpatialDampingFast
-                                                    )
-                                                ) + fadeOut(),
+                                                    animationSpec = motionSpatialFluid()
+                                                ) + fadeOut(motionEffects()),
                                                 label = "section-$sectionId"
                                             ) {
                                                 Column(
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                                     modifier = Modifier.graphicsLayer {
                                                         compositingStrategy = CompositingStrategy.Offscreen
                                                     }
                                                 ) {
-                                                    section.items.forEach { item ->
-                                                        JinanItemRow(item) { onOpenReader(item) }
+                                                    if (useTwoCols) {
+                                                        section.items.chunked(2).forEach { pair ->
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                            ) {
+                                                                Box(Modifier.weight(1f)) {
+                                                                    JinanItemRow(pair[0]) { onOpenReader(pair[0]) }
+                                                                }
+                                                                if (pair.size > 1) {
+                                                                    Box(Modifier.weight(1f)) {
+                                                                        JinanItemRow(pair[1]) { onOpenReader(pair[1]) }
+                                                                    }
+                                                                } else {
+                                                                    Spacer(Modifier.weight(1f))
+                                                                }
+                                                            }
+                                                        }
+                                                    } else {
+                                                        section.items.forEach { item ->
+                                                            JinanItemRow(item) { onOpenReader(item) }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -466,11 +495,18 @@ private fun SectionHeader(
 
 @Composable
 private fun JinanItemRow(item: JinanItem, onClick: () -> Unit) {
+    val rowSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clip(shape)
+            .pressScale(rowSource, 0.96f)
+            .clickable(
+                interactionSource = rowSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

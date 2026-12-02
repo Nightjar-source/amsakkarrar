@@ -1,8 +1,10 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +63,7 @@ import com.karrar.amsakiah.ui.adaptive.ScreenHorizontalMargin
 import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararIcons
 import com.karrar.amsakiah.ui.theme.LocalKararPalette
@@ -406,11 +409,18 @@ private fun YearPicker(
                         fontSize = 10.sp,
                         modifier = Modifier.weight(1f)
                     )
+                    val backSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .pressScale(backSource, 0.92f)
                             .background(KararColors.CardSoft, RoundedCornerShape(50))
                             .border(1.dp, KararColors.Border, RoundedCornerShape(50))
-                            .clickable(onClick = onClose)
+                            .clickable(
+                                interactionSource = backSource,
+                                indication = LocalIndication.current,
+                                onClick = onClose
+                            )
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -454,18 +464,26 @@ private fun YearPicker(
 
 @Composable
 private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val pillSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
+            .clip(shape)
+            .pressScale(pillSource, 0.93f)
             .background(
                 if (selected) KararColors.Teal else KararColors.CardSoft,
-                RoundedCornerShape(50)
+                shape
             )
             .border(
                 1.dp,
                 if (selected) Color.Transparent else KararColors.Border,
-                RoundedCornerShape(50)
+                shape
             )
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = pillSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
@@ -517,19 +535,27 @@ private fun CalendarStepper(
 
 @Composable
 private fun StepChip(label: String, onClick: () -> Unit) {
+    val stepSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(34.dp)
+            .clip(CircleShape)
+            .pressScale(stepSource, 0.88f)
             .background(KararColors.CardSoft, CircleShape)
-            .clickable(onClick = onClick),
+            .border(1.dp, KararColors.Border, CircleShape)
+            .clickable(
+                interactionSource = stepSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             color = KararColors.Gold,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 14.sp,
+            lineHeight = 15.sp,
             textAlign = TextAlign.Center
         )
     }
@@ -540,11 +566,19 @@ private fun MonthArrow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit
 ) {
+    val arrowSource = remember { MutableInteractionSource() }
     Box(
         Modifier
-            .size(36.dp)
+            .size(40.dp)
+            .clip(CircleShape)
+            .pressScale(arrowSource, 0.90f)
             .background(KararColors.CardSoft, CircleShape)
-            .clickable(onClick = onClick),
+            .border(1.dp, KararColors.Border, CircleShape)
+            .clickable(
+                interactionSource = arrowSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = KararColors.Gold, modifier = Modifier.size(20.dp))

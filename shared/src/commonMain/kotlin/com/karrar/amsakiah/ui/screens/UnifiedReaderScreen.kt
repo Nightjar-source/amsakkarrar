@@ -185,11 +185,6 @@ fun UnifiedReaderScreen(
             }
         }
     }
-    // التشكيل اختياري: أزله عند الحاجة بنقرة واحدة.
-    val diacritics = remember { Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]") }
-    val renderedBody = remember(body, withDiacritics) {
-        if (withDiacritics) body else body.replace(diacritics, "")
-    }
 
     val theme = readerTheme(themeId)
     val readerFonts = listOf(
@@ -246,20 +241,27 @@ fun UnifiedReaderScreen(
             val showTwoPages = isLandscapeOrWide && readingLayoutMode == 0
             val targetPageChars = if (showTwoPages) 760 else 920
 
-            // تقسيم النصوص الطويلة (مثل سورة البقرة) في خلفية Dispatchers.Default حتى لا يتجمد خيط الواجهة.
-            var pages by remember(renderedBody, showTwoPages) {
+            // تقسيم النصوص وإزالة التشكيل على Dispatchers.Default مع كاش LRU للتقليب الفوري بأجزاء الملي ثانية
+            val cacheKey = ReaderCacheKey(contentId, body.length, withDiacritics, targetPageChars)
+            var pages by remember(cacheKey) {
                 mutableStateOf(
-                    if (renderedBody.length <= 2400) {
-                        splitIntoBookPages(renderedBody, targetPageChars = targetPageChars)
+                    ReaderPageCache.get(cacheKey) ?: if (body.length <= 1600) {
+                        val rendered = if (withDiacritics) body else body.replace(diacriticsRegex, "")
+                        splitIntoBookPages(rendered, targetPageChars = targetPageChars).also {
+                            ReaderPageCache.put(cacheKey, it)
+                        }
                     } else {
                         emptyList()
                     }
                 )
             }
-            LaunchedEffect(renderedBody, showTwoPages) {
-                if (renderedBody.length > 2400) {
+            LaunchedEffect(cacheKey, body) {
+                if (pages.isEmpty()) {
                     pages = withContext(Dispatchers.Default) {
-                        splitIntoBookPages(renderedBody, targetPageChars = targetPageChars)
+                        val rendered = if (withDiacritics) body else body.replace(diacriticsRegex, "")
+                        splitIntoBookPages(rendered, targetPageChars = targetPageChars).also {
+                            ReaderPageCache.put(cacheKey, it)
+                        }
                     }
                 }
             }
@@ -1100,7 +1102,37 @@ private fun splitIntoBookPages(text: String, targetPageChars: Int = 850): List<S
     return if (pages.isEmpty()) listOf(text) else pages
 }
 
+private data class ReaderCacheKey(
+    val contentId: Int,
+    val bodyLength: Int,
+    val withDiacritics: Boolean,
+    val targetChars: Int
+)
+
+private object ReaderPageCache {
+    private val lock = Any()
+    private val entries = LinkedHashMap<ReaderCacheKey, List<String>>()
+
+    fun get(key: ReaderCacheKey): List<String>? =
+        com.karrar.amsakiah.ui.components.platformSync(lock) { entries[key] }
+
+    fun put(key: ReaderCacheKey, value: List<String>) {
+        com.karrar.amsakiah.ui.components.platformSync(lock) {
+            if (entries.size >= 16) {
+                entries.keys.firstOrNull()?.let { entries.remove(it) }
+            }
+            entries[key] = value
+        }
+    }
+}
+
+private val diacriticsRegex = Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]")
+private val hamzaRegex = Regex("[أإآٱ]")
 private val ayahPattern = Regex("﴿(\\d+)﴾")
+private val easternAyahRegex = Regex("﴿[٠-٩]+﴾")
+private val readerHeaderRegex = Regex("(?:^|\\n)(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي عشر|الثاني عشر|الثالث عشر|الرابع عشر|الخامس عشر|أقول|روي|وعنه|فصل|دعاء|صلاة|اليوم|الليلة)[:\\s]")
+private val readerBlessingsRegex = Regex("\\(صلى الله عليه وآله\\)|\\(عليه السلام\\)|\\(عليها السلام\\)|\\(عليهم السلام\\)|\\(عجل الله تعالى فرجه\\)|\\(عج\\)|\\(س\\)")
+
 private val easternDigits = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
 private fun toEasternDigits(s: String): String = buildString(s.length) {
     for (ch in s) {
@@ -1109,8 +1141,8 @@ private fun toEasternDigits(s: String): String = buildString(s.length) {
 }
 
 private fun normSearch(s: String): String =
-    s.replace(Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]"), "")
-        .replace(Regex("[أإآٱ]"), "ا")
+    s.replace(diacriticsRegex, "")
+        .replace(hamzaRegex, "ا")
         .replace('ة', 'ه')
         .replace('ى', 'ي')
 
@@ -1136,7 +1168,7 @@ private fun formatReaderAnnotatedString(
             append(normalized)
             // 1) ترقيم الآيات المشرقية ﴿...﴾ بلون الذهب والخط العريض
             val goldColor = Color(0xFFD4AF37)
-            Regex("﴿[٠-٩]+﴾").findAll(normalized).forEach { m ->
+            easternAyahRegex.findAll(normalized).forEach { m ->
                 addStyle(
                     androidx.compose.ui.text.SpanStyle(
                         color = goldColor,
@@ -1147,8 +1179,7 @@ private fun formatReaderAnnotatedString(
                 )
             }
             // 2) علامات الفقرات والشروح (الأول:، الثاني:، روي:، أقول:، فصل:، دعاء:، صلاة:)
-            val headerRegex = Regex("(?:^|\\n)(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي عشر|الثاني عشر|الثالث عشر|الرابع عشر|الخامس عشر|أقول|روي|وعنه|فصل|دعاء|صلاة|اليوم|الليلة)[:\\s]")
-            headerRegex.findAll(normalized).forEach { m ->
+            readerHeaderRegex.findAll(normalized).forEach { m ->
                 addStyle(
                     androidx.compose.ui.text.SpanStyle(
                         color = theme.title,
@@ -1159,8 +1190,7 @@ private fun formatReaderAnnotatedString(
                 )
             }
             // 3) الصلوات والتحيات المباركة
-            val blessingsRegex = Regex("\\(صلى الله عليه وآله\\)|\\(عليه السلام\\)|\\(عليها السلام\\)|\\(عليهم السلام\\)|\\(عجل الله تعالى فرجه\\)|\\(عج\\)|\\(س\\)")
-            blessingsRegex.findAll(normalized).forEach { m ->
+            readerBlessingsRegex.findAll(normalized).forEach { m ->
                 addStyle(
                     androidx.compose.ui.text.SpanStyle(
                         color = theme.icon.copy(alpha = 0.85f),

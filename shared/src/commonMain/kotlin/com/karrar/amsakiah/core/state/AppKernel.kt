@@ -9,8 +9,10 @@ import com.karrar.amsakiah.core.settings.AppSettings
 import com.karrar.amsakiah.core.settings.SettingsStorage
 import com.karrar.amsakiah.core.settings.ThemeMode
 import com.karrar.amsakiah.core.state.SettingsChangeBus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.serialization.json.Json
@@ -84,11 +86,21 @@ class AppKernel {
     private var toastSeq = 0L
 
     /** حدث: إظهار تنبيه عائم جديد (معرّف متسلسل يمنع التكرار بنفس المفتاح). */
-    fun showToast(text: String, kind: ToastKind = ToastKind.INFO, actionLabel: String? = null) {
+    fun showToast(
+        text: String,
+        kind: ToastKind = ToastKind.INFO,
+        actionLabel: String? = null,
+        section: ToastSection = defaultSectionFor(kind)
+    ) {
         if (text.isBlank()) return
         toastSeq += 1
-        toast = ToastMessage(toastSeq, text.trim(), kind, actionLabel)
+        toast = ToastMessage(toastSeq, text.trim(), kind, actionLabel, section)
         notifyStateChanged()
+    }
+
+    private fun defaultSectionFor(kind: ToastKind): ToastSection = when (kind) {
+        ToastKind.LOCATION -> ToastSection.LOCATION_GPS
+        else -> ToastSection.GENERAL
     }
 
     /** حدث: إخفاء التنبيه الحالي. */
@@ -226,7 +238,7 @@ class AppKernel {
                         locationResolved = true
                     )
                 }
-                showToast("تم تحديد الموقع: ${nearest.city.name}", ToastKind.LOCATION)
+                showToast("تم تحديد الموقع: ${nearest.city.name}", ToastKind.LOCATION, section = ToastSection.LOCATION_GPS)
             } else {
                 reportLocationError("لم تُطابَق المدينة من القاعدة الأوفلاين")
             }
@@ -237,9 +249,7 @@ class AppKernel {
     }
 
     /**
-     * استشعار الموقع عبر الشبكة (IP) — كما في تطبيق الكفيل.
-     * يستخدم إحداثيات IP الدقيقة، ويستعير الاسم العربي والمنطقة الزمنية
-     * من أقرب مدينة أوفلاين إن كانت قريبة (≤ 80 كم).
+     * استشعار الموقع عبر الشبكة (IP) — مستقل تماماً عن GPS.
      */
     suspend fun detectLocationByIp() {
         if (locatingIp) return
@@ -249,7 +259,7 @@ class AppKernel {
         try {
             val ip = fetchIpLocation()
             if (ip == null) {
-                reportLocationError("تعذّر استشعار الموقع عبر IP — تحقق من اتصال الإنترنت")
+                reportLocationError("تعذّر استشعار الموقع عبر IP — تحقق من اتصال الإنترنت", section = ToastSection.LOCATION_IP)
                 return
             }
             val nearest = CityDatabase.nearest(ip.latitude, ip.longitude)
@@ -270,7 +280,7 @@ class AppKernel {
                     locationResolved = true
                 )
             }
-            showToast("تم تحديد الموقع عبر IP: $cityName", ToastKind.LOCATION)
+            showToast("تم تحديد الموقع عبر IP: $cityName", ToastKind.LOCATION, section = ToastSection.LOCATION_IP)
         } finally {
             locatingIp = false
             notifyStateChanged()
@@ -310,7 +320,7 @@ class AppKernel {
                     locationResolved = true
                 )
             }
-            showToast("تم تحديد مدينتك تلقائياً: $cityName، $countryName", ToastKind.LOCATION)
+            showToast("تم تحديد مدينتك تلقائياً عبر IP: $cityName، $countryName", ToastKind.LOCATION, section = ToastSection.LOCATION_IP)
             return
         }
 
@@ -337,7 +347,8 @@ class AppKernel {
                 }
                 showToast(
                     "توقيت افتراضي (${matchedCity.name}، ${matchedCity.country}) — يمكنك اختيار محافظتك لاحقاً",
-                    ToastKind.INFO
+                    ToastKind.INFO,
+                    section = ToastSection.SETTINGS
                 )
                 return
             }
@@ -347,9 +358,13 @@ class AppKernel {
     }
 
     /** يُسجّل الخطأ في الحالة ويُظهره ككبسولة عائمة — لا إغلاق للتطبيق أبدًا. */
-    private fun reportLocationError(message: String, actionLabel: String? = null) {
+    private fun reportLocationError(
+        message: String,
+        actionLabel: String? = null,
+        section: ToastSection = ToastSection.LOCATION_GPS
+    ) {
         lastLocationError = message
-        showToast(message, ToastKind.ERROR, actionLabel)
+        showToast(message, ToastKind.ERROR, actionLabel, section)
     }
 
     /**
@@ -386,16 +401,17 @@ class AppKernel {
 
     suspend fun prepareJinanContent() {
         if (jinanReady) return
-        // Single-flight: كل من يصل أثناء التحميل ينتظر النتيجة نفسها بدل
-        // تشغيل فكّ JSON الضخم مرتين بالتوازي (سبب تجمّد الدخول المزدوج).
+        // Single-flight على خيط خلفي: كل قراءة وتفكيك JSON لكتب مفاتيح الجنان والقرآن خارج الخيط الرئيسي.
         jinanMutex.withLock {
             if (jinanReady) return
-            runCatching {
-                val bytes = com.karrar.amsakiah.resources.Res.readBytes("files/content_texts.json")
-                com.karrar.amsakiah.core.jinan.JinanContentTexts.load(bytes)
-                val quranBytes = com.karrar.amsakiah.resources.Res.readBytes("files/quran_texts.json")
-                com.karrar.amsakiah.core.quran.QuranTexts.load(quranBytes)
-                markJinanReady()
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    val bytes = com.karrar.amsakiah.resources.Res.readBytes("files/content_texts.json")
+                    com.karrar.amsakiah.core.jinan.JinanContentTexts.load(bytes)
+                    val quranBytes = com.karrar.amsakiah.resources.Res.readBytes("files/quran_texts.json")
+                    com.karrar.amsakiah.core.quran.QuranTexts.load(quranBytes)
+                    markJinanReady()
+                }
             }
         }
     }

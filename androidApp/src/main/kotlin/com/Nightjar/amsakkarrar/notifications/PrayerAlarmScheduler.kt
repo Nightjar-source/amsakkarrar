@@ -37,8 +37,14 @@ class PrayerAlarmScheduler(private val context: Context) {
                 cancelLegacyReminder(day, index)
             }
         }
+        cancel(PrayerAlarmReceiver.ACTION_LIVE_LEAD, LIVE_LEAD_REQUEST_CODE)
 
         val adhanIds = settings.adhanPrayers.toSet()
+        val liveIds = PrayerCalculator.liveIds(settings, today).ifEmpty {
+            PrayerCalculator.visibleIds(settings, today)
+        }.toSet()
+        val leadMs = settings.liveLeadMinutes.coerceAtLeast(0) * 60_000L
+        var earliestLiveLeadTrigger: Pair<Long, String>? = null
 
         for (day in 0..DAYS_AHEAD) {
             val date = today.plus(DatePeriod(days = day))
@@ -56,8 +62,33 @@ class PrayerAlarmScheduler(private val context: Context) {
                 if (settings.adhanEnabled && id in adhanIds) {
                     scheduleAdhan(day, index, id, triggerAt)
                 }
+                if (settings.liveNotification && leadMs > 0 && id in liveIds) {
+                    val leadAt = triggerAt - leadMs
+                    if (leadAt > now + 2000 && (earliestLiveLeadTrigger == null || leadAt < earliestLiveLeadTrigger!!.first)) {
+                        earliestLiveLeadTrigger = leadAt to id
+                    }
+                }
             }
         }
+
+        earliestLiveLeadTrigger?.let { (leadAt, prayerId) ->
+            scheduleLiveLead(prayerId, leadAt)
+        }
+    }
+
+    private fun scheduleLiveLead(prayerId: String, triggerAt: Long) {
+        val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+            action = PrayerAlarmReceiver.ACTION_LIVE_LEAD
+            putExtra(PrayerAlarmReceiver.EXTRA_PRAYER, PrayerMeta.label(prayerId))
+            putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_ID, prayerId)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            LIVE_LEAD_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setExact(pending, triggerAt)
     }
 
     private fun scheduleAdhan(day: Int, index: Int, prayerId: String, triggerAt: Long) {
@@ -122,6 +153,7 @@ class PrayerAlarmScheduler(private val context: Context) {
     companion object {
         const val DAYS_AHEAD = 6
         private const val LEGACY_REMINDER_ACTION = "com.Nightjar.amsakkarrar.REMINDER"
+        private const val LIVE_LEAD_REQUEST_CODE = 8901
         private fun adhanRequestCode(day: Int, index: Int) = day * 100 + index
         private fun reminderRequestCode(day: Int, index: Int) = 5000 + day * 100 + index
     }

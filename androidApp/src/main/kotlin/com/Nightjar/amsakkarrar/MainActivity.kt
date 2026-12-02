@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
             runCatching { WidgetUpdater.updateAll(appContext) }
             runCatching { LiveNotificationManager.update(appContext) }
             runCatching { PrayerAlarmScheduler(appContext).rescheduleAll() }
+            runCatching { WidgetRefreshWorker.syncPeriodic(appContext) }
         }
     }
 

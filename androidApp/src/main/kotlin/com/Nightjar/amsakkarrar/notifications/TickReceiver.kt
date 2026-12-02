@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.Nightjar.amsakkarrar.widget.WidgetUpdater
+import com.karrar.amsakiah.core.settings.AppDataStore
 
 /**
  * تحديث لحظي: يبث النظام TIME_TICK كل دقيقة، وDATE_CHANGED/TIME_SET (TIME_CHANGED)
@@ -18,6 +19,14 @@ class TickReceiver : BroadcastReceiver() {
             action != Intent.ACTION_TIME_CHANGED &&
             action != Intent.ACTION_TIMEZONE_CHANGED
         ) return
-        WidgetUpdater.updateAllAsync(context.applicationContext) { }
+        val appContext = context.applicationContext
+        if (action != Intent.ACTION_TIME_TICK) {
+            runCatching { PrayerAlarmScheduler(appContext).rescheduleAll() }
+            runCatching { LiveNotificationManager.update(appContext) }
+        } else if (AppDataStore.readWidgetStyle("__live_was_enabled") == "true") {
+            runCatching { LiveNotificationManager.update(appContext) }
+        }
+        val pending = goAsync()
+        WidgetUpdater.updateAllAsync(appContext) { pending.finish() }
     }
 }

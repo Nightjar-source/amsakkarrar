@@ -2,9 +2,11 @@ package com.karrar.amsakiah.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import com.karrar.amsakiah.ui.theme.LocalKararPalette
 import com.karrar.amsakiah.ui.theme.KararTokens
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatial
+import com.karrar.amsakiah.ui.motion.pressScale
 
 /**
  * شريط التنقل العائم — إعادة تصميم «كرار» (DF-11): **عائم شفاف** فوق أي خلفية.
@@ -187,10 +191,16 @@ private fun NavItem(
         animationSpec = motionSpatial(dampingRatio = 0.62f),
         label = "nav-icon-scale"
     )
+    val itemSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
+            .pressScale(itemSource, 0.93f)
+            .clickable(
+                interactionSource = itemSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -314,10 +324,16 @@ private fun RailItem(
         animationSpec = motionSpatial(dampingRatio = 0.62f),
         label = "rail-icon-scale"
     )
+    val railSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
+            .pressScale(railSource, 0.93f)
+            .clickable(
+                interactionSource = railSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(

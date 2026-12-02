@@ -1,6 +1,7 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +13,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.data.TasbihDhikr
 import com.karrar.amsakiah.core.data.TasbihPresets
 import com.karrar.amsakiah.core.feedback.playTasbihClick
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.core.feedback.playTasbihComplete
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.adaptive.ScreenHorizontalMargin
@@ -189,18 +193,24 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = contentPadding.contentStart(ScreenHorizontalMargin),
-                end = contentPadding.contentEnd(ScreenHorizontalMargin),
-                top = contentPadding.calculateTopPadding() + 8.dp,
-                bottom = contentPadding.calculateBottomPadding() + 16.dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
+    val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = contentPadding.contentStart(hMargin),
+                    end = contentPadding.contentEnd(hMargin),
+                    top = contentPadding.calculateTopPadding() + 8.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 16.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         // ---------- الهيدر: اسم المجموعة + تصفير ----------
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -242,7 +252,19 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
         TasbihTabs(selected = tab, onSelect = { tab = it })
         Spacer(Modifier.height(16.dp))
 
-        when (tab) {
+        val reduceMotion = com.karrar.amsakiah.ui.platform.rememberReduceMotion()
+        androidx.compose.animation.AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                androidx.compose.animation.fadeIn(
+                    animationSpec = com.karrar.amsakiah.ui.motion.effectsSpec(reduceMotion)
+                ) togetherWith androidx.compose.animation.fadeOut(
+                    animationSpec = com.karrar.amsakiah.ui.motion.effectsSpec(reduceMotion)
+                )
+            },
+            label = "tasbih-tab"
+        ) { currentTab ->
+        when (currentTab) {
             TAB_LIST -> TasbihListTab(
                 items = presets,
                 presetCount = TasbihPresets.all.size,
@@ -297,6 +319,8 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
                 onTick = ::onTick,
                 onOpenList = { tab = TAB_LIST }
             )
+        }
+        }
         }
     }
 
@@ -718,12 +742,18 @@ private fun DhikrRow(
         }
         if (onDelete != null) {
             Spacer(Modifier.width(8.dp))
+            val delSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
+                    .pressScale(delSource, 0.88f)
                     .background(KararColors.Danger.copy(alpha = 0.12f))
-                    .clickable(onClick = onDelete),
+                    .clickable(
+                        interactionSource = delSource,
+                        indication = LocalIndication.current,
+                        onClick = onDelete
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -887,12 +917,19 @@ private fun InfoPill(text: String, color: Color) {
 @Composable
 private fun SmallPill(text: String, danger: Boolean = false, onClick: () -> Unit) {
     val color = if (danger) KararColors.Danger else Sky
+    val pillSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .clip(shape)
+            .pressScale(pillSource, 0.93f)
+            .background(color.copy(alpha = 0.14f), shape)
+            .border(1.dp, color.copy(alpha = 0.35f), shape)
+            .clickable(
+                interactionSource = pillSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)

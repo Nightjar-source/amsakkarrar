@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -63,11 +64,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
@@ -629,7 +636,11 @@ fun AppShell(
                                     },
                                     onSaveNote = { note ->
                                         state.update { s -> s.copy(notes = s.notes + note) }
-                                        state.showToast("حُفظت في «المهام والملاحظات»", ToastKind.SUCCESS)
+                                        state.showToast(
+                                            "حُفظت في «المهام والملاحظات»",
+                                            ToastKind.SUCCESS,
+                                            section = com.karrar.amsakiah.ui.state.ToastSection.JINAN
+                                        )
                                     },
                                     initialQuery = route.initialQuery
                                 )
@@ -1216,38 +1227,42 @@ private fun AppToastHost(
 
     var swipedOut by remember(toast?.id) { mutableStateOf(false) }
 
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val screenWidthPx = with(LocalDensity.current) { maxWidth.toPx().coerceAtLeast(360f) }
         AnimatedVisibility(
             visible = locating || toast != null,
             enter = expandHorizontally(
                 expandFrom = Alignment.CenterHorizontally,
                 animationSpec = motionSpatialFluid()
             ) + scaleIn(
-                initialScale = 0.78f,
+                initialScale = 0.84f,
                 animationSpec = motionSpatialFluid()
             ) + fadeIn(motionEffects()),
             exit = if (swipedOut) {
-                fadeOut(tween(120))
+                fadeOut(tween(90))
             } else {
                 shrinkHorizontally(
                     shrinkTowards = Alignment.CenterHorizontally,
                     animationSpec = motionSpatialFluid()
                 ) + scaleOut(
-                    targetScale = 0.78f,
+                    targetScale = 0.84f,
                     animationSpec = motionSpatialFluid()
                 ) + fadeOut(motionEffects())
             }
         ) {
             Box(
-                modifier = Modifier.animateContentSize(animationSpec = motionSpatialFluid()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(animationSpec = motionSpatialFluid()),
                 contentAlignment = Alignment.Center
             ) {
                 val current = toast
                 if (current == null) {
-                    LocatingPill()
+                    LocatingPill(isIp = state.locatingIp && !state.locatingGps)
                 } else {
                     ToastPill(
                         message = current,
+                        screenWidthPx = screenWidthPx,
                         onAction = {
                             if (current.kind == ToastKind.ERROR && current.actionLabel != null) {
                                 when {
@@ -1269,45 +1284,60 @@ private fun AppToastHost(
     }
 }
 
-/** كبسولة داكنة أنيقة: أيقونة + نص بلون مقروء + إجراء اختياري + إغلاق. */
+/** كبسولة جزيرة ديناميكية بحجم المحتوى: أيقونة القسم + نص + إجراء اختياري، تُخفى بالسحب الكامل يميناً/يساراً حتى حافة الشاشة أو خلال 5 ثوانٍ. */
 @Composable
 private fun ToastPill(
     message: ToastMessage,
+    screenWidthPx: Float,
     onAction: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val (icon, tint) = when (message.kind) {
-        ToastKind.LOCATION -> Icons.Filled.LocationOn to KararColors.Gold
-        ToastKind.ERROR -> Icons.Filled.Info to KararColors.Rose
-        ToastKind.SUCCESS -> Icons.Filled.CheckCircle to KararColors.Mint
-        ToastKind.INFO -> Icons.Filled.Info to KararColors.Teal
+    val (icon, tint) = when (message.section) {
+        com.karrar.amsakiah.ui.state.ToastSection.LOCATION_GPS -> Icons.Filled.MyLocation to KararColors.Gold
+        com.karrar.amsakiah.ui.state.ToastSection.LOCATION_IP -> Icons.Filled.Public to KararColors.Violet
+        com.karrar.amsakiah.ui.state.ToastSection.QURAN -> Icons.AutoMirrored.Filled.MenuBook to KararColors.Mint
+        com.karrar.amsakiah.ui.state.ToastSection.JINAN -> Icons.Filled.Key to KararColors.Gold
+        com.karrar.amsakiah.ui.state.ToastSection.TASKS -> Icons.AutoMirrored.Filled.EventNote to KararColors.Amber
+        com.karrar.amsakiah.ui.state.ToastSection.NOTIFICATIONS -> Icons.Filled.NotificationsActive to KararColors.Rose
+        com.karrar.amsakiah.ui.state.ToastSection.SETTINGS -> Icons.Filled.Tune to KararColors.Teal
+        com.karrar.amsakiah.ui.state.ToastSection.GENERAL -> when (message.kind) {
+            ToastKind.LOCATION -> Icons.Filled.LocationOn to KararColors.Gold
+            ToastKind.ERROR -> Icons.Filled.Info to KararColors.Rose
+            ToastKind.SUCCESS -> Icons.Filled.CheckCircle to KararColors.Mint
+            ToastKind.INFO -> Icons.Filled.Info to KararColors.Teal
+        }
     }
-    val pillColor = Color(0xF0121A2C)
+    val pillColor = Color(0xF2121A2C)
     val onPill = Color(0xFFF2F5FA)
 
     var offsetX by remember(message.id) { mutableStateOf(0f) }
     val animatedOffsetX by animateFloatAsState(
         targetValue = offsetX,
-        animationSpec = motionSpatial(),
+        animationSpec = motionSpatialFluid(),
         label = "toastSwipe"
     )
     val swipeScope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
-            .widthIn(min = 120.dp, max = 330.dp)
+            .wrapContentWidth()
+            .widthIn(max = 330.dp)
             .graphicsLayer {
                 translationX = animatedOffsetX
-                alpha = (1f - kotlin.math.abs(animatedOffsetX) / 520f).coerceIn(0f, 1f)
+                // يتلاشى فقط عند تجاوز الحافة الحقيقية للشاشة لا في المنتصف
+                val fadeStart = screenWidthPx * 0.72f
+                val absX = kotlin.math.abs(animatedOffsetX)
+                alpha = if (absX <= fadeStart) 1f
+                else (1f - (absX - fadeStart) / (screenWidthPx * 0.35f)).coerceIn(0f, 1f)
             }
             .pointerInput(message.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
-                        if (kotlin.math.abs(offsetX) > 100f) {
+                        if (kotlin.math.abs(offsetX) > 85f) {
                             val dir = if (offsetX > 0f) 1f else -1f
-                            offsetX = dir * 1000f
+                            offsetX = dir * (screenWidthPx + 220f)
                             swipeScope.launch {
-                                kotlinx.coroutines.delay(160)
+                                kotlinx.coroutines.delay(210)
                                 onDismiss()
                             }
                         } else {
@@ -1320,10 +1350,10 @@ private fun ToastPill(
                     }
                 )
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(pillColor)
-            .border(1.dp, KararColors.Teal.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-            .shadow(10.dp, RoundedCornerShape(20.dp))
+            .border(1.dp, tint.copy(alpha = 0.34f), RoundedCornerShape(24.dp))
+            .shadow(10.dp, RoundedCornerShape(24.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
@@ -1332,7 +1362,7 @@ private fun ToastPill(
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
                     .background(tint.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
@@ -1341,7 +1371,7 @@ private fun ToastPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
             Text(
@@ -1351,20 +1381,19 @@ private fun ToastPill(
                 lineHeight = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+                overflow = TextOverflow.Ellipsis
             )
             if (!message.actionLabel.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(KararColors.Teal.copy(alpha = 0.16f))
+                        .background(tint.copy(alpha = 0.18f))
                         .clickable(onClick = onAction)
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = message.actionLabel,
-                        color = KararColors.Teal,
+                        color = tint,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1386,11 +1415,10 @@ private fun dailyDeedsTitle(settings: com.karrar.amsakiah.core.settings.AppSetti
 }
 
 /**
- * كبسولة «جارٍ تحديد الموقع» — حلقات رادار نابضة حول أيقونة الموقع.
- * الحركة دوّارية لانهائية خطية (دورية بطبيعتها)، وتتوقف فور انتهاء الحالة.
+ * كبسولة «جارٍ تحديد الموقع» — تفصل بصرياً تماماً بين GPS وIP.
  */
 @Composable
-private fun LocatingPill() {
+private fun LocatingPill(isIp: Boolean) {
     val transition = rememberInfiniteTransition(label = "locating")
     // «تقليل الحركة»: الحلقات والنبض يتوقفان — النص وحده يشرح الحالة.
     val ambient = ambientMotionEnabled()
@@ -1418,16 +1446,17 @@ private fun LocatingPill() {
     } else remember { mutableStateOf(1f) }
     val progress by progressState
     val pulse by pulseState
-    val radarGold = KararColors.Gold
+    val accent = if (isIp) KararColors.Violet else KararColors.Gold
     val pillColor = Color(0xF0121A2C)
     val onPill = Color(0xFFF2F5FA)
 
     Box(
         modifier = Modifier
-            .widthIn(max = 300.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .wrapContentWidth()
+            .widthIn(max = 310.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(pillColor)
-            .border(1.dp, KararColors.Teal.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+            .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(24.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
         Row(
@@ -1436,12 +1465,12 @@ private fun LocatingPill() {
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(30.dp)
                     .drawBehind {
                         repeat(3) { index ->
                             val phase = (progress + index / 3f) % 1f
                             drawCircle(
-                                color = radarGold.copy(alpha = (1f - phase) * 0.35f),
+                                color = accent.copy(alpha = (1f - phase) * 0.35f),
                                 radius = size.minDimension * (0.22f + 0.5f * phase),
                                 center = center
                             )
@@ -1450,9 +1479,9 @@ private fun LocatingPill() {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Filled.LocationOn,
+                    imageVector = if (isIp) Icons.Filled.Public else Icons.Filled.MyLocation,
                     contentDescription = null,
-                    tint = KararColors.Gold,
+                    tint = accent,
                     modifier = Modifier
                         .size(16.dp)
                         .graphicsLayer {
@@ -1463,14 +1492,14 @@ private fun LocatingPill() {
             }
             Column {
                 Text(
-                    text = "جارٍ تحديد الموقع…",
+                    text = if (isIp) "جارٍ تحديد المدينة عبر IP…" else "جارٍ تحديد موقعي عبر GPS…",
                     color = onPill,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "نستخدم أدق مصدر متاح (GPS ← الشبكة ← IP)",
-                    color = onPill.copy(alpha = 0.55f),
+                    text = if (isIp) "استشعار مستقل عبر الشبكة" else "قراءة الإحداثيات الجغرافية المحلية",
+                    color = onPill.copy(alpha = 0.62f),
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Medium
                 )

@@ -138,7 +138,8 @@ fun App() {
                     state.showToast(
                         "فعّل إشعارات النظام لاستقبال الأذان والعدّاد بوقتها",
                         com.karrar.amsakiah.ui.state.ToastKind.ERROR,
-                        "تفعيل من النظام"
+                        "تفعيل من النظام",
+                        com.karrar.amsakiah.ui.state.ToastSection.NOTIFICATIONS
                     )
                 }
             }

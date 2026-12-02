@@ -7,9 +7,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ime
 import com.karrar.amsakiah.ui.components.platformImeNestedScroll
 import androidx.compose.foundation.layout.asPaddingValues
@@ -63,6 +66,7 @@ import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
 import com.karrar.amsakiah.ui.components.SectionTitle
 import com.karrar.amsakiah.ui.motion.effectsSpec
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.motion.spatialSpec
 import com.karrar.amsakiah.ui.player.DuaPlayerController
 import com.karrar.amsakiah.ui.platform.PlatformBackHandler
@@ -196,27 +200,27 @@ private fun DuaList(
     }
 
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()
+    val columns = com.karrar.amsakiah.ui.adaptive.adaptiveCardColumns(phoneLandscapeCols = 2)
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = KararTokens.Size.duaCardMinWidth),
+        columns = columns,
         modifier = Modifier
             .fillMaxWidth()
             .platformImeNestedScroll(),
-        // الحواف من الجهاز إلى الحافة للتمرير؛ المحتوى يحمل حشوته داخل كل عنصر،
-        // مع احترام المسافة الآمنة للنظام (ثقب/شريط جانبي) على مستوى الشبكة.
+        // هوامش Material 3 Adaptive متناسقة فوق مسافات الأمان عبر كل المقاسات
         contentPadding = PaddingValues(
-            start = contentPadding.contentStart(),
-            end = contentPadding.contentEnd(),
+            start = contentPadding.contentStart(hMargin),
+            end = contentPadding.contentEnd(hMargin),
             top = contentPadding.calculateTopPadding() + 8.dp,
             bottom = contentPadding.calculateBottomPadding() + bottomInset + 8.dp + imeBottom
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
-        horizontalArrangement = Arrangement.spacedBy(0.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
@@ -229,7 +233,7 @@ private fun DuaList(
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth()) {
                 SectionTitle("الأدعية والمناجاة (${filtered.size})")
             }
         }
@@ -244,7 +248,7 @@ private fun DuaList(
                     },
                     color = KararColors.TextMuted,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp)
+                    modifier = Modifier.padding(vertical = 28.dp)
                 )
             }
         }
@@ -254,8 +258,7 @@ private fun DuaList(
             key = { index -> filtered[index].id }
         ) { index ->
             val item = filtered[index]
-            Box(Modifier.padding(horizontal = 8.dp)) {
-                DuaCard(
+            DuaCard(
                 item = item,
                 isCurrent = player.currentId == item.id,
                 isPlaying = player.currentId == item.id && player.playing,
@@ -263,7 +266,6 @@ private fun DuaList(
                 onClick = { onSelect(item) },
                 onPlay = { onPlay(item) }
             )
-            }
         }
     }
 }
@@ -283,11 +285,17 @@ private fun DuaCard(
     onClick: () -> Unit,
     onPlay: () -> Unit
 ) {
+    val cardSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .pressScale(cardSource, 0.95f)
+            .clickable(
+                interactionSource = cardSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -316,16 +324,22 @@ private fun DuaCard(
             }
             // زر التشغيل الصوتي كشارة على الدائرة
             if (item.hasAudio) {
+                val playSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .size(26.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
+                        .pressScale(playSource, 0.88f)
                         .background(
                             if (isCurrent) KararColors.Gold else KararColors.CardSoft
                         )
                         .border(1.dp, KararColors.Border, CircleShape)
-                        .clickable(onClick = onPlay),
+                        .clickable(
+                            interactionSource = playSource,
+                            indication = LocalIndication.current,
+                            onClick = onPlay
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -361,15 +375,25 @@ private fun DuaCard(
 
 @Composable
 private fun CategoryChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val chipSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
     Box(
         Modifier
+            .defaultMinSize(minHeight = 36.dp)
+            .clip(shape)
+            .pressScale(chipSource, 0.93f)
             .background(
                 if (selected) KararColors.Gold else KararColors.CardSoft,
-                RoundedCornerShape(50)
+                shape
             )
-            .border(1.dp, KararColors.Border, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .border(1.dp, KararColors.Border, shape)
+            .clickable(
+                interactionSource = chipSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text,

@@ -70,10 +70,23 @@ object NotificationDesign {
     //  الإشعار الحي
     // ---------------------------------------------------------------
     fun buildLive(context: Context, snapshot: PrayerSnapshot): Notification {
+        val remaining = snapshot.remainingSeconds.coerceAtLeast(0)
+        val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds)
+
+        // على أندرويد 16+ (API 36+) وعند تفعيل صلاحية الإشعارات الحية المرقّاة (Promoted Ongoing):
+        // يشترط أندرويد عدم إرفاق RemoteViews كي يظهر الإشعار في شاشة القفل، شريط الحالة، وأعلى اللوحة / Now Bar!
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            val nm = context.getSystemService(android.app.NotificationManager::class.java)
+            val canPromote = runCatching { nm?.canPostPromotedNotifications() == true }.getOrDefault(false)
+            if (canPromote) {
+                val promoted = buildPromotedLiveApi36(context, snapshot, remaining, dominant)
+                if (promoted != null) return promoted
+            }
+        }
+
+        // للإصدارات الأقدم أو عند تعطيل الترقية من النظام: بطاقة مخصصة بخلفية القوس الزمنية المستديرة المتطابقة مع المنسدلة
         val compactViews = liveViews(context, snapshot, compact = true)
         val fullViews = liveViews(context, snapshot, compact = false)
-        // لون شارة الأيقونة يشتق من السماء بينما تمتد البطاقة على التصميم الأصلي للنظام بلا أي مربع داخلي
-        val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds)
 
         val builder = NotificationCompat.Builder(context, NotificationChannels.LIVE)
             .setSmallIcon(R.drawable.ic_notif_small)
@@ -90,12 +103,71 @@ object NotificationDesign {
             .setContentIntent(contentIntent(context))
             .setDeleteIntent(liveDismissIntent(context))
 
-        // دعم الإشعارات الحية المرقّاة (Live Updates / Now Bar) في أندرويد 16+ (API 36+) وسامسونج One UI 7+
         if (android.os.Build.VERSION.SDK_INT >= 36) {
             runCatching { builder.setRequestPromotedOngoing(true) }
         }
         return builder.build()
     }
+
+    @androidx.annotation.RequiresApi(36)
+    private fun buildPromotedLiveApi36(
+        context: Context,
+        snapshot: PrayerSnapshot,
+        remainingSeconds: Int,
+        dominantColor: Int
+    ): Notification? = runCatching {
+        val targetMs = System.currentTimeMillis() + remainingSeconds * 1000L
+        val elapsedPct = (snapshot.periodProgress * 100f).toInt().coerceIn(0, 100)
+        val remainingPct = (100 - elapsedPct).coerceIn(1, 100)
+        val trackDoneColor = if (snapshot.isDaytime) 0xFFFFCA28.toInt() else 0xFF80A1D4.toInt()
+        val trackRestColor = 0x38FFFFFF
+
+        val segments = ArrayList<Notification.ProgressStyle.Segment>(2).apply {
+            if (elapsedPct > 0) {
+                add(Notification.ProgressStyle.Segment(elapsedPct).setColor(trackDoneColor))
+            }
+            add(Notification.ProgressStyle.Segment(remainingPct).setColor(trackRestColor))
+        }
+        val progressStyle = Notification.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgress(elapsedPct)
+            .setProgressSegments(segments)
+            .setProgressTrackerIcon(
+                android.graphics.drawable.Icon.createWithResource(
+                    context,
+                    if (snapshot.isDaytime) R.drawable.ic_notif_flame else R.drawable.ic_notif_moon
+                )
+            )
+
+        val hrs = remainingSeconds / 3600
+        val mins = (remainingSeconds % 3600) / 60
+        val shortChip = if (hrs > 0) {
+            "${snapshot.nextLabel} ${hrs}س ${mins}د"
+        } else {
+            "${snapshot.nextLabel} ${mins.coerceAtLeast(1)}د"
+        }
+
+        Notification.Builder(context, NotificationChannels.LIVE)
+            .setSmallIcon(R.drawable.ic_notif_small)
+            .setContentTitle("باقي على ${snapshot.nextLabel}")
+            .setContentText("الموعد ${snapshot.nextTime} · ${snapshot.city}")
+            .setSubText(snapshot.periodStartLabel)
+            .setShortCriticalText(shortChip)
+            .setStyle(progressStyle)
+            .setWhen(targetMs)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setRequestPromotedOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setColor(dominantColor)
+            .setContentIntent(contentIntent(context))
+            .setDeleteIntent(liveDismissIntent(context))
+            .build()
+    }.getOrNull()
 
     private fun liveViews(
         context: Context,
@@ -107,7 +179,13 @@ object NotificationDesign {
         val layout = if (compact) R.layout.notification_live_compact else R.layout.notification_live
 
         return RemoteViews(context.packageName, layout).apply {
-            setViewVisibility(R.id.notif_bg_image, android.view.View.GONE)
+            val notifBmp = if (compact) {
+                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f)
+            } else {
+                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f)
+            }
+            setViewVisibility(R.id.notif_bg_image, android.view.View.VISIBLE)
+            setImageViewBitmap(R.id.notif_bg_image, notifBmp)
             setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel}")
             if (!compact) {
                 setTextViewText(R.id.live_target, snapshot.nextTime)
@@ -206,9 +284,16 @@ object NotificationDesign {
         nextTime: String,
         compact: Boolean
     ): RemoteViews {
+        val seconds = currentDaySeconds(context)
         val layout = if (compact) R.layout.notification_prayer_compact else R.layout.notification_prayer
         return RemoteViews(context.packageName, layout).apply {
-            setViewVisibility(R.id.notif_bg_image, android.view.View.GONE)
+            val notifBmp = if (compact) {
+                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f)
+            } else {
+                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f)
+            }
+            setViewVisibility(R.id.notif_bg_image, android.view.View.VISIBLE)
+            setImageViewBitmap(R.id.notif_bg_image, notifBmp)
             if (compact) {
                 setTextViewText(R.id.prayer_compact_title, "حان الآن موعد $prayerLabel")
                 setTextViewText(R.id.prayer_compact_time, currentTime)

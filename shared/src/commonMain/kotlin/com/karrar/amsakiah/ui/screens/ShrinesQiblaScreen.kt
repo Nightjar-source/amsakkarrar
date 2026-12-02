@@ -279,7 +279,7 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
                 Icon(Icons.Filled.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (state.locating) "جارٍ تحديد الموقع..." else "تحديد موقعي عبر GPS (أوفلاين)",
+                    if (state.locatingGps) "جارٍ تحديد الموقع..." else "تحديد موقعي عبر GPS (أوفلاين)",
                     fontSize = 13.sp
                 )
             }

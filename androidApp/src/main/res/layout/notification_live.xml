@@ -13,28 +13,29 @@
     android:background="@android:color/transparent"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:padding="0dp">
+    android:forceDarkAllowed="false"
+    android:padding="0dp"
+    tools:targetApi="q">
 
-    <!-- خلفية مخفية: نترك بطاقة النظام الأصلية تملأ الإشعار بالكامل بلا مربع داخلي -->
+    <!-- خلفية القوس الديناميكية بزوايا مستديرة متطابقة مع انحناء البطاقة المنسدلة -->
     <ImageView
         android:id="@+id/notif_bg_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@null"
-        android:scaleType="fitXY"
-        android:visibility="gone" />
+        android:scaleType="fitXY" />
 
-    <!-- المحتوى؛ حشوة داخلية متوازنة تنسجم مع إطار البطاقة الأصلي -->
+    <!-- المحتوى؛ حشوة داخلية متوازنة تنسجم مع حدود خلفية القوس المستديرة -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
         android:layoutDirection="rtl"
         android:orientation="vertical"
-        android:paddingStart="6dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="6dp"
-        android:paddingBottom="6dp">
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
 
         <!-- الصف الأوسط: العدّاد + الوقت المتبقي -->
         <LinearLayout
@@ -59,7 +60,7 @@
                     android:letterSpacing="0.06"
                     android:maxLines="1"
                     android:text="باقي على الإمساك"
-                    android:textColor="@color/notif_text_secondary"
+                    android:textColor="#FFD0D7E8"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -71,7 +72,7 @@
                     android:layoutDirection="ltr"
                     android:maxLines="1"
                     android:text="5:18 صباحاً"
-                    android:textColor="@color/notif_text_primary"
+                    android:textColor="#FFF8FAFC"
                     android:textSize="17sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -87,7 +88,7 @@
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.22"
                     android:text="متبقي"
-                    android:textColor="@color/notif_text_secondary"
+                    android:textColor="#FFD0D7E8"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -97,7 +98,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layoutDirection="ltr"
-                    android:textColor="@color/notif_text_accent"
+                    android:textColor="#FFFFD700"
                     android:textSize="28sp"
                     android:textStyle="bold" />
             </LinearLayout>

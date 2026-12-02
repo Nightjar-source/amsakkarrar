@@ -349,97 +349,13 @@ fun SkyArc(
                     center = body
                 )
             } else {
-                // القمر الواقعي: هالة ضياء قمرية ثلاثية + قرص داكن مع إشعاع دافنشي (Earthshine) + طور مقوس دقيق + فوهات بحار القمر
-                val r = 15f * s
-                val geom = com.karrar.amsakiah.core.astronomy.moonGeometry(hijriDay, 1f)
-                val k = geom.illuminationRatio
-                drawCircle(
-                    color = Color(0x18FDE68A), // هالة الانتشار القمري البعيدة
-                    radius = r * 2.5f,
-                    center = body
-                )
-                drawCircle(
-                    color = Color(0x2EE2E8F0), // هالة الضياء الوسطى
-                    radius = r * 1.65f,
-                    center = body
-                )
-                drawCircle(
-                    color = Color(0x40CBD5E1), // هالة حافة القمر
-                    radius = r * 1.18f,
-                    center = body
-                )
-                // القرص المظلم مع إشعاع كوكبي خافت يظهر ملامح الجانب المظلم بشكل واقعي
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0f to Color(0xF21E293B),
-                            0.70f to Color(0xF80F172A),
-                            1f to Color(0xFC020617)
-                        ),
-                        center = Offset(body.x - r * 0.2f, body.y - r * 0.2f),
-                        radius = r
-                    ),
-                    radius = r,
-                    center = body
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.22f),
-                    radius = r,
+                // القمر الفلكي الموحّد ثلاثي الأبعاد مع الضياء الأزرق وتضاريس البحار وحد الظل الناعم
+                drawRealisticMoon(
                     center = body,
-                    style = Stroke(width = 0.65f * s)
+                    radius = 15f * s,
+                    hijriDay = hijriDay,
+                    showHalo = true
                 )
-                // السطح المضاء — مساران قوسيان
-                if (!geom.isNewMoon) {
-                    val rx = geom.rx * r
-                    val litPath = Path().apply {
-                        moveTo(body.x, body.y - r)
-                        if (geom.isFullMoon) {
-                            addOval(Rect(body.x - r, body.y - r, body.x + r, body.y + r))
-                        } else {
-                            addArc(
-                                Rect(body.x - r, body.y - r, body.x + r, body.y + r),
-                                270f,
-                                if (geom.isWaxing) 180f else -180f
-                            )
-                            val waxingCrescent = geom.isWaxing == (k < 0.5f)
-                            addArc(
-                                Rect(body.x - rx, body.y - r, body.x + rx, body.y + r),
-                                90f,
-                                if (waxingCrescent) -180f else 180f
-                            )
-                            close()
-                        }
-                    }
-                    drawPath(
-                        path = litPath,
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0f to Color(0xFFFFFDF7),
-                                0.45f to Color(0xFFFDE68A),
-                                0.80f to Color(0xFFE2E8F0),
-                                1f to Color(0xFF94A3B8)
-                            ),
-                            center = Offset(body.x - r * 0.24f, body.y - r * 0.3f),
-                            radius = r * 1.5f
-                        )
-                    )
-                    // فوهات المرجع — شفافيتها تتبع الإضاءة
-                    drawCircle(
-                        color = Color(0xFF64748B).copy(alpha = if (k > 0.4f) 0.22f else 0.08f),
-                        radius = r * 0.18f,
-                        center = Offset(body.x - r * 0.28f, body.y - r * 0.2f)
-                    )
-                    drawCircle(
-                        color = Color(0xFF64748B).copy(alpha = 0.20f),
-                        radius = r * 0.15f,
-                        center = Offset(body.x + r * 0.22f, body.y - r * 0.12f)
-                    )
-                    drawCircle(
-                        color = Color(0xFF475569).copy(alpha = 0.18f),
-                        radius = r * 0.22f,
-                        center = Offset(body.x + r * 0.15f, body.y + r * 0.3f)
-                    )
-                }
             }
 
             // 5) الوقت الحالي في المنتصف — translate(200, 198)

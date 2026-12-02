@@ -15,9 +15,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +62,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.pressScale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -521,12 +524,18 @@ private fun TodayHeader(
                 modifier = Modifier.weight(0.44f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val citySource = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
+                        .pressScale(citySource, 0.93f)
                         .background(OnSky.glassDeep)
                         .border(1.dp, OnSky.borderStrong, CircleShape)
-                        .clickable(onClick = onOpenSettings)
+                        .clickable(
+                            interactionSource = citySource,
+                            indication = LocalIndication.current,
+                            onClick = onOpenSettings
+                        )
                         .padding(
                             horizontal = if (tiny) 8.dp else 12.dp,
                             vertical = if (tiny) 4.dp else 6.dp
