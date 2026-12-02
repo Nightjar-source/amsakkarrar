@@ -7,4 +7,5 @@ package com.karrar.amsakiah.core.settings
 actual object SettingsStorage {
     actual fun read(): String? = AppDataStore.readSettings()
     actual fun write(value: String) = AppDataStore.writeSettings(value)
+    actual fun writeWeather(summary: String, code: Int) = AppDataStore.writeWeather(summary, code)
 }

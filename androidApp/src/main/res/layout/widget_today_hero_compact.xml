@@ -135,12 +135,12 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- شريط تقدم بيضوي سميك (14dp) — صورة مرسومة بتدرج المرجع (WidgetProgressStrip) -->
+    <!-- شريط تقدم بيضوي متناسب (16dp) — صورة مرسومة بتدرج المرجع (WidgetProgressStrip) -->
     <ImageView
         android:id="@+id/widget_hero_progress"
         android:layout_width="match_parent"
-        android:layout_height="14dp"
-        android:layout_marginTop="3dp"
+        android:layout_height="16dp"
+        android:layout_marginTop="4dp"
         android:contentDescription="@null"
         android:scaleType="fitXY" />
 

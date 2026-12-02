@@ -73,11 +73,14 @@ fun QuranScreen(
     contentPadding: PaddingValues,
     onReaderVisibilityChanged: (Boolean) -> Unit = {}
 ) {
-    var opened by remember { mutableStateOf<SurahInfo?>(null) }
+    var openedNumber by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+    val opened = remember(openedNumber) {
+        openedNumber?.let { num -> SURAHS.firstOrNull { it.number == num } }
+    }
 
     // معالج الرجوع المحلي: عند فتح سورة، الرجوع يعود لفهرس السور أولاً ولا يخرج لليوم
     PlatformBackHandler(enabled = opened != null) {
-        opened = null
+        openedNumber = null
     }
 
     LaunchedEffect(opened != null) { onReaderVisibilityChanged(opened != null) }
@@ -110,11 +113,11 @@ fun QuranScreen(
             label = "quran-reader-transform"
         ) { surah ->
             when (surah) {
-                null -> QuranIndex(contentPadding = contentPadding, onOpen = { opened = it })
+                null -> QuranIndex(contentPadding = contentPadding, onOpen = { openedNumber = it.number })
                 else -> QuranReader(
                     state = state,
                     surah = surah,
-                    onClose = { opened = null }
+                    onClose = { openedNumber = null }
                 )
             }
         }

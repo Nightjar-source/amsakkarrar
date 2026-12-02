@@ -25,7 +25,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "AmsakiahKarar"
-            packageVersion = "1.3.14"
+            packageVersion = "1.3.15"
             description = "إمساكية كرار 2026 — المواقيت الفلكية ومفاتيح الجنان"
             vendor = "Karrar"
         }

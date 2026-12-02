@@ -78,19 +78,19 @@ fun SpringSheet(
     var composing by remember { mutableStateOf(visible) }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) composing = true else {
-            delay(if (reduceMotion) 0L else 480L)
+            delay(if (reduceMotion) 0L else 220L)
             composing = false
         }
     }
 
     val scrimAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = motionEffects<Float>(KararTokens.Motion.EffectsStiffnessSlow),
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180),
         label = "spring-sheet-scrim"
     )
     val sheetAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = motionEffects(),
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180),
         label = "spring-sheet-alpha"
     )
     val sheetOffset by animateFloatAsState(

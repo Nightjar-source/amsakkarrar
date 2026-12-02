@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -62,7 +63,8 @@ import kotlin.math.roundToInt
 fun CityPickerSheet(
     visible: Boolean,
     state: AppState,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<OfflineCity>>(emptyList()) }
@@ -129,6 +131,35 @@ fun CityPickerSheet(
                         color = KararColors.TextMuted,
                         fontSize = 10.sp
                     )
+                }
+                if (onOpenSettings != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(KararColors.Teal.copy(alpha = 0.14f))
+                            .clickable {
+                                onDismiss()
+                                onOpenSettings()
+                            }
+                            .padding(horizontal = 11.dp, vertical = 7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.Tune,
+                                contentDescription = "الضبط",
+                                tint = KararColors.Teal,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                "الضبط",
+                                color = KararColors.Teal,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
                 Box(
                     modifier = Modifier

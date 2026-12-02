@@ -77,6 +77,8 @@ object LiveNotificationManager {
         val remaining = snapshot.remainingSeconds
         // بصمة المحتوى: لا نُعيد النشر إذا لم يتغيّر شيء يُرى في البطاقة.
         val signature = buildString {
+            append(snapshot.city)
+            append('|')
             append(snapshot.nextLabel)
             append('|')
             append(snapshot.nextTime)

@@ -16,4 +16,6 @@ actual object SettingsStorage {
     actual fun write(value: String) {
         runCatching { file.writeText(value, Charsets.UTF_8) }
     }
+
+    actual fun writeWeather(summary: String, code: Int) = Unit
 }

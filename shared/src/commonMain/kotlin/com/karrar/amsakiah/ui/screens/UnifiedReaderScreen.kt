@@ -1,13 +1,30 @@
 package com.karrar.amsakiah.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CropSquare
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +32,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.karrar.amsakiah.ui.components.formatReaderNumber
+import com.karrar.amsakiah.ui.components.systemPrefersEasternDigits
+import com.karrar.amsakiah.ui.motion.effectsSpec
+import com.karrar.amsakiah.ui.motion.motionEffects
+import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.pressScale
+import com.karrar.amsakiah.ui.motion.spatialFluidSpec
+import com.karrar.amsakiah.ui.navigation.LocalAppState
+import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -110,15 +136,37 @@ fun UnifiedReaderScreen(
 
     LaunchedEffect(title) { onTitleChange(title) }
 
+    val appState = LocalAppState.current
+    val initialSettings = appState?.settings
+    val reduceMotion = rememberReduceMotion()
+    val useEasternDigits = remember { systemPrefersEasternDigits() }
+
     var fontSize by remember(contentId) { mutableFloatStateOf(21f) }
     var chromeVisible by remember { mutableStateOf(true) }
     var toolsVisible by remember { mutableStateOf(false) }
     var noteDialogVisible by remember { mutableStateOf(false) }
-    var themeId by remember { mutableStateOf("auto") }
-    var withDiacritics by remember { mutableStateOf(true) }
-    var fontIndex by remember { mutableIntStateOf(0) }
-    // 0: ورقة حقيقية تقلب أفقياً (كتاب)، 1: تمرير مستمر عمودي
-    var readingLayoutMode by remember(contentId) { mutableIntStateOf(0) }
+    var themeId by remember(appState) { mutableStateOf(initialSettings?.readerThemeId ?: "paper") }
+    var withDiacritics by remember(appState) { mutableStateOf(initialSettings?.readerWithDiacritics ?: true) }
+    var fontIndex by remember(appState) { mutableIntStateOf(initialSettings?.readerFontIndex ?: 0) }
+    // 0: ورقة حقيقية تقلب أفقياً (كتاب)، 1: تمرير مستمر عمودي (افتراضي)
+    var readingLayoutMode by remember(appState) { mutableIntStateOf(initialSettings?.readerLayoutMode ?: 1) }
+
+    fun setThemeIdPersist(next: String) {
+        themeId = next
+        appState?.update { it.copy(readerThemeId = next) }
+    }
+    fun setWithDiacriticsPersist(next: Boolean) {
+        withDiacritics = next
+        appState?.update { it.copy(readerWithDiacritics = next) }
+    }
+    fun setFontIndexPersist(next: Int) {
+        fontIndex = next
+        appState?.update { it.copy(readerFontIndex = next) }
+    }
+    fun setLayoutModePersist(next: Int) {
+        readingLayoutMode = next
+        appState?.update { it.copy(readerLayoutMode = next) }
+    }
     val scope = rememberCoroutineScope()
 
     val body = remember(contentId, bodyText, subtitle) {
@@ -178,55 +226,103 @@ fun UnifiedReaderScreen(
                     end = safeEnd + 14.dp
                 )
         ) {
-            val topContentPad = statusTop + (if (chromeVisible) 62.dp else 18.dp)
-            val bottomContentPad = if (chromeVisible) 68.dp else 24.dp
+            // ضمان عدم مزاحمة زر الخروج من وضع الملء (FullscreenExit) للنص في الأعلى
+            val targetTopPad = statusTop + (if (chromeVisible) 62.dp else 64.dp)
+            val targetBottomPad = if (chromeVisible) 68.dp else (navigationBottom + 24.dp)
+            val topContentPad by animateDpAsState(
+                targetValue = targetTopPad,
+                animationSpec = motionSpatialFluid(),
+                label = "reader-top-pad"
+            )
+            val bottomContentPad by animateDpAsState(
+                targetValue = targetBottomPad,
+                animationSpec = motionSpatialFluid(),
+                label = "reader-bottom-pad"
+            )
             // التكيّف الرسمي (WindowSizeClass & Material 3 Adaptive):
             // Compact (< 600dp): ورقة واحدة لملء شاشة الهاتف العمودية.
             // Medium/Expanded (>= 600dp) أو أفقي (Landscape): ورقتان متقابلتان كالكتاب الحقيقي.
             val isLandscapeOrWide = maxWidth >= 600.dp || (maxHeight < 500.dp && maxWidth >= 540.dp)
             val showTwoPages = isLandscapeOrWide && readingLayoutMode == 0
+            val targetPageChars = if (showTwoPages) 760 else 920
 
-            val pages = remember(renderedBody, showTwoPages) {
-                splitIntoBookPages(renderedBody, targetPageChars = if (showTwoPages) 760 else 920)
+            // تقسيم النصوص الطويلة (مثل سورة البقرة) في خلفية Dispatchers.Default حتى لا يتجمد خيط الواجهة.
+            var pages by remember(renderedBody, showTwoPages) {
+                mutableStateOf(
+                    if (renderedBody.length <= 2400) {
+                        splitIntoBookPages(renderedBody, targetPageChars = targetPageChars)
+                    } else {
+                        emptyList()
+                    }
+                )
             }
+            LaunchedEffect(renderedBody, showTwoPages) {
+                if (renderedBody.length > 2400) {
+                    pages = withContext(Dispatchers.Default) {
+                        splitIntoBookPages(renderedBody, targetPageChars = targetPageChars)
+                    }
+                }
+            }
+
+            if (pages.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = theme.title,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            } else {
             val spreadCount = if (showTwoPages) (pages.size + 1) / 2 else pages.size
-            val initialSpread = remember(pages, initialQuery, showTwoPages) {
+            val initialPageIdx = remember(pages, initialQuery) {
                 if (initialQuery.isNullOrBlank()) 0
                 else {
                     val qNorm = normSearch(initialQuery)
-                    val targetIdx = pages.indexOfFirst { page ->
+                    pages.indexOfFirst { page ->
                         normSearch(page).contains(qNorm)
                     }.takeIf { it >= 0 } ?: 0
-                    if (showTwoPages) targetIdx / 2 else targetIdx
                 }
             }
+            val initialSpread = if (showTwoPages) initialPageIdx / 2 else initialPageIdx
             val pagerState = rememberPagerState(initialPage = initialSpread) { spreadCount }
+            val verticalListState = rememberLazyListState()
             val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
             var jumpDialogVisible by remember { mutableStateOf(false) }
 
-            LaunchedEffect(initialSpread) {
-                if (initialSpread > 0 && initialSpread < spreadCount) {
+            LaunchedEffect(initialSpread, readingLayoutMode) {
+                if (readingLayoutMode == 1 && initialPageIdx > 0 && initialPageIdx < pages.size) {
+                    verticalListState.scrollToItem(initialPageIdx)
+                } else if (readingLayoutMode == 0 && initialSpread > 0 && initialSpread < spreadCount) {
                     pagerState.scrollToPage(initialSpread)
                 }
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                if (readingLayoutMode == 1) {
-                    // وضع التمرير العمودي المستمر لجميع الصفحات (Edge-to-Edge) بدون تمرير متداخل
-                    val scrollState = rememberScrollState()
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(
-                                start = 8.dp,
-                                end = 8.dp,
-                                top = topContentPad,
-                                bottom = bottomContentPad
-                            ),
+                AnimatedContent(
+                    targetState = readingLayoutMode to showTwoPages,
+                    transitionSpec = {
+                        fadeIn(animationSpec = effectsSpec(reduceMotion)) togetherWith
+                            fadeOut(animationSpec = effectsSpec(reduceMotion))
+                    },
+                    label = "reader-layout-mode"
+                ) { (mode, twoPages) ->
+                if (mode == 1) {
+                    // وضع التمرير العمودي المستمر (LazyColumn) لأداء فائق مع السور الطويلة
+                    LazyColumn(
+                        state = verticalListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 8.dp,
+                            end = 8.dp,
+                            top = topContentPad,
+                            bottom = bottomContentPad
+                        ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        pages.forEachIndexed { pageIdx, pageContent ->
+                        itemsIndexed(pages, key = { idx, _ -> idx }) { pageIdx, pageContent ->
                             ReaderBookPage(
                                 pageNumber = pageIdx + 1,
                                 totalPages = pages.size,
@@ -235,11 +331,13 @@ fun UnifiedReaderScreen(
                                 activeFont = activeFont.first,
                                 fontSize = fontSize,
                                 scrollable = false,
+                                easternDigits = useEasternDigits,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             if (pageIdx < pages.size - 1) {
                                 Box(
                                     modifier = Modifier
+                                        .padding(top = 8.dp)
                                         .fillMaxWidth()
                                         .height(1.dp)
                                         .background(theme.barBorder.copy(alpha = 0.35f))
@@ -247,7 +345,7 @@ fun UnifiedReaderScreen(
                             }
                         }
                     }
-                } else if (showTwoPages) {
+                } else if (twoPages) {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
@@ -277,6 +375,7 @@ fun UnifiedReaderScreen(
                                 theme = theme,
                                 activeFont = activeFont.first,
                                 fontSize = fontSize,
+                                easternDigits = useEasternDigits,
                                 modifier = Modifier.weight(1f)
                             )
                             // طية منتصف الكتاب (Spine Divider)
@@ -295,6 +394,7 @@ fun UnifiedReaderScreen(
                                     theme = theme,
                                     activeFont = activeFont.first,
                                     fontSize = fontSize,
+                                    easternDigits = useEasternDigits,
                                     modifier = Modifier.weight(1f)
                                 )
                             } else {
@@ -317,6 +417,7 @@ fun UnifiedReaderScreen(
                             theme = theme,
                             activeFont = activeFont.first,
                             fontSize = fontSize,
+                            easternDigits = useEasternDigits,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
@@ -329,20 +430,30 @@ fun UnifiedReaderScreen(
                         )
                     }
                 }
+                }
 
-                if (chromeVisible && spreadCount > 1 && readingLayoutMode == 0) {
+                AnimatedVisibility(
+                    visible = chromeVisible && spreadCount > 1 && readingLayoutMode == 0,
+                    enter = scaleIn(initialScale = 0.9f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                        fadeIn(animationSpec = effectsSpec(reduceMotion)),
+                    exit = scaleOut(targetScale = 0.9f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                        fadeOut(animationSpec = effectsSpec(reduceMotion)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                ) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 14.dp)
                             .clip(CircleShape)
-                            .background(theme.bar.copy(alpha = 0.90f))
+                            .background(theme.bar.copy(alpha = 0.92f))
                             .border(1.dp, theme.barBorder, CircleShape)
                             .clickable { jumpDialogVisible = true }
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
+                        val curNum = formatReaderNumber(pagerState.currentPage + 1, useEasternDigits)
+                        val totNum = formatReaderNumber(spreadCount, useEasternDigits)
                         Text(
-                            text = "صفحة ${pagerState.currentPage + 1} / $spreadCount · انتقال",
+                            text = "صفحة $curNum / $totNum · انتقال",
                             color = theme.icon,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -367,7 +478,7 @@ fun UnifiedReaderScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "الانتقال إلى صفحة (1 – $spreadCount)",
+                                text = "الانتقال إلى صفحة (${formatReaderNumber(1, useEasternDigits)} – ${formatReaderNumber(spreadCount, useEasternDigits)})",
                                 color = com.karrar.amsakiah.ui.theme.LocalKararPalette.current.gold,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
@@ -398,16 +509,22 @@ fun UnifiedReaderScreen(
                 }
 
             }
+            }
         }
 
-        // الشريحة العلوية: [رجوع] [العنوان] [المفضلة] + شريط الأدوات — تختفي بالكامل في وضع الملء.
-        if (chromeVisible) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(top = statusTop + 6.dp, start = safeStart + 8.dp, end = safeEnd + 8.dp)
-            ) {
+        // الشريحة العلوية: [رجوع] [العنوان] [المفضلة] + شريط الأدوات — تنزلق بسلاسة مائية عند الإخفاء والإظهار.
+        AnimatedVisibility(
+            visible = chromeVisible,
+            enter = expandVertically(animationSpec = spatialFluidSpec(reduceMotion), expandFrom = Alignment.Top) +
+                fadeIn(animationSpec = effectsSpec(reduceMotion)),
+            exit = shrinkVertically(animationSpec = spatialFluidSpec(reduceMotion), shrinkTowards = Alignment.Top) +
+                fadeOut(animationSpec = effectsSpec(reduceMotion)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(top = statusTop + 6.dp, start = safeStart + 8.dp, end = safeEnd + 8.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 // الشريط العلوي الرئيسي — حجم ثابت، لا يظهر على شريط الحالة.
                 Row(
                     modifier = Modifier
@@ -443,7 +560,8 @@ fun UnifiedReaderScreen(
                         RoundIcon(
                             icon = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                             description = if (isFavorite) "إزالة من المفضلة" else "أضف إلى المفضلة",
-                            tint = if (isFavorite) KararColors.Gold else theme.icon,
+                            tint = if (isFavorite) theme.title else theme.icon,
+                            selected = isFavorite,
                             onClick = onToggleFavorite
                         )
                     }
@@ -451,14 +569,16 @@ fun UnifiedReaderScreen(
                     RoundIcon(
                         icon = if (readingLayoutMode == 0) Icons.AutoMirrored.Filled.MenuBook else Icons.Filled.ViewAgenda,
                         description = if (readingLayoutMode == 0) "وضع تقليب الكتاب — انقر للتمرير العمودي" else "وضع التمرير العمودي — انقر لتقليب الكتاب",
-                        tint = if (readingLayoutMode == 0) KararColors.Gold else theme.icon,
-                        onClick = { readingLayoutMode = if (readingLayoutMode == 0) 1 else 0 }
+                        tint = if (readingLayoutMode == 0) theme.title else theme.icon,
+                        selected = readingLayoutMode == 0,
+                        onClick = { setLayoutModePersist(if (readingLayoutMode == 0) 1 else 0) }
                     )
-                    // زر الأدوات المخصص — يظهر/يخفي شريط الأدوات فقط (زر مستقل بدل ما يكون ظاهرا دائما).
+                    // زر الأدوات المخصص — يظهر/يخفي شريط الأدوات بحركة مائية
                     RoundIcon(
                         icon = Icons.Filled.Tune,
                         description = if (toolsVisible) "إخفاء شريط الأدوات" else "إظهار شريط الأدوات",
-                        tint = if (toolsVisible) KararColors.Gold else theme.icon,
+                        tint = if (toolsVisible) theme.title else theme.icon,
+                        selected = toolsVisible,
                         onClick = { toolsVisible = !toolsVisible }
                     )
                     if (onSaveNote != null) {
@@ -471,9 +591,14 @@ fun UnifiedReaderScreen(
                     }
                 }
 
-                // شريط الأدوات — يظهر فقط بزر «الأدوات» من الأعلى (زر مخصص قابل للتبديل)،
-                // سطر أفقي واحد يمرَّر بالإصبع بلا قوائم منسدلة.
-                if (toolsVisible) {
+                // شريط الأدوات — يظهر/يختفي بحركة سوائل Material 3 Expressive
+                AnimatedVisibility(
+                    visible = toolsVisible,
+                    enter = expandVertically(animationSpec = spatialFluidSpec(reduceMotion), expandFrom = Alignment.Top) +
+                        fadeIn(animationSpec = effectsSpec(reduceMotion)),
+                    exit = shrinkVertically(animationSpec = spatialFluidSpec(reduceMotion), shrinkTowards = Alignment.Top) +
+                        fadeOut(animationSpec = effectsSpec(reduceMotion))
+                ) {
                     Row(
                         modifier = Modifier
                             .padding(top = 6.dp)
@@ -494,8 +619,8 @@ fun UnifiedReaderScreen(
                             fontSize = (fontSize + 2f).coerceAtMost(36f)
                         }
                         Text(
-                            text = "${fontSize.toInt()}",
-                            color = theme.icon.copy(alpha = 0.65f),
+                            text = formatReaderNumber(fontSize.toInt(), useEasternDigits),
+                            color = theme.icon.copy(alpha = 0.72f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -504,39 +629,41 @@ fun UnifiedReaderScreen(
                         )
                         ToolDivider(theme.barBorder)
 
-                        // نوع الخط — النقر يتبدل بالترتيب «أميري ← كوفي ← لاتيني» فوراً.
+                        // نوع الخط — النقر يتبدل بالترتيب «أميري ← كوفي ← لاتيني» ويُحفظ فوراً
                         RoundIcon(
                             icon = Icons.Filled.TextFields,
                             description = "نوع الخط: ${activeFont.second} (انقر للتبديل)",
-                            tint = theme.icon,
-                            onClick = { fontIndex = (fontIndex + 1) % readerFonts.size }
+                            tint = if (fontIndex > 0) theme.title else theme.icon,
+                            selected = fontIndex > 0,
+                            onClick = { setFontIndexPersist((fontIndex + 1) % readerFonts.size) }
                         )
                         ToolDivider(theme.barBorder)
 
-                    // أشكال خلفية القراءة — التبديل فوري داخل نفس النافذة.
-                    ReaderTheme.entries.forEach { candidate ->
-                        ThemeSwatch(
-                            theme = readerTheme(candidate.id),
-                            selected = candidate.id == themeId,
-                            onSelect = { themeId = candidate.id }
+                        // أشكال خلفية القراءة — التبديل فوري ومحفوظ
+                        ReaderTheme.entries.forEach { candidate ->
+                            ThemeSwatch(
+                                theme = readerTheme(candidate.id),
+                                selected = candidate.id == themeId,
+                                onSelect = { setThemeIdPersist(candidate.id) }
+                            )
+                        }
+                        ToolDivider(theme.barBorder)
+
+                        // التشكيل: إظهاره أو إزالته بنقرة مع حفظ الاختيار
+                        DiacriticChip(
+                            enabled = withDiacritics,
+                            activeTint = theme.title,
+                            inactiveTint = theme.icon,
+                            onToggle = { setWithDiacriticsPersist(!withDiacritics) }
                         )
-                    }
-                    ToolDivider(theme.barBorder)
+                        ToolDivider(theme.barBorder)
 
-                    // التشكيل: إظهاره أو إزالته بنقرة — يسهّل قراءة طويلة بلا نبر/فتحات.
-                    DiacriticChip(
-                        enabled = withDiacritics,
-                        tint = theme.icon,
-                        onToggle = { withDiacritics = !withDiacritics }
-                    )
-                    ToolDivider(theme.barBorder)
-
-                    RoundIcon(
-                        icon = Icons.Filled.Fullscreen,
-                        description = "قراءة بلا واجهة — ملء الشاشة",
-                        tint = theme.icon,
-                        onClick = { chromeVisible = false }
-                    )
+                        RoundIcon(
+                            icon = Icons.Filled.Fullscreen,
+                            description = "قراءة بلا واجهة — ملء الشاشة",
+                            tint = theme.icon,
+                            onClick = { chromeVisible = false }
+                        )
                     }
                 }
             }
@@ -565,15 +692,22 @@ fun UnifiedReaderScreen(
             }
         }
 
-        // نقطة استرجاع الواجهة في وضع الملء — تطفو بطرف الشاشة بالأعلى جانباً كما طلب المستخدم
-        if (!chromeVisible) {
+        // نقطة استرجاع الواجهة في وضع الملء — تطفو في زاوية الحافة العلوية بدون تغطية النص
+        AnimatedVisibility(
+            visible = !chromeVisible,
+            enter = scaleIn(initialScale = 0.8f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                fadeIn(animationSpec = effectsSpec(reduceMotion)),
+            exit = scaleOut(targetScale = 0.8f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                fadeOut(animationSpec = effectsSpec(reduceMotion)),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = safeStart + 16.dp, top = statusTop + 10.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = safeStart + 16.dp, top = statusTop + 14.dp)
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(theme.bar.copy(alpha = 0.92f))
+                    .background(theme.bar.copy(alpha = 0.94f))
                     .border(1.dp, theme.barBorder, CircleShape)
                     .clickable { chromeVisible = true },
                 contentAlignment = Alignment.Center
@@ -581,7 +715,7 @@ fun UnifiedReaderScreen(
                 Icon(
                     imageVector = Icons.Filled.FullscreenExit,
                     contentDescription = "إظهار الواجهة",
-                    tint = theme.icon,
+                    tint = theme.title,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -647,23 +781,35 @@ private fun NoteSaveDialog(
     }
 }
 
-/** أيقونة دائرية موحّدة لشرائح القارئ. */
+/** أيقونة دائرية موحّدة لشرائح القارئ — توضح حالة التحديد بحد ولون متباين في كل أوضاع السطوع. */
 @Composable
 private fun RoundIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     tint: Color,
+    selected: Boolean = false,
     onClick: () -> Unit
 ) {
     val roundSource = androidx.compose.runtime.remember {
         androidx.compose.foundation.interaction.MutableInteractionSource()
     }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.08f),
+        animationSpec = motionEffects(),
+        label = "round-icon-bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) tint.copy(alpha = 0.50f) else Color.Transparent,
+        animationSpec = motionEffects(),
+        label = "round-icon-border"
+    )
     Box(
         modifier = Modifier
             .size(36.dp)
             .pressScale(roundSource, 0.9f)
             .clip(CircleShape)
-            .background(tint.copy(alpha = 0.10f))
+            .background(bgColor)
+            .border(1.dp, borderColor, CircleShape)
             .clickable(
                 interactionSource = roundSource,
                 indication = null,
@@ -721,18 +867,39 @@ private fun ToolDivider(color: Color) {
     )
 }
 
-/** زر «تشكيل/بلا تشكيل» — يوضح حالته أيقونةً ونصًا صغيرًا؛ تُتوسّط الكبسولة كل العناصر. */
+/** زر «تشكيل/بلا تشكيل» — يوضح حالته المحددة وغير المحددة بتباين واضح فوق كل خلفيات القارئ. */
 @Composable
-private fun DiacriticChip(enabled: Boolean, tint: Color, onToggle: () -> Unit) {
+private fun DiacriticChip(
+    enabled: Boolean,
+    activeTint: Color,
+    inactiveTint: Color,
+    onToggle: () -> Unit
+) {
     val diaSource = androidx.compose.runtime.remember {
         androidx.compose.foundation.interaction.MutableInteractionSource()
     }
+    val tint by animateColorAsState(
+        targetValue = if (enabled) activeTint else inactiveTint,
+        animationSpec = motionEffects(),
+        label = "dia-tint"
+    )
+    val bg by animateColorAsState(
+        targetValue = if (enabled) activeTint.copy(alpha = 0.20f) else inactiveTint.copy(alpha = 0.08f),
+        animationSpec = motionEffects(),
+        label = "dia-bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (enabled) activeTint.copy(alpha = 0.45f) else Color.Transparent,
+        animationSpec = motionEffects(),
+        label = "dia-border"
+    )
     Box(
         modifier = Modifier
             .height(36.dp)
             .pressScale(diaSource, 0.92f)
             .clip(RoundedCornerShape(18.dp))
-            .background(tint.copy(alpha = 0.10f))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = diaSource,
                 indication = null,
@@ -1007,7 +1174,7 @@ private fun formatReaderAnnotatedString(
     }
 }
 
-/** ورقة كتاب واحدة بمحاذاة تامة وترقيم أنيق. */
+/** ورقة كتاب واحدة بمحاذاة تامة وترقيم يتبع أرقام النظام الأصلية. */
 @Composable
 private fun ReaderBookPage(
     pageNumber: Int,
@@ -1017,6 +1184,7 @@ private fun ReaderBookPage(
     activeFont: androidx.compose.ui.text.font.FontFamily,
     fontSize: Float,
     scrollable: Boolean = true,
+    easternDigits: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val annotatedContent = formatReaderAnnotatedString(content, theme, fontSize)
@@ -1048,8 +1216,8 @@ private fun ReaderBookPage(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "— $pageNumber —",
-                    color = theme.icon.copy(alpha = 0.40f),
+                    text = "— ${formatReaderNumber(pageNumber, easternDigits)} —",
+                    color = theme.icon.copy(alpha = 0.50f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = activeFont

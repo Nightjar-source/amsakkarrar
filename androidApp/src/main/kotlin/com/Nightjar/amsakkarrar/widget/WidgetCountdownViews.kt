@@ -257,3 +257,23 @@ fun clockRemoteViews(
     )
     return views
 }
+
+/**
+ * ترويسة الشهر الهجري بخط Reem Kufi الأصلي (RemoteViews لأن Glance يقيّد الخطوط لخطوط النظام فقط).
+ */
+fun kashidaRemoteViews(
+    context: Context,
+    snapshot: PrayerSnapshot,
+    fontSizeSp: Float = 20f
+): RemoteViews {
+    val views = RemoteViews(context.packageName, R.layout.widget_kashida)
+    val (pre, post) = com.karrar.amsakiah.ui.theme.SkyTheme.getKashidaMonthParts(snapshot.hijriMonth)
+    views.setTextViewText(R.id.widget_kashida_pre, pre)
+    views.setTextViewText(R.id.widget_kashida_day, snapshot.hijriDay.toString())
+    views.setTextViewText(R.id.widget_kashida_post, post)
+    val wingSize = (fontSizeSp + 2f).coerceAtLeast(14f)
+    views.setTextViewTextSize(R.id.widget_kashida_pre, android.util.TypedValue.COMPLEX_UNIT_SP, wingSize)
+    views.setTextViewTextSize(R.id.widget_kashida_day, android.util.TypedValue.COMPLEX_UNIT_SP, fontSizeSp.coerceAtLeast(13f))
+    views.setTextViewTextSize(R.id.widget_kashida_post, android.util.TypedValue.COMPLEX_UNIT_SP, wingSize)
+    return views
+}

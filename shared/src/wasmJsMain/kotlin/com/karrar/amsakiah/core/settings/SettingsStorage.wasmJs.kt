@@ -9,4 +9,6 @@ actual object SettingsStorage {
     actual fun write(value: String) {
         runCatching { lsSet(KEY, value) }
     }
+
+    actual fun writeWeather(summary: String, code: Int) = Unit
 }

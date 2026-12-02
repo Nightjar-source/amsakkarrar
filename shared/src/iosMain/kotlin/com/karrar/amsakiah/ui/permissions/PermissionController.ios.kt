@@ -88,6 +88,8 @@ private class IosPermissionController : PermissionController {
     override fun openAppSettings() {
         // يفتح إعدادات التطبيق؛ يمكن استدعاؤه من Swift عبر الجسر عند الحاجة
     }
+
+    override fun openNotificationSettings() = openAppSettings()
 }
 
 @Composable

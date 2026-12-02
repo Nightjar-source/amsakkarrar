@@ -109,6 +109,16 @@ data class AppSettings(
     /** معرّفات نصوص مفاتيح الجنان التي نجومها المستخدم في القارئ (تُعرض في شاشة «أعمال اليوم») */
     val favoriteJinanItems: List<Int> = emptyList(),
 
+    // ---------- تفضيلات القارئ والقرآن الدائمة ----------
+    /** 1 = تمرير عمودي مستمر (افتراضي)، 0 = تقليب صفحات كتاب */
+    val readerLayoutMode: Int = 1,
+    val readerFontIndex: Int = 0,
+    val readerWithDiacritics: Boolean = true,
+    val readerThemeId: String = "paper",
+
+    /** آخر وقت تذكير ذكي بصلاحية الإشعارات (بالمللي ثانية) لتفادي الإزعاج المتكرر */
+    val lastNotifPermReminderMs: Long = 0L,
+
     val version: Int = 1
 )
 

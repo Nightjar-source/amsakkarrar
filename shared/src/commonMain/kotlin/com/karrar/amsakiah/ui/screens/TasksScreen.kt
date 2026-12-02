@@ -28,7 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -200,7 +201,7 @@ fun TasksScreen(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
@@ -208,12 +209,12 @@ fun TasksScreen(
                     onValueChange = { noteText = it },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("اكتب ملاحظة سريعة…", fontSize = 12.sp) },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     singleLine = true
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
                         .background(KararColors.Gold)
                         .clickable {
@@ -225,7 +226,12 @@ fun TasksScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("+", color = KararColors.OnGold, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = "إضافة ملاحظة",
+                        tint = KararColors.OnGold,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }
@@ -238,28 +244,36 @@ fun TasksScreen(
                 borderColor = KararColors.Border,
                 contentPadding = PaddingValues(12.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
                         note,
                         color = KararColors.TextPrimary,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
                         modifier = Modifier.weight(1f)
                     )
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = "حذف الملاحظة",
-                        tint = KararColors.TextMuted,
+                    Box(
                         modifier = Modifier
-                            .size(18.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
+                            .background(KararColors.Danger.copy(alpha = 0.12f))
                             .clickable {
                                 state.update { s ->
                                     s.copy(notes = s.notes.toMutableList().apply { removeAt(index) })
                                 }
-                            }
-                            .padding(2.dp)
-                    )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.DeleteOutline,
+                            contentDescription = "حذف الملاحظة",
+                            tint = KararColors.Danger,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

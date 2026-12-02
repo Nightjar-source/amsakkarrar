@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import kotlinx.datetime.toLocalDateTime
@@ -165,6 +166,15 @@ fun ArcCalendarScreen(
             } ?: visibleTodayIds.firstOrNull()
         }
 
+        var headerHeightPx by remember { mutableIntStateOf(0) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val dynamicHeaderDp = with(density) { headerHeightPx.toDp() }
+        val animatedTopReserve by androidx.compose.animation.core.animateDpAsState(
+            targetValue = topInset + (if (headerHeightPx > 0) dynamicHeaderDp + 12.dp else 94.dp),
+            animationSpec = com.karrar.amsakiah.ui.motion.motionSpatialFluid(),
+            label = "arc-cal-top-pad"
+        )
+
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 340.dp),
             state = gridState,
@@ -172,7 +182,7 @@ fun ArcCalendarScreen(
             contentPadding = PaddingValues(
                 start = 14.dp + startInset,
                 end = 14.dp + endInset,
-                top = topInset + 78.dp,
+                top = animatedTopReserve,
                 bottom = bottomInset + 24.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -253,7 +263,7 @@ fun ArcCalendarScreen(
             }
         }
 
-        // ---------- الرأس الموحد العائم: رجوع + «مواقيت الصلاة» + التاريخ + المنقضية والمتبقية ----------
+        // ---------- الرأس الموحد العائم البيضوي (Material 3 Glass Pill) ----------
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -263,10 +273,11 @@ fun ArcCalendarScreen(
                     end = 12.dp + endInset,
                     top = topInset + 6.dp
                 )
-                .clip(RoundedCornerShape(26.dp))
-                .background(palette.surfaceHigh.copy(alpha = 0.94f))
-                .border(1.dp, palette.border, RoundedCornerShape(26.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .onSizeChanged { size -> headerHeightPx = size.height }
+                .clip(CircleShape)
+                .background(palette.surfaceHigh.copy(alpha = 0.92f))
+                .border(1.dp, palette.border, CircleShape)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

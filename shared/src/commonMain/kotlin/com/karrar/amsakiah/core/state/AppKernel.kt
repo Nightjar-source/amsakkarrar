@@ -286,14 +286,12 @@ class AppKernel {
      * - عند غياب الإنترنت -> يبقى على القيمة الافتراضية دون كراش أو إزعاج، ليعيد المحاولة تلقائياً في الفتح القادم.
      */
     suspend fun autoDetectLocationOnStartup() {
-        if (settings.locationResolved) return
+        // إذا حُدّد الموقع سابقاً عبر IP أو GPS أو يدوياً، لا نعيد الفحص أبداً.
+        // أما إذا كان مؤقتاً عبر المنطقة الزمنية (tz_sim) لعدم توفر نت سابقاً، نسمح بالترقية عبر IP عند توفر النت.
+        if (settings.locationResolved && settings.locationSource != "tz_sim") return
 
-        // 1) المرحلة الأوفلاين الفورية بالمللي ثانية بدون أي صلاحيات أو إنترنت:
-        // قراءة المنطقة الزمنية (TimeZone.getDefault().id) + رمز دولة الشريحة (TelephonyManager)
-        // وتثبيت locationResolved = true عند أول تثبيت حتى لا تتغير المدينة تلقائياً لاحقاً
-        // إلا إذا غيّرها المستخدم بنفسه (GPS / IP / اختيار يدوي).
         val ip = runCatching { fetchIpLocation() }.getOrNull()
-        if (ip != null && !settings.locationResolved) {
+        if (ip != null && (!settings.locationResolved || settings.locationSource == "tz_sim")) {
             val nearest = CityDatabase.nearest(ip.latitude, ip.longitude)
             nearby = nearest
             val close = nearest?.takeIf { it.distanceKm <= 80.0 }

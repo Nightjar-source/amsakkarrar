@@ -94,12 +94,10 @@ object AppDataStore {
         }
     }
 
-    // ---- إعدادات التطبيق ----
+    // ---- إعدادات التطبيق (قراءة مباشرة من SharedPreferences بلا كاش قديم) ----
     fun readSettings(): String? {
-        val cached = cache[KEY_SETTINGS.name] as? String
-        if (cached != null) return cached
-        val context = AndroidAppContext.optional() ?: return null
-        // 1) قراءة فورية متزامنة من SharedPreferences من الذاكرة (0ms) بلا حجز خيوط
+        val context = AndroidAppContext.optional() ?: return cache[KEY_SETTINGS.name] as? String
+        // قراءة مباشرة من SharedPreferences المحدّثة فوراً في الذاكرة لتزامن فوري مع الودجت والإشعارات
         val spValue = runCatching {
             context.getSharedPreferences("karar_settings", Context.MODE_PRIVATE)
                 .getString("app_settings_json", null)
@@ -108,7 +106,8 @@ object AppDataStore {
             cache[KEY_SETTINGS.name] = spValue
             return spValue
         }
-        // 2) احتياطي DataStore إذا لم تكن موجودة في SP
+        val cached = cache[KEY_SETTINGS.name] as? String
+        if (cached != null) return cached
         return runCatching {
             runBlocking(Dispatchers.IO) {
                 context.appDataStore.data.first()[KEY_SETTINGS]
@@ -124,11 +123,46 @@ object AppDataStore {
                 ?.edit()?.putString("app_settings_json", value)?.apply()
         }
         writeString(KEY_SETTINGS, value)
-        // بث فوري لنظام أندرويد لتحديث الودجتات والإشعار الحي لحظة تغيير المدينة أو الإعدادات
+        notifySettingsChanged(ctx)
+    }
+
+    // ---- مزامنة الطقس للودجت فوراً (مفاتيح مستقلة بلا كاش مشترك مع النمط) ----
+    fun writeWeather(summary: String, code: Int) {
+        val ctx = AndroidAppContext.optional() ?: return
+        val sp = ctx.getSharedPreferences("karar_weather_cache", Context.MODE_PRIVATE)
+        val oldSummary = sp.getString("summary", "") ?: ""
+        val oldCode = sp.getInt("code", -1)
+        if (oldSummary == summary && oldCode == code) return
+        sp.edit()
+            .putString("summary", summary)
+            .putInt("code", code)
+            .apply()
+        notifySettingsChanged(ctx)
+    }
+
+    fun readWeatherSummary(): String {
+        val ctx = AndroidAppContext.optional() ?: return ""
+        return runCatching {
+            ctx.getSharedPreferences("karar_weather_cache", Context.MODE_PRIVATE)
+                .getString("summary", "") ?: ""
+        }.getOrDefault("")
+    }
+
+    fun readWeatherCode(): Int? {
+        val ctx = AndroidAppContext.optional() ?: return null
+        val code = runCatching {
+            ctx.getSharedPreferences("karar_weather_cache", Context.MODE_PRIVATE)
+                .getInt("code", -1)
+        }.getOrDefault(-1)
+        return if (code >= 0) code else null
+    }
+
+    private fun notifySettingsChanged(ctx: Context?) {
         runCatching {
             ctx?.let { appContext ->
                 val intent = Intent("com.Nightjar.amsakkarrar.ACTION_SETTINGS_CHANGED")
                     .setPackage(appContext.packageName)
+                    .setClassName(appContext.packageName, "com.Nightjar.amsakkarrar.widget.SettingsChangeReceiver")
                 appContext.sendBroadcast(intent)
             }
         }

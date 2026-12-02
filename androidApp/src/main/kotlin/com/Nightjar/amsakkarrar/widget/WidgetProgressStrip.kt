@@ -12,9 +12,9 @@ import android.graphics.Bitmap
  */
 object WidgetProgressStrip {
 
-    /** مقاس الرسم نفسه المستخدم في الإشعارات — تتمدد الصورة عبر `fitXY`. */
+    /** مقاس الرسم المتناسب مع الإشعار الحيّ (~13:1) لتفادي الضغط العمودي داخل الودجت. */
     private const val WIDTH = 480
-    private const val HEIGHT = 48
+    private const val HEIGHT = 36
 
     /**
      * يرسم صورة الشريط كاملة بنسبة [percent] (0..100).

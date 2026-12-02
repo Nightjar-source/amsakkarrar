@@ -11,3 +11,6 @@ import androidx.compose.runtime.mutableStateOf
  * وفي التطبيق الحقيقي يُحقن الموفّر من «الشل» الذي يملك شريط العنوان.
  */
 val LocalSearchQuery = compositionLocalOf<State<String>> { mutableStateOf("") }
+
+/** مرجع لحالة التطبيق المشتركة لحفظ تفضيلات القارئ والشاشات الفرعية فوراً. */
+val LocalAppState = compositionLocalOf<com.karrar.amsakiah.ui.state.AppState?> { null }

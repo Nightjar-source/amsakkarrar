@@ -180,7 +180,13 @@ private fun WidgetFrame(
         // — يحدث عند كل تحديث عبر WorkManager أو فتح التطبيق (لحظي وليس كل 15 د فقط).
         if (isArc) {
             AndroidRemoteViews(
-                remoteViews = ArcBackground.backgroundRemoteViews(context, snapshot.nowSeconds),
+                remoteViews = ArcBackground.backgroundRemoteViews(
+                    context = context,
+                    nowSeconds = snapshot.nowSeconds,
+                    weatherCode = snapshot.weatherCode,
+                    sunriseHour = snapshot.sunriseHour,
+                    sunsetHour = snapshot.sunsetHour
+                ),
                 modifier = GlanceModifier.fillMaxSize()
             )
         }
@@ -228,60 +234,24 @@ private fun oemCornerRadius(): Int =
     }
 
 /**
- * كشيدة الشهر: «رمضـ 16 ـان» — الحروف ذهبية والرقم أبيض.
- *
- * ملاحظة صريحة: Glance يقبل فقط أسماء خطوط النظام عبر `FontFamily(String)`
- * ولا يسمح بخط مخصص داخل Compose Glance. لذلك تُرسم الكشيدة بأقرب خط نظام
- * (`serif`). للمتابعة بخط Reem Kufi حرفيًا يجب تحويل الكشيدة إلى RemoteViews
- * مع `@font/reem_kufi` — قابل للإضافة عند الطلب.
+ * كشيدة الشهر: «رمضـ 16 ـان» بخط Reem Kufi الأصلي (RemoteViews مطابقة للهيدر الرئيسي).
  */
-private val ReemKufi = FontFamily.Serif
-
+@OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @Composable
-private fun WidgetKashida(snapshot: PrayerSnapshot, fontSize: Int = 26) {
-    val (pre, post) = SkyTheme.getKashidaMonthParts(snapshot.hijriMonth)
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Vertical.CenterVertically,
-        horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-    ) {
-        Text(
-            text = pre,
-            style = TextStyle(
-                color = color(Gold),
-                fontSize = (fontSize + 2).sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = ReemKufi
-            )
-        )
-        Text(
-            text = " ${snapshot.hijriDay} ",
-            style = TextStyle(
-                color = color(TextPrimary),
-                fontSize = fontSize.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = ReemKufi
-            )
-        )
-        Text(
-            text = post,
-            style = TextStyle(
-                color = color(Gold),
-                fontSize = (fontSize + 2).sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = ReemKufi
-            )
-        )
-    }
+private fun WidgetKashida(context: Context, snapshot: PrayerSnapshot, fontSize: Int = 26) {
+    AndroidRemoteViews(
+        remoteViews = kashidaRemoteViews(context, snapshot, fontSizeSp = fontSize.toFloat()),
+        modifier = GlanceModifier.fillMaxWidth()
+    )
 }
 
-/** شريط تقدّم بشكل حبة دواء سميكة — يستخدم نفس رسم `WidgetProgressStrip` (الودجت والإشعار الحي). */
+/** شريط تقدّم بشكل حبة دواء متناسبة — يستخدم نفس رسم `WidgetProgressStrip` (الودجت والإشعار الحي). */
 @Composable
 private fun PillProgress(
     fraction: Float,
     isDaytime: Boolean,
-    inset: Dp = 18.dp,
-    height: Dp = 14.dp
+    inset: Dp = 10.dp,
+    height: Dp = 16.dp
 ) {
     val percent = (fraction.coerceIn(0f, 1f) * 100f)
     val bitmap = WidgetProgressStrip.render(percent, isDaytime)
@@ -291,6 +261,7 @@ private fun PillProgress(
         contentScale = androidx.glance.layout.ContentScale.FillBounds,
         modifier = GlanceModifier
             .fillMaxWidth()
+            .padding(horizontal = inset)
             .height(height)
     )
 }
@@ -405,16 +376,16 @@ private fun TodayWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
                 )
             }
             WidgetTier.COMPACT -> {
-                WidgetKashida(snapshot, fontSize = 17)
-                Spacer(GlanceModifier.height(1.dp))
+                WidgetKashida(context, snapshot, fontSize = 17)
+                Spacer(GlanceModifier.defaultWeight())
                 AndroidRemoteViews(
                     remoteViews = countdownRemoteViews(context, snapshot, compact = true),
                     modifier = GlanceModifier.fillMaxWidth()
                 )
-                Spacer(GlanceModifier.height(3.dp))
-                PillProgress(snapshot.periodProgress, snapshot.isDaytime, inset = 10.dp, height = 14.dp)
-                Spacer(GlanceModifier.height(5.dp))
-                // أول 3 من الصلوات المعروضة في الضبط فقط — لا شيء خارج النوات.
+                Spacer(GlanceModifier.height(4.dp))
+                PillProgress(snapshot.periodProgress, snapshot.isDaytime, inset = 4.dp, height = 16.dp)
+                Spacer(GlanceModifier.defaultWeight())
+                // أول 3 من الصلوات المعروضة في الضبط فقط — بدون فراغات ميتة عند التصغير
                 PrayerGridRow(gridEntries.take(3), snapshot.nextLabel, compact = true)
             }
         }
@@ -454,7 +425,7 @@ private fun TimesWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
     val gridEntries = snapshot.widgetEntries()
     WidgetFrame(context, appWidgetId, tier, snapshot = snapshot) {
         if (tier != WidgetTier.COMPACT) {
-            WidgetKashida(snapshot, fontSize = if (tier == WidgetTier.MEDIUM) 18 else 22)
+            WidgetKashida(context, snapshot, fontSize = if (tier == WidgetTier.MEDIUM) 18 else 22)
             Spacer(GlanceModifier.height(2.dp))
         }
         Text(
@@ -537,7 +508,7 @@ private fun CountdownWidgetContent(context: Context, snapshot: PrayerSnapshot, a
             PillProgress(snapshot.periodProgress, snapshot.isDaytime, inset = tierPadding(tier) + 1.dp)
         } else {
             if (tier != WidgetTier.COMPACT) {
-                WidgetKashida(snapshot, fontSize = if (tier == WidgetTier.MEDIUM) 16 else 19)
+                WidgetKashida(context, snapshot, fontSize = if (tier == WidgetTier.MEDIUM) 16 else 19)
                 Spacer(GlanceModifier.height(4.dp))
             }
             AndroidRemoteViews(
@@ -545,15 +516,15 @@ private fun CountdownWidgetContent(context: Context, snapshot: PrayerSnapshot, a
                 modifier = GlanceModifier.fillMaxWidth()
             )
             if (tier == WidgetTier.COMPACT) {
-                Spacer(GlanceModifier.height(3.dp))
-                PillProgress(snapshot.periodProgress, snapshot.isDaytime, inset = 10.dp)
+                Spacer(GlanceModifier.defaultWeight())
+                PillProgress(snapshot.periodProgress, snapshot.isDaytime, inset = 4.dp, height = 15.dp)
             }
             Spacer(GlanceModifier.height(3.dp))
             Text(
                 text = snapshot.city,
                 style = TextStyle(
                     color = color(TextMuted),
-                    fontSize = if (tier == WidgetTier.COMPACT) 6.sp else 7.sp,
+                    fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 7.sp,
                     textAlign = TextAlign.Center
                 )
             )
@@ -591,7 +562,7 @@ class HijriWidget : GlanceAppWidget() {
 private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWidgetId: Int) {
     val tier = rememberWidgetTier()
     WidgetFrame(context, appWidgetId, tier, center = true, snapshot = snapshot) {
-        WidgetKashida(snapshot, fontSize = if (tier == WidgetTier.COMPACT) 16 else 20)
+        WidgetKashida(context, snapshot, fontSize = if (tier == WidgetTier.COMPACT) 16 else 20)
         Spacer(GlanceModifier.height(2.dp))
         Text(
             text = "${snapshot.hijriMonth} ${snapshot.hijriYear} هـ",
@@ -606,7 +577,7 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
             text = snapshot.gregorianText,
             style = TextStyle(
                 color = color(TextMuted),
-                fontSize = if (tier == WidgetTier.COMPACT) 6.sp else 8.sp,
+                fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 8.sp,
                 textAlign = TextAlign.Center
             )
         )
@@ -617,7 +588,7 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
                 style = TextStyle(color = color(TextSecondary), fontSize = 8.sp)
             )
             Spacer(GlanceModifier.height(5.dp))
-            PillProgress(snapshot.dayProgress, snapshot.isDaytime, inset = tierPadding(tier) + 1.dp)
+            PillProgress(snapshot.dayProgress, snapshot.isDaytime, inset = 4.dp, height = 15.dp)
         }
     }
 }
@@ -704,11 +675,8 @@ class JourneyWidget : GlanceAppWidget() {
 private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, appWidgetId: Int) {
     val tier = rememberWidgetTier()
     val entries = snapshot.widgetEntries()
-    val visible = when (tier) {
-        WidgetTier.COMPACT -> entries.take(4)
-        WidgetTier.MEDIUM -> entries.take(5)
-        WidgetTier.LARGE -> entries
-    }
+    // ويدجت مسار الصلوات يعرض المسار كاملاً افتراضياً في التخطيط المستطيل (Medium/Large) ويمتد بمرونة في Compact
+    val visible = if (tier == WidgetTier.COMPACT) entries.take(6) else entries
     WidgetFrame(context, appWidgetId, tier, snapshot = snapshot) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
@@ -728,7 +696,7 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
                 style = TextStyle(color = color(Gold), fontSize = if (tier == WidgetTier.COMPACT) 8.5.sp else 10.sp, fontWeight = FontWeight.Bold)
             )
         }
-        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 6.dp))
+        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 5.dp))
         // مسار الشمس الجيبي فوق القمر الواقعي — بنسبة عرض/ارتفاع صحيحة حتى لا ينضغط القمر
         val arcBmp = ArcBackground.sunMoonArcBitmap(
             nowSeconds = snapshot.nowSeconds,
@@ -743,11 +711,11 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
             contentScale = androidx.glance.layout.ContentScale.Fit,
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .height(if (tier == WidgetTier.COMPACT) 54.dp else 74.dp)
+                .defaultWeight()
         )
-        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 4.dp else 8.dp))
-        // مربعات أوقات الصلاة (صفوف متناسقة حسب الصلوات المحددة في الضبط)
-        val chunkSize = if (tier == WidgetTier.COMPACT) 2 else 3
+        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 6.dp))
+        // مربعات أوقات الصلاة (صفوف مستطيلة متزنة 3 في كل صف تظهر كل المسار بدون مسافات ضائعة)
+        val chunkSize = 3
         visible.chunked(chunkSize).forEach { rowEntries ->
             Row(
                 modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),

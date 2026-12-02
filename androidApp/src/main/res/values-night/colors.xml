@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#EBE6F2</color>
-    <color name="widget_bg_color">#211F26</color>
-    <color name="widget_stroke_color">#49454F</color>
+    <!-- ألوان الإشعار المتكيّف مع بطاقة النظام (الوضع الداكن) -->
+    <color name="notif_text_primary">#FFF8FAFC</color>
+    <color name="notif_text_secondary">#FFB9C0D4</color>
+    <color name="notif_text_accent">#FFFFD700</color>
+    <color name="notif_bell_tint">#FFFFD700</color>
+    <color name="notif_box_fill_start">#24FFFFFF</color>
+    <color name="notif_box_fill_end">#0FFFFFFF</color>
+    <color name="notif_box_stroke">#2EFFFFFF</color>
 </resources>

@@ -95,6 +95,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -235,7 +236,7 @@ fun AppShell(
     // حالة البحث الموحّد — يتحكم بها شريط العنوان ويقرأها شاشات (القرآن/الجنان/الأدعية).
     // حالة البحث — text/mode يصمدان أمام تغيّر الإعدادات (تدوير الشاشة) فتبقى نتائج البحث.
     val searchQuery = rememberSaveable { mutableStateOf("") }
-    val searchMode = remember { mutableStateOf(false) }
+    val searchMode = rememberSaveable { mutableStateOf(false) }
 
     // مشغّل واحد لكل التطبيق — يبقى يعمل عبر التنقل ويُحرَّر عند إغلاق الشل.
     val player = remember { DuaPlayerController() }
@@ -387,24 +388,32 @@ fun AppShell(
     // وتفاصيل الدعاء في الوقت نفسه (لا يُستدعى اثنان لنفس الضغطة).
     PlatformBackHandler(enabled = duaDetailOpen || backStack.size > 1) { back() }
 
-    // إعادة ضبط وضع البحث عند تغيير الشاشة — لا يبقى حقل البحث معلقًا على شاشة أخرى.
+    // الحفاظ على نص البحث عند تدوير الشاشة أو الدخول لقارئ الجنان والعودة،
+    // وتصفيره فقط عند الانتقال الصريح لتبويب آخر مختلف.
+    var previousRouteForSearch by remember { mutableStateOf<AppRoute?>(null) }
     LaunchedEffect(currentRoute) {
-        searchMode.value = false
-        searchQuery.value = ""
+        val prev = previousRouteForSearch
+        previousRouteForSearch = currentRoute
+        if (prev != null && prev != currentRoute) {
+            val isJinanReaderFlow =
+                (prev == AppRoute.Jinan && currentRoute is AppRoute.JinanReader) ||
+                    (prev is AppRoute.JinanReader && currentRoute == AppRoute.Jinan)
+            if (!isJinanReaderFlow) {
+                searchMode.value = false
+                searchQuery.value = ""
+            }
+        }
     }
 
     // ---------- الهيكل ----------
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalSearchQuery provides searchQuery
+        LocalSearchQuery provides searchQuery,
+        LocalAppState provides state
     ) {
     Box(modifier = modifier.fillMaxSize()) {
-        // خلفية واحدة فقط: سماوية ممتدة في «اليوم» خلف كامل الشل والشريط الجانبي،
-        // وتدرج اللوحة الحالية في بقية الشاشات — فلا كتل لونية على الحواف نهائيًا.
-        if (isToday) {
-            TodaySkyBackdrop(state = state, weather = weather)
-        } else {
-            AppBackdrop()
-        }
+        // خلفية أمان أساسية خلف NavDisplay (لا كتل لونية عند الارتداد المرن)،
+        // وكل شاشة داخل NavDisplay ترسم خلفيتها المعتمة المستقلة لمنع تداخل النصوص أثناء الانزلاق.
+        AppBackdrop()
 
         Row(Modifier.fillMaxSize()) {
             // التنقل الجانبي: يظهر/يختفي بانزلاق نابض وتلاشٍ — لا يُعاد تركيب
@@ -466,62 +475,83 @@ fun AppShell(
                     predictivePopTransitionSpec = { sceneTransition(-1, reduceMotion) },
                     entryProvider = entryProvider {
                         entry(AppRoute.Today) {
-                            // شريحة المدينة في «اليوم» تفتح ورقة اختيار المدينة
-                            // نفسها (بحث/موقعي)، لا كشف GPS ولا إعدادات.
-                            TodayScreen(
-                                state = state,
-                                weather = weather,
-                                onOpenArcCalendar = {
-                                    // شاشة فرعية تُدفع للأمام — سلايد بنفس اتجاه بقية الدفعات.
-                                    navDirection = 1
-                                    backStack.add(AppRoute.ArcCalendar)
-                                },
-                                onOpenSettings = { showCityPicker = true },
-                                contentPadding = contentPadding
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                TodaySkyBackdrop(state = state, weather = weather)
+                                TodayScreen(
+                                    state = state,
+                                    weather = weather,
+                                    onOpenArcCalendar = {
+                                        navDirection = 1
+                                        backStack.add(AppRoute.ArcCalendar)
+                                    },
+                                    onOpenSettings = { showCityPicker = true },
+                                    contentPadding = contentPadding
+                                )
+                            }
                         }
                         entry(AppRoute.Calendar) {
-                            CalendarScreen(state = state, contentPadding = contentPadding)
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                CalendarScreen(state = state, contentPadding = contentPadding)
+                            }
                         }
                         entry(AppRoute.ArcCalendar) {
-                            ArcCalendarScreen(state = state, onBack = ::back, contentPadding = contentPadding)
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                ArcCalendarScreen(state = state, onBack = ::back, contentPadding = contentPadding)
+                            }
                         }
                         entry(AppRoute.Keys) {
-                            KeysScreen(
-                                contentPadding = contentPadding,
-                                onOpenDuas = { openKeysChild(AppRoute.Duas) },
-                                onOpenQuran = { openKeysChild(AppRoute.Quran) },
-                                onOpenQibla = { openKeysChild(AppRoute.Qibla) },
-                                onOpenTasbih = { openKeysChild(AppRoute.Tasbih) },
-                                onOpenTasks = { openKeysChild(AppRoute.Tasks) },
-                                onOpenJinan = { openKeysChild(AppRoute.Jinan) },
-                                onOpenDailyDeeds = { openKeysChild(AppRoute.DailyDeeds) }
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                KeysScreen(
+                                    contentPadding = contentPadding,
+                                    onOpenDuas = { openKeysChild(AppRoute.Duas) },
+                                    onOpenQuran = { openKeysChild(AppRoute.Quran) },
+                                    onOpenQibla = { openKeysChild(AppRoute.Qibla) },
+                                    onOpenTasbih = { openKeysChild(AppRoute.Tasbih) },
+                                    onOpenTasks = { openKeysChild(AppRoute.Tasks) },
+                                    onOpenJinan = { openKeysChild(AppRoute.Jinan) },
+                                    onOpenDailyDeeds = { openKeysChild(AppRoute.DailyDeeds) }
+                                )
+                            }
                         }
                         entry(AppRoute.Duas) {
-                            DuasScreen(
-                                contentPadding = contentPadding,
-                                player = player,
-                                backSignal = duaBackSignal,
-                                onDetailVisibilityChanged = { open ->
-                                    duaDetailOpen = open
-                                    if (!open) duaDetailTitle = null
-                                },
-                                onDetailTitleChanged = { duaDetailTitle = it }
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                DuasScreen(
+                                    contentPadding = contentPadding,
+                                    player = player,
+                                    backSignal = duaBackSignal,
+                                    onDetailVisibilityChanged = { open ->
+                                        duaDetailOpen = open
+                                        if (!open) duaDetailTitle = null
+                                    },
+                                    onDetailTitleChanged = { duaDetailTitle = it }
+                                )
+                            }
                         }
                         entry(AppRoute.Quran) {
-                            QuranScreen(
-                                state = state,
-                                contentPadding = contentPadding,
-                                onReaderVisibilityChanged = { quranReaderOpen = it }
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                QuranScreen(
+                                    state = state,
+                                    contentPadding = contentPadding,
+                                    onReaderVisibilityChanged = { quranReaderOpen = it }
+                                )
+                            }
                         }
                         entry(AppRoute.Tasbih) {
-                            TasbihScreen(state = state, contentPadding = contentPadding)
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                TasbihScreen(state = state, contentPadding = contentPadding)
+                            }
                         }
                         entry(AppRoute.Qibla) {
-                            ShrinesQiblaScreen(state = state, contentPadding = contentPadding)
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                ShrinesQiblaScreen(state = state, contentPadding = contentPadding)
+                            }
                         }
                         entry(AppRoute.Tasks) {
                             val openReader: (com.karrar.amsakiah.core.jinan.JinanItem) -> Unit = { item ->
@@ -531,24 +561,36 @@ fun AppShell(
                                     openKeysChild(AppRoute.JinanReader(item.id, item.title))
                                 }
                             }
-                            TasksScreen(
-                                state = state,
-                                contentPadding = contentPadding,
-                                onOpenJinanReader = openReader
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                TasksScreen(
+                                    state = state,
+                                    contentPadding = contentPadding,
+                                    onOpenJinanReader = openReader
+                                )
+                            }
                         }
                         entry(AppRoute.Fiqh) {
-                            FiqhScreen(state = state, contentPadding = contentPadding)
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                FiqhScreen(state = state, contentPadding = contentPadding)
+                            }
                         }
                         entry(AppRoute.Settings) {
-                            SettingsScreen(
-                                state = state,
-                                contentPadding = contentPadding,
-                                onOpenWidgets = ::openWidgets
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                SettingsScreen(
+                                    state = state,
+                                    contentPadding = contentPadding,
+                                    onOpenWidgets = ::openWidgets
+                                )
+                            }
                         }
                         entry(AppRoute.Widgets) {
-                            WidgetsScreen(state = state, contentPadding = contentPadding)
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                WidgetsScreen(state = state, contentPadding = contentPadding)
+                            }
                         }
                         entry(
                             AppRoute.Jinan,
@@ -556,50 +598,55 @@ fun AppShell(
                                 detailPlaceholder = { JinanDetailPlaceholder() }
                             )
                         ) {
-                            // تحميل محتوى مفاتيح الجنان (2.9MB) عند الحاجة فقط.
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
-                            JinanScreen(
-                                contentPadding = contentPadding,
-                                onOpenReader = { item ->
-                                    openKeysChild(AppRoute.JinanReader(item.id, item.title))
-                                }
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                JinanScreen(
+                                    contentPadding = contentPadding,
+                                    onOpenReader = { item ->
+                                        openKeysChild(AppRoute.JinanReader(item.id, item.title))
+                                    }
+                                )
+                            }
                         }
                         entry<AppRoute.JinanReader>(
                             metadata = ListDetailSceneStrategy.detailPane()
                         ) { route ->
-                            // كل مقتطف يقرأ نفسه من الملف المُدمج بالكامل (ولا تُحمل من جديد).
                             val favIds = state.settings.favoriteJinanItems
                             val isFav = route.contentId in favIds
-                            UnifiedReaderScreen(
-                                contentId = route.contentId,
-                                title = route.title,
-                                subtitle = route.title,
-                                onBack = ::back,
-                                isFavorite = isFav,
-                                onToggleFavorite = {
-                                    state.update { s ->
-                                        val next = if (isFav) s.favoriteJinanItems - route.contentId else s.favoriteJinanItems + route.contentId
-                                        s.copy(favoriteJinanItems = next)
-                                    }
-                                },
-                                onSaveNote = { note ->
-                                    state.update { s -> s.copy(notes = s.notes + note) }
-                                    state.showToast("حُفظت في «المهام والملاحظات»", ToastKind.SUCCESS)
-                                },
-                                initialQuery = route.initialQuery
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                UnifiedReaderScreen(
+                                    contentId = route.contentId,
+                                    title = route.title,
+                                    subtitle = route.title,
+                                    onBack = ::back,
+                                    isFavorite = isFav,
+                                    onToggleFavorite = {
+                                        state.update { s ->
+                                            val next = if (isFav) s.favoriteJinanItems - route.contentId else s.favoriteJinanItems + route.contentId
+                                            s.copy(favoriteJinanItems = next)
+                                        }
+                                    },
+                                    onSaveNote = { note ->
+                                        state.update { s -> s.copy(notes = s.notes + note) }
+                                        state.showToast("حُفظت في «المهام والملاحظات»", ToastKind.SUCCESS)
+                                    },
+                                    initialQuery = route.initialQuery
+                                )
+                            }
                         }
                         entry(AppRoute.DailyDeeds) {
-                            // أعمال الليلة/اليوم/يوم الأسبوع — من «مفاتيح الجنان» بمطابقة كاملة.
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
-                            DailyDeedsScreen(
-                                state = state,
-                                contentPadding = contentPadding,
-                                onOpenReader = { item, query ->
-                                    openKeysChild(AppRoute.JinanReader(item.id, item.title, query))
-                                }
-                            )
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
+                                AppBackdrop()
+                                DailyDeedsScreen(
+                                    state = state,
+                                    contentPadding = contentPadding,
+                                    onOpenReader = { item, query ->
+                                        openKeysChild(AppRoute.JinanReader(item.id, item.title, query))
+                                    }
+                                )
+                            }
                         }
                     }
                 )
@@ -703,6 +750,7 @@ fun AppShell(
         AppToastHost(
             state = state,
             onOpenAppSettings = { permissions.openAppSettings() },
+            onOpenNotificationSettings = { permissions.openNotificationSettings() },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(
@@ -712,11 +760,12 @@ fun AppShell(
                 )
         )
 
-        // ورقة اختيار المدينة — نفس المكوّن في «اليوم» والضبط (بحث/موقعي).
+        // ورقة اختيار المدينة — نفس المكوّن في «اليوم» والضبط (بحث/موقعي/الضبط).
         CityPickerSheet(
             visible = showCityPicker,
             state = state,
-            onDismiss = { showCityPicker = false }
+            onDismiss = { showCityPicker = false },
+            onOpenSettings = { select(AppDestination.SETTINGS) }
         )
 
         // نافذة طلب إذن الموقع الجغرافي الموحّدة والأصلية لكافة شاشات التطبيق
@@ -886,7 +935,8 @@ private fun UnifiedTopBar(
         modifier = modifier
             .widthIn(max = KararTokens.Size.topBarMaxWidth)
             .fillMaxWidth()
-            .height(height),
+            .height(height)
+            .animateContentSize(animationSpec = motionSpatialFluid()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1152,6 +1202,7 @@ private fun SideNavigation(
 private fun AppToastHost(
     state: AppState,
     onOpenAppSettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val toast = state.toast
@@ -1163,6 +1214,8 @@ private fun AppToastHost(
         if (state.toast?.id == current.id) state.dismissToast()
     }
 
+    var swipedOut by remember(toast?.id) { mutableStateOf(false) }
+
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(
             visible = locating || toast != null,
@@ -1170,16 +1223,20 @@ private fun AppToastHost(
                 expandFrom = Alignment.CenterHorizontally,
                 animationSpec = motionSpatialFluid()
             ) + scaleIn(
-                initialScale = 0.74f,
+                initialScale = 0.78f,
                 animationSpec = motionSpatialFluid()
             ) + fadeIn(motionEffects()),
-            exit = shrinkHorizontally(
-                shrinkTowards = Alignment.CenterHorizontally,
-                animationSpec = motionSpatialFluid()
-            ) + scaleOut(
-                targetScale = 0.74f,
-                animationSpec = motionSpatialFluid()
-            ) + fadeOut(motionEffects())
+            exit = if (swipedOut) {
+                fadeOut(tween(120))
+            } else {
+                shrinkHorizontally(
+                    shrinkTowards = Alignment.CenterHorizontally,
+                    animationSpec = motionSpatialFluid()
+                ) + scaleOut(
+                    targetScale = 0.78f,
+                    animationSpec = motionSpatialFluid()
+                ) + fadeOut(motionEffects())
+            }
         ) {
             Box(
                 modifier = Modifier.animateContentSize(animationSpec = motionSpatialFluid()),
@@ -1193,15 +1250,18 @@ private fun AppToastHost(
                         message = current,
                         onAction = {
                             if (current.kind == ToastKind.ERROR && current.actionLabel != null) {
-                                if (current.text.contains("خدمة الموقع")) {
-                                    state.openSystemLocationSettings()
-                                } else {
-                                    onOpenAppSettings()
+                                when {
+                                    current.text.contains("خدمة الموقع") -> state.openSystemLocationSettings()
+                                    current.text.contains("إشعارات") -> onOpenNotificationSettings()
+                                    else -> onOpenAppSettings()
                                 }
                             }
                             state.dismissToast()
                         },
-                        onDismiss = { state.dismissToast() }
+                        onDismiss = {
+                            swipedOut = true
+                            state.dismissToast()
+                        }
                     )
                 }
             }
@@ -1225,26 +1285,31 @@ private fun ToastPill(
     val pillColor = Color(0xF0121A2C)
     val onPill = Color(0xFFF2F5FA)
 
-    var offsetX by remember { mutableStateOf(0f) }
+    var offsetX by remember(message.id) { mutableStateOf(0f) }
     val animatedOffsetX by animateFloatAsState(
         targetValue = offsetX,
         animationSpec = motionSpatial(),
         label = "toastSwipe"
     )
+    val swipeScope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
             .widthIn(min = 120.dp, max = 330.dp)
             .graphicsLayer {
                 translationX = animatedOffsetX
-                alpha = (1f - kotlin.math.abs(animatedOffsetX) / 480f).coerceIn(0f, 1f)
+                alpha = (1f - kotlin.math.abs(animatedOffsetX) / 520f).coerceIn(0f, 1f)
             }
             .pointerInput(message.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
-                        if (kotlin.math.abs(offsetX) > 120f) {
-                            offsetX = if (offsetX > 0f) 900f else -900f
-                            onDismiss()
+                        if (kotlin.math.abs(offsetX) > 100f) {
+                            val dir = if (offsetX > 0f) 1f else -1f
+                            offsetX = dir * 1000f
+                            swipeScope.launch {
+                                kotlinx.coroutines.delay(160)
+                                onDismiss()
+                            }
                         } else {
                             offsetX = 0f
                         }

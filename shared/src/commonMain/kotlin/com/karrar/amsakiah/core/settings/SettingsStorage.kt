@@ -6,4 +6,5 @@ package com.karrar.amsakiah.core.settings
 expect object SettingsStorage {
     fun read(): String?
     fun write(value: String)
+    fun writeWeather(summary: String, code: Int)
 }

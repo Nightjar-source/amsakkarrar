@@ -120,12 +120,28 @@ fun App() {
         }
     }
 
-    // مدة السبلاش الدنيا + طلب إذن الإشعارات عبر نافذة النظام الرسمية مباشرة دون نوافذ مكررة
+    // مدة السبلاش الدنيا + طلب إذن الإشعارات بعد انتهاء شاشة البداية بثوانٍ، مع تذكير ذكي دوري كل 3 أيام إذا نسي المستخدم تفعيله
     LaunchedEffect(Unit) {
         delay(1200)
         showSplash = false
+        delay(1800)
+        permissions.refresh()
         if (!permissions.status.notifications) {
-            permissions.requestNotifications()
+            if (state.settings.lastNotifPermReminderMs == 0L) {
+                state.update { it.copy(lastNotifPermReminderMs = state.now.toEpochMilliseconds()) }
+                permissions.requestNotifications()
+            } else if (state.settings.adhanEnabled || state.settings.liveNotification) {
+                val nowMs = state.now.toEpochMilliseconds()
+                val threeDaysMs = 3L * 24L * 60L * 60L * 1000L
+                if (nowMs - state.settings.lastNotifPermReminderMs >= threeDaysMs) {
+                    state.update { it.copy(lastNotifPermReminderMs = nowMs) }
+                    state.showToast(
+                        "فعّل إشعارات النظام لاستقبال الأذان والعدّاد بوقتها",
+                        com.karrar.amsakiah.ui.state.ToastKind.ERROR,
+                        "تفعيل من النظام"
+                    )
+                }
+            }
         }
     }
 
@@ -138,6 +154,7 @@ fun App() {
     ) {
         if (!state.settings.showWeather) {
             weather = null
+            com.karrar.amsakiah.core.settings.SettingsStorage.writeWeather("", -1)
             return@LaunchedEffect
         }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -146,7 +163,11 @@ fun App() {
                     fetchWeather(state.settings.latitude, state.settings.longitude)
                 }.getOrNull()
                 // لا نمسح القيمة القديمة عند فشل التحديث: يمنع وميض اختفاء الطقس.
-                if (fresh != null) weather = fresh
+                if (fresh != null) {
+                    weather = fresh
+                    val summary = "${fresh.icon} ${fresh.temperatureC}° • ${fresh.description}"
+                    com.karrar.amsakiah.core.settings.SettingsStorage.writeWeather(summary, fresh.code)
+                }
                 delay(20 * 60 * 1000L)
             }
         }

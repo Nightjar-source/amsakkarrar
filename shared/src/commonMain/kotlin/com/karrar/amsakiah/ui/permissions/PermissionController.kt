@@ -18,6 +18,7 @@ interface PermissionController {
     fun requestExactAlarm()
     fun requestBatteryExemption()
     fun openAppSettings()
+    fun openNotificationSettings()
 }
 
 @Composable

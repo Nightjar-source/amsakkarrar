@@ -84,7 +84,7 @@ fun DuasScreen(
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     onDetailTitleChanged: (String?) -> Unit = {}
 ) {
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var selectedId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val selected = ShiaDuasLibrary.byId(selectedId)
     // «تقليل الحركة»: تبديل الفهرس/الدعاء بتلاشٍ قصير بلا انزلاق.
     val reduceMotion = rememberReduceMotion()

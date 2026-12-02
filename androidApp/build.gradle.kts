@@ -17,8 +17,8 @@ android {
         applicationId = "com.Nightjar.amsakkarrar"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 10819
-        versionName = "1.3.8"
+        versionCode = 10820
+        versionName = "1.3.15"
     }
 
     buildFeatures {

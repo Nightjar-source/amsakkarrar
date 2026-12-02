@@ -3,4 +3,13 @@
     <color name="ic_launcher_background">#F7F5FA</color>
     <color name="widget_bg_color">#F3EDF7</color>
     <color name="widget_stroke_color">#CAC4D0</color>
+
+    <!-- ألوان الإشعار المتكيّف مع بطاقة النظام (الوضع الفاتح) -->
+    <color name="notif_text_primary">#FF0F172A</color>
+    <color name="notif_text_secondary">#FF475569</color>
+    <color name="notif_text_accent">#FFB45309</color>
+    <color name="notif_bell_tint">#FFD97706</color>
+    <color name="notif_box_fill_start">#120F172A</color>
+    <color name="notif_box_fill_end">#080F172A</color>
+    <color name="notif_box_stroke">#220F172A</color>
 </resources>

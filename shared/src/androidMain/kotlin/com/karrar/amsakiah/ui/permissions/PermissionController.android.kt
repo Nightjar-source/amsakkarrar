@@ -59,24 +59,35 @@ private class AndroidPermissionController(private val context: Context) : Permis
     private fun hasAskedLocation(): Boolean = com.karrar.amsakiah.core.settings.AppDataStore.locationAsked()
     private fun markLocationAsked() = com.karrar.amsakiah.core.settings.AppDataStore.markLocationAsked()
 
+    private fun hasAskedNotifications(): Boolean = context.getSharedPreferences("karar_perms", Context.MODE_PRIVATE)
+        .getBoolean("notif_asked", false)
+    private fun markNotificationsAsked() {
+        context.getSharedPreferences("karar_perms", Context.MODE_PRIVATE)
+            .edit().putBoolean("notif_asked", true).apply()
+    }
+
     override fun requestNotifications() {
-        val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+        val granted = if (Build.VERSION.SDK_INT >= 33) {
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else {
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
+        }
         // ممنوحة أصلًا: لا نافذة ولا إعدادات — حدّث الحالة فقط.
         if (granted) {
             refresh()
             return
         }
         if (Build.VERSION.SDK_INT >= 33) {
-            if (permanentlyDenied(Manifest.permission.POST_NOTIFICATIONS)) {
-                // الرفض النهائي: النظام لا يُظهر النافذة أصلًا — كخيار ثانوي نفتح إعدادات التطبيق.
-                openAppSettings()
+            if (hasAskedNotifications() && permanentlyDenied(Manifest.permission.POST_NOTIFICATIONS)) {
+                // الرفض النهائي بعد السؤال سابقاً: نفتح صفحة إشعارات التطبيق في النظام مباشرة.
+                openNotificationSettings()
                 return
             }
+            markNotificationsAsked()
             notificationLauncher?.launch(Manifest.permission.POST_NOTIFICATIONS)
-                ?: run { openAppSettings() }
+                ?: run { openNotificationSettings() }
         } else {
-            openAppSettings()
+            openNotificationSettings()
         }
     }
 
@@ -139,6 +150,20 @@ private class AndroidPermissionController(private val context: Context) : Permis
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+    }
+
+    override fun openNotificationSettings() {
+        val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }.isSuccess
+        } else false
+        if (!opened) openAppSettings()
     }
 
     var notificationLauncher: androidx.activity.result.ActivityResultLauncher<String>? = null

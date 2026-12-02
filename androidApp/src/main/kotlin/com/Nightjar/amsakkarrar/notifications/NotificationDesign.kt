@@ -72,7 +72,7 @@ object NotificationDesign {
     fun buildLive(context: Context, snapshot: PrayerSnapshot): Notification {
         val compactViews = liveViews(context, snapshot, compact = true)
         val fullViews = liveViews(context, snapshot, compact = false)
-        // Palette من تدرّج السماء نفسه ⇒ صبغ كامل بطاقة النظام (إخفاء أي حواف بيضاء/سوداء)
+        // لون شارة الأيقونة يشتق من السماء بينما تمتد البطاقة على التصميم الأصلي للنظام بلا أي مربع داخلي
         val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds)
 
         val builder = NotificationCompat.Builder(context, NotificationChannels.LIVE)
@@ -82,11 +82,11 @@ object NotificationDesign {
             .setCustomBigContentView(fullViews)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setOngoing(false)
+            // ثبات الإشعار الحي ضد «مسح الكل» مع قابلية السحب الفردي (Android 14+) + deleteIntent
+            .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(dominant)
-            .setColorized(true)
             .setContentIntent(contentIntent(context))
             .setDeleteIntent(liveDismissIntent(context))
 
@@ -107,13 +107,7 @@ object NotificationDesign {
         val layout = if (compact) R.layout.notification_live_compact else R.layout.notification_live
 
         return RemoteViews(context.packageName, layout).apply {
-            // خلفية القوس الديناميكية المتكيفة المندمجة مع البطاقة
-            val notifBmp = if (compact) {
-                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f)
-            } else {
-                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 48f)
-            }
-            setImageViewBitmap(R.id.notif_bg_image, notifBmp)
+            setViewVisibility(R.id.notif_bg_image, android.view.View.GONE)
             setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel}")
             if (!compact) {
                 setTextViewText(R.id.live_target, snapshot.nextTime)
@@ -127,8 +121,6 @@ object NotificationDesign {
                 true
             )
             // شريط التقدم — صورة تُرسم كاملة (المسار + التعبئة + الأطراف المستديرة)
-            // بدل ProgressBar غير الموثوق على واجهات الشركات. الأبعاد نسب فقط؛
-            // fitXY يمدّد الصورة على match_parent دون تشويه يذكر (الشكل كبسولة).
             val progressBmp = if (compact) {
                 ArcBackground.progressBitmap(isDay, snapshot.periodProgress * 100f, 330, 28)
             } else {
@@ -165,7 +157,6 @@ object NotificationDesign {
             .setTimeoutAfter(timeoutAfterMs)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(dominant)
-            .setColorized(true)
             .setContentIntent(contentIntent(context))
             .build()
     }
@@ -190,6 +181,7 @@ object NotificationDesign {
 
         return NotificationCompat.Builder(context, NotificationChannels.ADHAN)
             .setSmallIcon(R.drawable.ic_notif_small)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(compactViews)
             .setCustomBigContentView(fullViews)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -199,7 +191,6 @@ object NotificationDesign {
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(dominant)
-            .setColorized(true)
             .setContentIntent(contentIntent(context))
             // سحب البطاقة يوقف الصوت والخدمة معًا — لا يبقى إشعار عالق.
             .setDeleteIntent(stopIntent)
@@ -215,15 +206,9 @@ object NotificationDesign {
         nextTime: String,
         compact: Boolean
     ): RemoteViews {
-        val seconds = currentDaySeconds(context)
         val layout = if (compact) R.layout.notification_prayer_compact else R.layout.notification_prayer
         return RemoteViews(context.packageName, layout).apply {
-            val notifBmp = if (compact) {
-                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f)
-            } else {
-                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 48f)
-            }
-            setImageViewBitmap(R.id.notif_bg_image, notifBmp)
+            setViewVisibility(R.id.notif_bg_image, android.view.View.GONE)
             if (compact) {
                 setTextViewText(R.id.prayer_compact_title, "حان الآن موعد $prayerLabel")
                 setTextViewText(R.id.prayer_compact_time, currentTime)

@@ -68,6 +68,8 @@ data class PrayerSnapshot(
     val nowSeconds: Int = 0,
     /** ملخص حالة الطقس للعرض في الودجت الرئيسي (مثلاً: 25° • غائم جزئياً). */
     val weatherText: String = "",
+    /** رمز حالة الطقس لمزامنة تأثيرات الخلفية الحية في الودجت مع شاشة اليوم. */
+    val weatherCode: Int? = null,
     /** ساعة الشروق والمغرب لرسم قوس الشمس والقمر في ويدجت المسار. */
     val sunriseHour: Double = 6.0,
     val sunsetHour: Double = 18.0
@@ -166,8 +168,11 @@ object PrayerSnapshotLoader {
             generatedAtElapsed = android.os.SystemClock.elapsedRealtime(),
             nowSeconds = nowSeconds,
             weatherText = runCatching {
-                com.karrar.amsakiah.core.settings.AppDataStore.readWidgetStyle("__weather_summary") ?: ""
+                com.karrar.amsakiah.core.settings.AppDataStore.readWeatherSummary()
             }.getOrDefault(""),
+            weatherCode = runCatching {
+                com.karrar.amsakiah.core.settings.AppDataStore.readWeatherCode()
+            }.getOrNull(),
             sunriseHour = times["sunrise"] ?: 6.0,
             sunsetHour = times["sunset"] ?: maghrib
         )

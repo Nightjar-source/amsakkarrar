@@ -305,23 +305,37 @@ object ArcBackground {
     }
 
     /**
-     * كتلة شرائح (gradient) تُحقَن كـ RemoteViews خلف طبقة المحتوى.
-     * تضيف لمسة الشفق ومنحنى المسار اللطيف من المرجع (الصورة الثانية) خلف العدّاد بشكل خفيف وأنيق.
+     * خلفية القوس المتدرّجة التي تُحقَن خلف محتوى الودجت مع تزامن فوري لتأثيرات الطقس والنجوم.
      */
     fun backgroundRemoteViews(
         context: Context,
-        nowSeconds: Int
+        nowSeconds: Int,
+        weatherCode: Int? = null,
+        sunriseHour: Double = 6.0,
+        sunsetHour: Double = 18.0
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(context.packageName, com.Nightjar.amsakkarrar.R.layout.widget_background_arc)
-        val bitmap = renderHeroBackdrop(nowSeconds)
+        val bitmap = renderHeroBackdrop(
+            nowSeconds = nowSeconds,
+            weatherCode = weatherCode,
+            sunriseHour = sunriseHour,
+            sunsetHour = sunsetHour
+        )
         views.setImageViewBitmap(com.Nightjar.amsakkarrar.R.id.arc_bg_image, bitmap)
         return views
     }
 
     /**
-     * خلفية الودجت مع لمسة المنحنى والغروب الشفقي الخفيف من الصورة الثانية خلف العدّاد.
+     * خلفية الودجت النقية المتدرّجة مع تأثيرات الطقس الحية (سحاب/مطر/ثلج/نجوم) — بدون منحنى المسار المكرّر.
      */
-    fun renderHeroBackdrop(nowSeconds: Int, widthPx: Int = 360, heightPx: Int = 260): Bitmap {
+    fun renderHeroBackdrop(
+        nowSeconds: Int,
+        weatherCode: Int? = null,
+        sunriseHour: Double = 6.0,
+        sunsetHour: Double = 18.0,
+        widthPx: Int = 360,
+        heightPx: Int = 260
+    ): Bitmap {
         val (top, bottom, glow) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
         val out = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -339,45 +353,74 @@ object ArcBackground {
         }
         canvas.drawRect(0f, 0f, wF, hF, bgPaint)
 
-        // توهج شفقي خفيف خلف منطقة العدّاد (مستلهم من الصورة الثانية)
-        val horizonY = hF * 0.44f
-        val sunsetGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // النجوم الليلية مطابقة لشاشة «اليوم»
+        val nowHour = nowSeconds / 3600.0
+        val isNight = !(nowHour >= sunriseHour && nowHour < sunsetHour)
+        if (isNight) {
+            val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+            SkyTheme.celestialStars.forEach { star ->
+                starPaint.color = 0xFFFFFFFF.toInt()
+                starPaint.alpha = (star.maxAlpha * 210).toInt().coerceIn(40, 230)
+                canvas.drawCircle(
+                    star.xPercent * wF / 100f,
+                    star.yPercent * hF / 100f,
+                    (star.radius * 1.25f).coerceAtLeast(1f),
+                    starPaint
+                )
+            }
+        }
+
+        // توهج سماوي خفيف يطابق سكاي القوس بدون خطوط مسار متكرّرة
+        val glowColor = glow.toArgb()
+        val skyGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                wF * 0.5f, horizonY, wF * 0.65f,
-                intArrayOf(0x38FF7043.toInt(), 0x1AE85D75.toInt(), 0x00000000),
-                floatArrayOf(0f, 0.45f, 1f),
+                wF * 0.5f, hF * 0.36f, max(wF, hF) * 0.72f,
+                intArrayOf(glowColor, 0x00000000),
+                floatArrayOf(0f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawRect(0f, 0f, wF, hF, sunsetGlowPaint)
+        canvas.drawRect(0f, 0f, wF, hF, skyGlowPaint)
 
-        // خط أفق رفيع شفاف + منحنى موجة الشمس اللطيف خلف العدّاد
-        val horizonLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x28FFFFFF
-            strokeWidth = 1.5f
+        // تأثيرات الطقس المتزامنة مع شاشة اليوم (سحب / مطر / ثلج)
+        if (weatherCode != null) {
+            val isCloudy = weatherCode in 1..48
+            val isRain = (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95
+            val isSnow = (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86
+            if (isCloudy || isRain || isSnow) {
+                val veilAlpha = if (isNight) 0x1F else 0x29
+                val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = android.graphics.Color.argb(veilAlpha, 226, 232, 240)
+                }
+                canvas.drawOval(RectF(wF * 0.05f, hF * 0.06f, wF * 0.56f, hF * 0.28f), cloudPaint)
+                canvas.drawOval(RectF(wF * 0.42f, hF * 0.02f, wF * 0.96f, hF * 0.25f), cloudPaint)
+            }
+            if (isRain) {
+                val rainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (isNight) 0x55B8D4F8.toInt() else 0x48E2EEFF.toInt()
+                    strokeWidth = 1.8f
+                    strokeCap = Paint.Cap.ROUND
+                }
+                for (i in 0 until 26) {
+                    val x = wF * (((i * 37) % 100) / 100f)
+                    val y = hF * (((i * 53) % 88) / 100f)
+                    canvas.drawLine(x, y, x - 4.5f, y + 14f, rainPaint)
+                }
+            }
+            if (isSnow) {
+                val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xAAFFFFFF.toInt()
+                    style = Paint.Style.FILL
+                }
+                for (i in 0 until 22) {
+                    val x = wF * (((i * 41) % 100) / 100f)
+                    val y = hF * (((i * 61) % 92) / 100f)
+                    val r = 1.6f + (i % 3) * 0.7f
+                    canvas.drawCircle(x, y, r, snowPaint)
+                }
+            }
         }
-        canvas.drawLine(wF * 0.06f, horizonY, wF * 0.94f, horizonY, horizonLinePaint)
-
-        val wavePath = Path()
-        val steps = 48
-        for (i in 0..steps) {
-            val t = i / steps.toFloat()
-            val x = wF * (0.06f + t * 0.88f)
-            val y = horizonY - kotlin.math.sin((t * 2f - 0.5f) * kotlin.math.PI).toFloat() * (hF * 0.08f)
-            if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
-        }
-        val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-            strokeCap = Paint.Cap.ROUND
-            shader = LinearGradient(
-                wF * 0.06f, 0f, wF * 0.94f, 0f,
-                intArrayOf(0x18F43F5E, 0x55FFB300, 0x55FFE066, 0x18F43F5E),
-                floatArrayOf(0f, 0.35f, 0.65f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawPath(wavePath, wavePaint)
         return out
     }
 

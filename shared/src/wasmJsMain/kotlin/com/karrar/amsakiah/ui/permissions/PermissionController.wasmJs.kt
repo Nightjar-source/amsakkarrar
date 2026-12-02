@@ -13,5 +13,6 @@ actual fun rememberPermissionController(): PermissionController = remember {
         override fun requestExactAlarm() = Unit
         override fun requestBatteryExemption() = Unit
         override fun openAppSettings() = Unit
+        override fun openNotificationSettings() = Unit
     }
 }

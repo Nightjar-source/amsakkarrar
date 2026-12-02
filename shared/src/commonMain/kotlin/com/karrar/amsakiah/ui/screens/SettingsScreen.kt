@@ -1,5 +1,6 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
@@ -508,8 +509,8 @@ fun SettingsScreen(
                     onChange = { c -> state.update { it.copy(showWeather = c) } }
                 )
                 StepperRow(
-                    title = "حجم الخط %",
-                    value = (settings.fontScale * 100).toInt(),
+                    title = "حجم الخط (${(settings.fontScale * 100f).roundToInt().coerceIn(80, 140)}%)",
+                    value = (settings.fontScale * 100f).roundToInt(),
                     step = 5,
                     onChange = { v -> state.update { it.copy(fontScale = (v.coerceIn(80, 140)) / 100f) } }
                 )
@@ -570,7 +571,7 @@ fun SettingsScreen(
                 }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("إمساكية كرار", color = KararColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("الإصدار 1.5.9 — أوفلاين بالكامل", color = KararColors.TextMuted, fontSize = 10.sp)
+                    Text("الإصدار ${com.karrar.amsakiah.core.AppVersion.NAME} — أوفلاين بالكامل", color = KararColors.TextMuted, fontSize = 10.sp)
                     Text("تطوير: كرار", color = KararColors.TextMuted, fontSize = 10.sp)
                 }
             }

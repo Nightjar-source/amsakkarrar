@@ -694,24 +694,36 @@ private fun CountdownSection(
     val currentNext by rememberUpdatedState(onSwipeNext)
     val currentPrevious by rememberUpdatedState(onSwipePrevious)
 
+    var dragOffsetPx by remember { mutableStateOf(0f) }
+    val animatedDragX by animateFloatAsState(
+        targetValue = dragOffsetPx,
+        animationSpec = motionSpatialFluid(),
+        label = "countdown-drag-x"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             // ارتفاع ثابت: العدّاد لا يرفع القوس/يخفضه أبدًا مهما تغيّر المحتوى.
             .height(if (compact) 118.dp else 132.dp)
+            .graphicsLayer {
+                translationX = animatedDragX * 0.45f
+                alpha = (1f - kotlin.math.abs(animatedDragX) / 480f).coerceIn(0.65f, 1f)
+            }
             .pointerInput(dotsCount) {
                 if (dotsCount <= 1) return@pointerInput
-                var accumulated = 0f
                 detectHorizontalDragGestures(
-                    onDragStart = { accumulated = 0f },
+                    onDragStart = { dragOffsetPx = 0f },
+                    onDragCancel = { dragOffsetPx = 0f },
+                    onDragEnd = {
+                        val threshold = 42.dp.toPx()
+                        if (dragOffsetPx < -threshold) currentNext()
+                        else if (dragOffsetPx > threshold) currentPrevious()
+                        dragOffsetPx = 0f
+                    },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
-                        accumulated += dragAmount
-                        val threshold = 30.dp.toPx()
-                        if (abs(accumulated) > threshold) {
-                            if (accumulated < 0f) currentNext() else currentPrevious()
-                            accumulated = 0f
-                        }
+                        dragOffsetPx = (dragOffsetPx + dragAmount).coerceIn(-120.dp.toPx(), 120.dp.toPx())
                     }
                 )
             },
@@ -723,23 +735,13 @@ private fun CountdownSection(
             targetState = currentActive,
             transitionSpec = {
                 val isForward = targetState > initialState
-                // انسيابية تقليب الصلوات أفقياً (يمين / يسار) بفيزياء الزنبرك السائلة وبدون أي ارتداد أو وميض:
+                // انسيابية تقليب الصلوات أفقياً بفيزياء الزنبرك المائية بدون قفزات:
                 val dir = if (isForward) -1 else 1
-                (slideInHorizontally(
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
-                    )
-                ) { width -> dir * width / 3 } +
+                (slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width / 5 } +
                     fadeIn(animationSpec = effectsSpec(reduceMotion)))
                     .togetherWith(
-                        slideOutHorizontally(
-                            animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
-                            )
-                        ) { width -> -dir * width / 3 } +
-                        fadeOut(animationSpec = effectsSpec(reduceMotion))
+                        slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> -dir * width / 5 } +
+                            fadeOut(animationSpec = effectsSpec(reduceMotion))
                     )
             },
             label = "prayer-countdown-flip",
@@ -1029,13 +1031,13 @@ private fun PrayerCard(
 ) {
     val shape = RoundedCornerShape(if (compact) 20.dp else 24.dp)
     val scale by animateFloatAsState(
-        targetValue = if (active) 1.1f else 1f,
-        animationSpec = motionSpatial(),
+        targetValue = if (active) 1.08f else 1f,
+        animationSpec = motionSpatialFluid(),
         label = "prayer-card-scale"
     )
     val lift by animateDpAsState(
-        targetValue = if (active) (-10).dp else 0.dp,
-        animationSpec = motionSpatial(),
+        targetValue = if (active) (-8).dp else 0.dp,
+        animationSpec = motionSpatialFluid(),
         label = "prayer-card-lift"
     )
     // خلفية البطاقة النشطة: تدرّج كهرماني داكن مصمت — لا مستطيل فاتح شفاف
@@ -1124,16 +1126,24 @@ private fun PrayerCard(
     }
 }
 
-/** توسيط عنصر داخل LazyRow بدقة عبر فرق المركزين (يدعم RTL). */
+/** توسيط عنصر داخل LazyRow بسلاسة مائية بدون قفزة مفاجئة (يدعم RTL). */
 private suspend fun LazyListState.centerItem(index: Int) {
     val visible = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
     if (visible == null) {
-        scrollToItem(index)
+        animateScrollToItem(index)
     }
     val layout = layoutInfo
     val item = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return
     val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
     val itemCenter = item.offset + item.size / 2f
-    animateScrollBy(itemCenter - viewportCenter)
+    animateScrollBy(
+        value = itemCenter - viewportCenter,
+        animationSpec = com.karrar.amsakiah.ui.theme.KararTokens.Motion.let {
+            androidx.compose.animation.core.spring(
+                dampingRatio = it.SpatialDampingFluid,
+                stiffness = it.SpatialStiffnessDefault
+            )
+        }
+    )
 }
 

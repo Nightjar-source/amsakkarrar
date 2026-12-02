@@ -10,4 +10,6 @@ actual object SettingsStorage {
     actual fun write(value: String) {
         NSUserDefaults.standardUserDefaults.setObject(value, KEY)
     }
+
+    actual fun writeWeather(summary: String, code: Int) = Unit
 }
