@@ -74,6 +74,14 @@ fun App() {
         withContext(Dispatchers.Default) {
             runCatching { com.karrar.amsakiah.core.jinan.DeedIndex.warmUp() }
             runCatching { state.prepareJinanContent() }
+            // تسخين المصحف الشريف في الخلفية عند الإقلاع لفتح أي سورة في 0ms وكأنه من أصل التطبيق.
+            runCatching {
+                if (!com.karrar.amsakiah.core.quran.QuranTexts.isLoaded) {
+                    val bytes = com.karrar.amsakiah.resources.Res.readBytes("files/quran_texts.json")
+                    com.karrar.amsakiah.core.quran.QuranTexts.load(bytes)
+                    com.karrar.amsakiah.core.quran.QuranTexts.formattedSurah(1)
+                }
+            }
         }
         withContext(Dispatchers.Default) {
             val settings = state.settings

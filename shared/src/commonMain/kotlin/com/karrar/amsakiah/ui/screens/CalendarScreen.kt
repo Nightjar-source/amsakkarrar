@@ -774,11 +774,11 @@ private fun PrayerTimeCell(id: String, rawHour: Double, modifier: Modifier = Mod
             .border(1.dp, KararColors.Border, RoundedCornerShape(12.dp))
             .padding(horizontal = 6.dp, vertical = 8.dp)
     ) {
-        // أيقونة مائية كبيرة أسفل الخلية (10% كما في المرجع).
+        // أيقونة مائية كبيرة باهتة أسفل الخلية (4.5% لعدم مزاحمة الأرقام).
         Icon(
             imageVector = KararIcons.prayer(id),
             contentDescription = null,
-            tint = KararColors.Gold.copy(alpha = 0.10f),
+            tint = KararColors.Gold.copy(alpha = 0.045f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 8.dp, y = 8.dp)

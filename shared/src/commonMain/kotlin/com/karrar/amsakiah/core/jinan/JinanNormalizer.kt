@@ -30,10 +30,18 @@ object JinanNormalizer {
         """^[\d\u06F0-\u06F9]+[-\s.ـ—]+""",
     )
 
+    // كلمات التقديس والتحيات (كل الصيغ من موقع السراج: (صلى الله عليه وآله)، (عليه السلام)، (عليهم السلام)،
+    // (عجل الله فرجه)، (سلام الله عليه)، (رضي الله عنه)، (قدس سره)، إلخ) — تُعاد لنفس السطر دائماً.
+    private val inlineHonorificLinePattern = Regex(
+        """([^\n]*?)[ \t\u064B-\u065F]*\n+[ \t]*[:َُِ]*([\(（]\s*(?:(?:صلى|صلّى|صلوات|صلوت)\s+الله[^\n)）]{1,50}|علي(?:ه|ها|هما|هم)\s+(?:ال|الصلاة\s+و)?سلام[^\n)）]{0,30}|سلام\s+الله[^\n)）]{0,40}|عجل\s+الله[^\n)）]{0,40}|عجّل\s+الله[^\n)）]{0,40}|رضي\s+الله[^\n)）]{0,30}|رضوان\s+الله[^\n)）]{0,30}|رحم(?:ه|هم|ها)\s+الله[^\n)）]{0,25}|قدّ?س\s+(?:سره|الله[^\n)）]{0,30})|نور\s+الله[^\n)）]{0,25}|أعلى\s+الله[^\n)）]{0,25}|دام\s+ظله[^\n)）]{0,20}|روحي\s+فداه|أرواحنا\s+فداه|عز\s+وجل|جل\s+جلاله|تبارك\s+وتعالى|سبحانه\s+وتعالى|قدس|عج|ص|ع|س|رض)\s*[\)）][.:،؛»]*|(?:و?علي(?:ه|ها|هما|هم)\s+(?:ال|الصلاة\s+و)?سلام|صلى\s+الله\s+عليه(?:\s+وآله(?:\s+وسلم)?)?|عجّل?\s+الله(?:\s+تعالى)?\s+فرجه(?:\s+الشريف)?|صلوات\s+الله\s+وسلامه\s+عليه[^\n]{0,20}|رضي\s+الله\s+عنهم?)[.:،؛»\s]*)[ \t]*(?:\n+[ \t]*([^\n]*))?"""
+    )
+
     fun normalize(text: String): String {
         if (text.isBlank()) return text
 
         var result = text
+
+        result = joinInlineHonorifics(result)
 
         result = ensureNewlineBeforeSectionHeaders(result)
 
@@ -46,6 +54,27 @@ object JinanNormalizer {
         result = collapseExcessiveNewlines(result)
 
         return result.trim()
+    }
+
+    private fun joinInlineHonorifics(text: String): String {
+        var current = text
+        // قد تتجاور عدة عبارات تقديس متتابعة — نكرر التمرير حتى يستقر النص تماماً.
+        repeat(4) {
+            val updated = inlineHonorificLinePattern.replace(current) { match ->
+                val before = match.groupValues[1].trimEnd()
+                val honorific = match.groupValues[2].trim()
+                val after = match.groupValues[3].trimStart()
+                val head = if (before.isEmpty()) honorific else "$before $honorific"
+                when {
+                    after.isEmpty() -> head
+                    after[0] in listOf(':', '.', '،', '؛', '»', '!', '؟') -> "$head$after"
+                    else -> "$head $after"
+                }
+            }
+            if (updated == current) return updated
+            current = updated
+        }
+        return current
     }
 
     private fun ensureNewlineBeforeSectionHeaders(text: String): String {

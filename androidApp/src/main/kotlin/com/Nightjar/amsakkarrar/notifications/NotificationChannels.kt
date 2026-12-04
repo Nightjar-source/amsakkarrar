@@ -24,7 +24,7 @@ import com.Nightjar.amsakkarrar.R
 object NotificationChannels {
 
     const val ADHAN = "adhan_channel"
-    const val LIVE = "live_countdown_v2"
+    const val LIVE = "live_countdown_v3"
 
     /** قناة احتياطية تحمل صوت adhan.mp3 نفسه إن تعذّر تشغيل AdhanService. */
     const val ADHAN_FALLBACK = "adhan_fallback_sound"
@@ -33,6 +33,7 @@ object NotificationChannels {
     private const val LEGACY_REMINDER_CHANNEL = "prayer_reminder"
     private const val LEGACY_PLAYBACK_CHANNEL = "adhan_playback"
     private const val LEGACY_LIVE_CHANNEL = "live_countdown"
+    private const val LEGACY_LIVE_CHANNEL_V2 = "live_countdown_v2"
     private val LEGACY_IDS = intArrayOf(3001, 3002, 3102, 4001)
 
     /** يُنشأ مرة واحدة لكل عملية؛ إعادة الإنشاء كل تحديث كانت تستهلك Binder بلا داعٍ. */
@@ -107,6 +108,7 @@ object NotificationChannels {
         LEGACY_IDS.forEach { id -> runCatching { manager.cancel(id) } }
         runCatching { manager.deleteNotificationChannel(LEGACY_REMINDER_CHANNEL) }
         runCatching { manager.deleteNotificationChannel(LEGACY_LIVE_CHANNEL) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_LIVE_CHANNEL_V2) }
         runCatching { manager.deleteNotificationChannel(LEGACY_PLAYBACK_CHANNEL) }
     }
 }

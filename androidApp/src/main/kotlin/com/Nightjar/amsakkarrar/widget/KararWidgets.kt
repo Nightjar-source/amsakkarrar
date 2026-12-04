@@ -11,9 +11,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontFamily
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
@@ -38,6 +41,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -45,6 +49,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.Nightjar.amsakkarrar.MainActivity
+import com.Nightjar.amsakkarrar.R
 import com.Nightjar.amsakkarrar.notifications.PrayerEntry
 import com.Nightjar.amsakkarrar.notifications.PrayerSnapshot
 import com.Nightjar.amsakkarrar.notifications.PrayerSnapshotLoader
@@ -102,10 +107,11 @@ private fun rememberWidgetTier(): WidgetTier {
 
 private fun color(value: Color): ColorProvider = ColorProvider(value)
 
-private fun launchIntent(context: Context): Intent =
+private fun launchIntent(context: Context, openRoute: String? = null): Intent =
     Intent(context, MainActivity::class.java).apply {
         action = Intent.ACTION_MAIN
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        if (openRoute != null) putExtra("open_route", openRoute)
     }
 
 /** الصلاة الظاهرة في الودجت — من نوات الضبط مباشرة (نفس «القوس»). */
@@ -146,6 +152,7 @@ private fun WidgetFrame(
     tier: WidgetTier,
     center: Boolean = true,
     snapshot: PrayerSnapshot,
+    openRoute: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     // نسخة ألوان خفيفة واحدة — قراءة متزامنة O(1) من كاش الذاكرة (0ms)،
@@ -203,7 +210,7 @@ private fun WidgetFrame(
                 )
                 .cornerRadius(innerRadius)
                 .padding(pad)
-                .clickable(actionStartActivity(launchIntent(context))),
+                .clickable(actionStartActivity(launchIntent(context, openRoute))),
             // المحتوى يُوزَّع على كامل ارتفاع الودجت بدل الالتصاق بالأعلى،
             // فلا يبقى فراغ أسفل البطاقة.
             verticalAlignment = if (center) Alignment.Vertical.CenterVertically else Alignment.Vertical.Top,
@@ -266,36 +273,73 @@ private fun PillProgress(
     )
 }
 
+internal fun widgetPrayerIconRes(id: String): Int = when (id) {
+    "imsak" -> R.drawable.ic_prayer_imsak
+    "fajr" -> R.drawable.ic_prayer_fajr
+    "isfar" -> R.drawable.ic_prayer_isfar
+    "sunrise" -> R.drawable.ic_prayer_sunrise
+    "dhuhr" -> R.drawable.ic_prayer_dhuhr
+    "asr" -> R.drawable.ic_prayer_asr
+    "sunset" -> R.drawable.ic_prayer_sunset
+    "maghrib" -> R.drawable.ic_prayer_maghrib
+    "isha" -> R.drawable.ic_prayer_isha
+    "midnight" -> R.drawable.ic_prayer_midnight
+    else -> R.drawable.ic_prayer_dhuhr
+}
+
 @Composable
 private fun PrayerBoxCell(entry: PrayerEntry, active: Boolean, modifier: GlanceModifier, compact: Boolean) {
+    val timeOnly = entry.time.substringBefore(" ")
+    val periodOnly = entry.time.substringAfter(" ", "").trim()
+    val tintColor = if (active) Gold else TextSecondary
     Column(
         modifier = modifier
             .background(if (active) WidgetActive else WidgetCard)
-            .cornerRadius(if (compact) 9.dp else 14.dp)
-            .padding(vertical = if (compact) 3.dp else 6.dp, horizontal = 2.dp),
+            .cornerRadius(if (compact) 10.dp else 14.dp)
+            .padding(vertical = if (compact) 4.dp else 6.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
     ) {
-        Text(
-            text = entry.label,
-            style = TextStyle(
-                color = color(if (active) Gold else TextSecondary),
-                fontSize = if (compact) 6.sp else 7.sp,
-                fontWeight = FontWeight.Bold
+        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+            Image(
+                provider = ImageProvider(widgetPrayerIconRes(entry.id)),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(color(tintColor)),
+                modifier = GlanceModifier.size(if (compact) 8.dp else 10.dp)
             )
-        )
-        Text(
-            text = entry.time.substringBefore(" "),
-            style = TextStyle(
-                color = color(if (active) GoldSoft else TextPrimary),
-                fontSize = if (compact) 9.sp else 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        )
-        if (!compact) {
+            Spacer(GlanceModifier.width(3.dp))
             Text(
-                text = entry.time.substringAfter(" ", ""),
-                style = TextStyle(color = color(TextMuted), fontSize = 6.sp)
+                text = entry.label,
+                style = TextStyle(
+                    color = color(tintColor),
+                    fontSize = if (compact) 6.5.sp else 7.5.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
             )
+        }
+        Spacer(GlanceModifier.height(if (compact) 1.dp else 2.dp))
+        Row(verticalAlignment = Alignment.Vertical.Bottom) {
+            Text(
+                text = timeOnly,
+                style = TextStyle(
+                    color = color(if (active) GoldSoft else TextPrimary),
+                    fontSize = if (compact) 9.sp else 11.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+            )
+            if (periodOnly.isNotEmpty()) {
+                Spacer(GlanceModifier.width(2.dp))
+                Text(
+                    text = periodOnly,
+                    style = TextStyle(
+                        color = color(if (active) Gold else TextMuted),
+                        fontSize = if (compact) 5.5.sp else 6.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -589,6 +633,12 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
             )
             Spacer(GlanceModifier.height(5.dp))
             PillProgress(snapshot.dayProgress, snapshot.isDaytime, inset = 4.dp, height = 15.dp)
+        } else {
+            Spacer(GlanceModifier.height(3.dp))
+            Text(
+                text = snapshot.city,
+                style = TextStyle(color = color(TextSecondary), fontSize = 6.5.sp)
+            )
         }
     }
 }
@@ -630,18 +680,16 @@ private fun ClockWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
             remoteViews = clockRemoteViews(context, snapshot, compact = tier == WidgetTier.COMPACT),
             modifier = GlanceModifier.fillMaxWidth()
         )
-        if (tier != WidgetTier.COMPACT) {
-            Spacer(GlanceModifier.height(5.dp))
-            Text(
-                text = "باقي على ${snapshot.nextLabel} • ${snapshot.nextTime}",
-                style = TextStyle(
-                    color = color(Gold),
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
+        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 5.dp))
+        Text(
+            text = "باقي على ${snapshot.nextLabel} • ${snapshot.nextTime}",
+            style = TextStyle(
+                color = color(Gold),
+                fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 8.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
-        }
+        )
     }
 }
 
@@ -723,6 +771,9 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
             ) {
                 rowEntries.forEachIndexed { idx, entry ->
                     val active = entry.isNext
+                    val labelColor = if (active) Color(0xFFFDE047) else Color(0xFFE2E8F0)
+                    val timePart = entry.time.substringBefore(" ")
+                    val periodPart = entry.time.substringAfter(" ", "").trim()
                     Column(
                         modifier = GlanceModifier
                             .defaultWeight()
@@ -731,24 +782,47 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
                             .padding(horizontal = 4.dp, vertical = if (tier == WidgetTier.COMPACT) 3.dp else 5.dp),
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        Text(
-                            text = entry.label,
-                            style = TextStyle(
-                                color = color(if (active) Color(0xFFFDE047) else Color(0xFFE2E8F0)),
-                                fontSize = if (tier == WidgetTier.COMPACT) 7.5.sp else 9.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = entry.time,
-                            style = TextStyle(
-                                color = color(if (active) Color(0xFFFFFFFF) else TextMuted),
-                                fontSize = if (tier == WidgetTier.COMPACT) 8.sp else 9.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                            ),
-                            maxLines = 1
-                        )
+                        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                            Image(
+                                provider = ImageProvider(widgetPrayerIconRes(entry.id)),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(color(labelColor)),
+                                modifier = GlanceModifier.size(if (tier == WidgetTier.COMPACT) 8.dp else 9.5.dp)
+                            )
+                            Spacer(GlanceModifier.width(3.dp))
+                            Text(
+                                text = entry.label,
+                                style = TextStyle(
+                                    color = color(labelColor),
+                                    fontSize = if (tier == WidgetTier.COMPACT) 7.5.sp else 8.8.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.Vertical.Bottom) {
+                            Text(
+                                text = timePart,
+                                style = TextStyle(
+                                    color = color(if (active) Color(0xFFFFFFFF) else TextMuted),
+                                    fontSize = if (tier == WidgetTier.COMPACT) 8.5.sp else 9.8.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                                ),
+                                maxLines = 1
+                            )
+                            if (periodPart.isNotEmpty()) {
+                                Spacer(GlanceModifier.width(2.dp))
+                                Text(
+                                    text = periodPart,
+                                    style = TextStyle(
+                                        color = color(if (active) Color(0xFFFDE047) else TextMuted),
+                                        fontSize = if (tier == WidgetTier.COMPACT) 5.5.sp else 6.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                     if (idx < rowEntries.lastIndex) {
                         Spacer(GlanceModifier.width(4.dp))
@@ -780,8 +854,19 @@ class DailyDeedsWidget : GlanceAppWidget() {
         val settings = SettingsLoader.load(context)
         val today = PrayerSnapshotLoader.todayDate(settings)
         val hijri = PrayerCalculator.hijriFor(settings, today)
-        val deeds = dailyDeeds(today, hijri)
+        val rawDeeds = dailyDeeds(today, hijri)
         val snapshot = PrayerSnapshotLoader.load(context)
+        val nowHour = snapshot.nowSeconds / 3600
+        // مطابقة ترتيب شاشة «أعمال اليوم» حرفياً: المساء يقدم الليلة، والصباح يقدم اليوم + الأسبوع.
+        val nightList = rawDeeds.filter { it.source == DailyDeedSource.MONTH_NIGHT && !it.monthWide }
+        val dayList = rawDeeds.filter { it.source == DailyDeedSource.MONTH_DAY && !it.monthWide }
+        val weekList = rawDeeds.filter { it.source == DailyDeedSource.WEEKDAY }
+        val generalList = rawDeeds.filter { it.monthWide }
+        val deeds = if (nowHour >= 12) {
+            nightList + dayList + weekList + generalList
+        } else {
+            dayList + weekList + nightList + generalList
+        }
         val widgetId = appWidgetIdFor(context, id)
         provideContent {
             val weekdayName = PrayerCalculator.weekDays.getOrNull(today.dayOfWeek.ordinal).orEmpty()
@@ -803,7 +888,7 @@ private fun DailyDeedsWidgetContent(
     val day = deeds.count { it.source == DailyDeedSource.MONTH_DAY }
     val week = deeds.count { it.source == DailyDeedSource.WEEKDAY }
 
-    WidgetFrame(context, appWidgetId, tier, snapshot = snapshot) {
+    WidgetFrame(context, appWidgetId, tier, center = false, snapshot = snapshot, openRoute = "daily_deeds") {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.Vertical.CenterVertically
@@ -821,7 +906,7 @@ private fun DailyDeedsWidgetContent(
                 "${snapshot.hijriText} • ${snapshot.gregorianText.split(' ').firstOrNull().orEmpty()}",
                 style = TextStyle(
                     color = color(TextMuted),
-                    fontSize = if (tier == WidgetTier.COMPACT) 6.sp else 8.sp
+                    fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 8.sp
                 )
             )
         }
@@ -838,43 +923,43 @@ private fun DailyDeedsWidgetContent(
             Spacer(GlanceModifier.width(4.dp))
             DeedStatCell(weekdayName, week, Color(0xFF38BDF8), GlanceModifier.defaultWeight())
         }
-        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 2.dp else 4.dp))
+        Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 5.dp))
 
-        // توزيع الأعمال في أعمدة تتكيف وتتوسع حسب حجم الشاشة (Compact: عمود، Medium/Large: عمودان)
-        if (deeds.isEmpty()) {
-            Text(
-                "لا توجد أعمال موقوتة لهذا اليوم",
-                style = TextStyle(color = color(TextMuted), fontSize = 8.5.sp)
-            )
-        } else when (tier) {
-            WidgetTier.COMPACT -> {
-                deeds.take(2).forEach { deed ->
-                    DailyDeedWidgetRow(deed, compact = true)
+        // توزيع جميع الأعمال كما في شاشة الأعمال، مع كلمة «المزيد» بآخر سطر إذا لم يتسع الحجم
+        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+            if (deeds.isEmpty()) {
+                Text(
+                    "لا توجد أعمال موقوتة لهذا اليوم",
+                    style = TextStyle(color = color(TextMuted), fontSize = 8.5.sp)
+                )
+            } else if (tier == WidgetTier.COMPACT) {
+                val maxCompact = 4
+                val hasMore = deeds.size > maxCompact
+                val visible = if (hasMore) deeds.take(maxCompact - 1) else deeds
+                visible.forEach { deed ->
+                    DailyDeedWidgetRow(deed, compact = true, dense = true)
                 }
-            }
-            WidgetTier.MEDIUM -> {
-                val itemsToShow = deeds.take(4)
-                val half = (itemsToShow.size + 1) / 2
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        itemsToShow.take(half).forEach { DailyDeedWidgetRow(it, compact = true) }
-                    }
-                    Spacer(GlanceModifier.width(6.dp))
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        itemsToShow.drop(half).forEach { DailyDeedWidgetRow(it, compact = true) }
-                    }
+                if (hasMore) {
+                    DailyDeedsMoreRow(context, remaining = deeds.size - visible.size, compact = true)
                 }
-            }
-            WidgetTier.LARGE -> {
-                val itemsToShow = deeds.take(6)
-                val half = (itemsToShow.size + 1) / 2
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
+            } else {
+                val maxSlots = if (tier == WidgetTier.LARGE) 16 else 10
+                val hasMore = deeds.size > maxSlots
+                val visible = if (hasMore) deeds.take(maxSlots - 1) else deeds
+                val dense = visible.size > 6 || hasMore
+                val half = if (hasMore) (visible.size + 2) / 2 else (visible.size + 1) / 2
+                val firstCol = visible.take(half)
+                val secondCol = visible.drop(half)
+                Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        itemsToShow.take(half).forEach { DailyDeedWidgetRow(it, compact = false) }
+                        firstCol.forEach { DailyDeedWidgetRow(it, compact = dense, dense = dense) }
                     }
-                    Spacer(GlanceModifier.width(8.dp))
+                    Spacer(GlanceModifier.width(if (tier == WidgetTier.LARGE) 8.dp else 6.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        itemsToShow.drop(half).forEach { DailyDeedWidgetRow(it, compact = false) }
+                        secondCol.forEach { DailyDeedWidgetRow(it, compact = dense, dense = dense) }
+                        if (hasMore) {
+                            DailyDeedsMoreRow(context, remaining = deeds.size - visible.size, compact = false)
+                        }
                     }
                 }
             }
@@ -883,31 +968,56 @@ private fun DailyDeedsWidgetContent(
 }
 
 @Composable
-private fun DailyDeedWidgetRow(deed: DailyDeed, compact: Boolean) {
+private fun DailyDeedsMoreRow(context: Context, remaining: Int, compact: Boolean) {
+    val openIntent = launchIntent(context).apply { putExtra("open_route", "daily_deeds") }
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(vertical = if (compact) 1.dp else 2.dp)
+            .clickable(actionStartActivity(openIntent)),
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Text(
+            text = "المزيد (+$remaining) ‹",
+            style = TextStyle(
+                color = color(Gold),
+                fontSize = if (compact) 7.sp else 8.sp,
+                fontWeight = FontWeight.Bold
+            )
+        )
+    }
+}
+
+@Composable
+private fun DailyDeedWidgetRow(deed: DailyDeed, compact: Boolean, dense: Boolean = false) {
     val barColor = when (deed.source) {
         DailyDeedSource.MONTH_NIGHT -> Color(0xFFF59E0B)
         DailyDeedSource.MONTH_DAY -> Gold
         DailyDeedSource.WEEKDAY -> Color(0xFF38BDF8)
     }
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (compact) 1.dp else 2.dp),
+        modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (compact || dense) 1.dp else 2.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Box(
             modifier = GlanceModifier
                 .width(3.dp)
-                .height(if (compact) 9.dp else 13.dp)
+                .height(if (compact || dense) 9.dp else 13.dp)
                 .background(barColor)
                 .cornerRadius(1.5.dp)
         ) {}
         Spacer(GlanceModifier.width(4.dp))
         Text(
             deed.item.title,
-            maxLines = if (compact) 1 else 2,
+            maxLines = if (dense) 1 else 2,
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
                 color = color(TextPrimary),
-                fontSize = if (compact) 6.5.sp else 7.5.sp
+                fontSize = when {
+                    compact -> 6.8.sp
+                    dense -> 7.2.sp
+                    else -> 8.sp
+                }
             )
         )
     }

@@ -472,7 +472,7 @@ private fun PrayerCell(
         Icon(
             imageVector = KararIcons.prayer(id),
             contentDescription = null,
-            tint = palette.gold.copy(alpha = 0.10f),
+            tint = palette.gold.copy(alpha = 0.045f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 6.dp, y = 6.dp)

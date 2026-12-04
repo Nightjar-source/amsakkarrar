@@ -240,6 +240,19 @@ fun AppShell(
     // ورقة اختيار المدينة الموحّدة — تفتحها شريحة المدينة في «اليوم» والضبط.
     var showCityPicker by remember { mutableStateOf(false) }
 
+    // التوجيه المباشر لشاشة «أعمال اليوم» عند فتح التطبيق من ودجت أعمال اليوم / زر «المزيد»
+    val requestedOpenRoute = com.karrar.amsakiah.core.state.SettingsChangeBus.pendingOpenRoute
+    LaunchedEffect(requestedOpenRoute) {
+        val route = com.karrar.amsakiah.core.state.SettingsChangeBus.consumePendingOpenRoute()
+        if (route == "daily_deeds" && backStack.lastOrNull() != AppRoute.DailyDeeds) {
+            navDirection = 1
+            backStack.clear()
+            backStack.add(AppRoute.Today)
+            backStack.add(AppRoute.Keys)
+            backStack.add(AppRoute.DailyDeeds)
+        }
+    }
+
     // حالة البحث الموحّد — يتحكم بها شريط العنوان ويقرأها شاشات (القرآن/الجنان/الأدعية).
     // حالة البحث — text/mode يصمدان أمام تغيّر الإعدادات (تدوير الشاشة) فتبقى نتائج البحث.
     val searchQuery = rememberSaveable { mutableStateOf("") }
@@ -524,6 +537,7 @@ fun AppShell(
                             }
                         }
                         entry(AppRoute.Duas) {
+                            LaunchedEffect(Unit) { state.prepareJinanContent() }
                             Box(Modifier.fillMaxSize().clipToBounds()) {
                                 AppBackdrop()
                                 DuasScreen(
@@ -680,15 +694,7 @@ fun AppShell(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        LocalKararPalette.current.backgroundTop.copy(alpha = 0.95f),
-                                        LocalKararPalette.current.backgroundTop.copy(alpha = 0.70f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
+                            // شفاف تمامًا: المحتوى والتمرير يمرّان بانسيابية تحت الكبسولات الزجاجية بلا ستار أو كتلة لونية.
                             .padding(top = statusTop + 8.dp, bottom = 12.dp, start = 12.dp + safeStart, end = 12.dp + safeEnd),
                         contentAlignment = Alignment.TopCenter
                     ) {
@@ -951,26 +957,25 @@ private fun UnifiedTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (!searchMode) {
-            // مساحة ثابتة لزر الرجوع حتى لا يقفز العنوان أفقياً عند ظهوره واختفائه
-            Box(
-                modifier = Modifier.size(KararTokens.Size.circleButton),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = canGoBack,
-                    enter = scaleIn(initialScale = 0.82f, animationSpec = motionSpatialFluid()) +
-                        fadeIn(animationSpec = motionEffects()),
-                    exit = scaleOut(targetScale = 0.82f, animationSpec = motionSpatialFluid()) +
-                        fadeOut(animationSpec = motionEffects())
-                ) {
-                    CircleGlassButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        label = "رجوع",
-                        onClick = onBack
-                    )
-                }
-            }
+        // زر الرجوع: ظهور واختفاء وتمدد أفقي سائل بنابض M3 Expressive بلا اختفاء فجائي
+        androidx.compose.animation.AnimatedVisibility(
+            visible = canGoBack && !searchMode,
+            enter = androidx.compose.animation.expandHorizontally(
+                animationSpec = spatialFluidSpec(reduceMotion),
+                expandFrom = Alignment.Start
+            ) + scaleIn(initialScale = 0.78f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                fadeIn(animationSpec = effectsSpec(reduceMotion)),
+            exit = androidx.compose.animation.shrinkHorizontally(
+                animationSpec = spatialFluidSpec(reduceMotion),
+                shrinkTowards = Alignment.Start
+            ) + scaleOut(targetScale = 0.78f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                fadeOut(animationSpec = effectsSpec(reduceMotion))
+        ) {
+            CircleGlassButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                label = "رجوع",
+                onClick = onBack
+            )
         }
 
         AnimatedContent(
@@ -979,10 +984,10 @@ private fun UnifiedTopBar(
                 .weight(1f)
                 .fillMaxHeight(),
             transitionSpec = {
-                (scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                (scaleIn(initialScale = 0.94f, animationSpec = spatialFluidSpec(reduceMotion)) +
                     fadeIn(animationSpec = effectsSpec(reduceMotion)))
                     .togetherWith(
-                        scaleOut(targetScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                        scaleOut(targetScale = 0.94f, animationSpec = spatialFluidSpec(reduceMotion)) +
                             fadeOut(animationSpec = effectsSpec(reduceMotion))
                     )
             },
@@ -1083,24 +1088,40 @@ private fun UnifiedTopBar(
             }
         }
 
-        if (searchMode) {
-            CircleGlassButton(
-                icon = Icons.Filled.Close,
-                label = "إغلاق البحث",
-                onClick = onSearchToggle
-            )
-        } else if (supportsSearch) {
-            CircleGlassButton(
-                icon = Icons.Filled.Search,
-                label = "بحث",
-                onClick = onSearchToggle
-            )
-        } else {
-            CircleGlassButton(
-                icon = actionIcon,
-                label = actionLabel,
-                onClick = onAction
-            )
+        val trailingKey = when {
+            searchMode -> "close"
+            supportsSearch -> "search"
+            else -> actionLabel
+        }
+        AnimatedContent(
+            targetState = trailingKey,
+            transitionSpec = {
+                (scaleIn(initialScale = 0.82f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                    fadeIn(animationSpec = effectsSpec(reduceMotion)))
+                    .togetherWith(
+                        scaleOut(targetScale = 0.82f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                            fadeOut(animationSpec = effectsSpec(reduceMotion))
+                    )
+            },
+            label = "topbar-trailing-action"
+        ) { stateKey ->
+            when (stateKey) {
+                "close" -> CircleGlassButton(
+                    icon = Icons.Filled.Close,
+                    label = "إغلاق البحث",
+                    onClick = onSearchToggle
+                )
+                "search" -> CircleGlassButton(
+                    icon = Icons.Filled.Search,
+                    label = "بحث",
+                    onClick = onSearchToggle
+                )
+                else -> CircleGlassButton(
+                    icon = actionIcon,
+                    label = actionLabel,
+                    onClick = onAction
+                )
+            }
         }
     }
 }

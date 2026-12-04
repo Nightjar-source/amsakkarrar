@@ -202,42 +202,63 @@
                 android:paddingEnd="2dp"
                 android:paddingBottom="3dp">
 
-                <TextView
-                    android:id="@+id/widget_prayer_1_label"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/reem_kufi"
-                    android:includeFontPadding="false"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="الإمساك"
-                    android:textColor="#B3B9C0D4"
-                    android:textSize="6sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_1_time"
+                    <ImageView
+                        android:id="@+id/widget_prayer_1_icon"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_prayer_imsak" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_1_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/reem_kufi"
+                        android:includeFontPadding="false"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="الإمساك"
+                        android:textColor="#B3B9C0D4"
+                        android:textSize="6sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="5:18"
-                    android:textColor="#F5F5F7"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_horizontal|bottom"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_1_period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:visibility="gone"
-                    android:text="صباحاً"
-                    android:textColor="#99B9C0D4"
-                    android:textSize="6sp" />
+                    <TextView
+                        android:id="@+id/widget_prayer_1_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="5:18"
+                        android:textColor="#F5F5F7"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_1_period"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="2dp"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="صباحاً"
+                        android:textColor="#99B9C0D4"
+                        android:textSize="5.5sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -254,42 +275,63 @@
                 android:paddingEnd="2dp"
                 android:paddingBottom="3dp">
 
-                <TextView
-                    android:id="@+id/widget_prayer_2_label"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/reem_kufi"
-                    android:includeFontPadding="false"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="الفجر"
-                    android:textColor="#B3B9C0D4"
-                    android:textSize="6sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_2_time"
+                    <ImageView
+                        android:id="@+id/widget_prayer_2_icon"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_prayer_fajr" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_2_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/reem_kufi"
+                        android:includeFontPadding="false"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="الفجر"
+                        android:textColor="#B3B9C0D4"
+                        android:textSize="6sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="5:33"
-                    android:textColor="#F5F5F7"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_horizontal|bottom"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_2_period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:visibility="gone"
-                    android:text="صباحاً"
-                    android:textColor="#99B9C0D4"
-                    android:textSize="6sp" />
+                    <TextView
+                        android:id="@+id/widget_prayer_2_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="5:33"
+                        android:textColor="#F5F5F7"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_2_period"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="2dp"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="صباحاً"
+                        android:textColor="#99B9C0D4"
+                        android:textSize="5.5sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -306,42 +348,63 @@
                 android:paddingEnd="2dp"
                 android:paddingBottom="3dp">
 
-                <TextView
-                    android:id="@+id/widget_prayer_3_label"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/reem_kufi"
-                    android:includeFontPadding="false"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="الظهر"
-                    android:textColor="#B3B9C0D4"
-                    android:textSize="6sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_3_time"
+                    <ImageView
+                        android:id="@+id/widget_prayer_3_icon"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_prayer_dhuhr" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_3_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/reem_kufi"
+                        android:includeFontPadding="false"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="الظهر"
+                        android:textColor="#B3B9C0D4"
+                        android:textSize="6sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="12:15"
-                    android:textColor="#F5F5F7"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_horizontal|bottom"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_3_period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:visibility="gone"
-                    android:text="مساءً"
-                    android:textColor="#99B9C0D4"
-                    android:textSize="6sp" />
+                    <TextView
+                        android:id="@+id/widget_prayer_3_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="12:15"
+                        android:textColor="#F5F5F7"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_3_period"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="2dp"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="مساءً"
+                        android:textColor="#99B9C0D4"
+                        android:textSize="5.5sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
@@ -365,42 +428,63 @@
                 android:paddingEnd="2dp"
                 android:paddingBottom="3dp">
 
-                <TextView
-                    android:id="@+id/widget_prayer_4_label"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/reem_kufi"
-                    android:includeFontPadding="false"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="العصر"
-                    android:textColor="#B3B9C0D4"
-                    android:textSize="6sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_4_time"
+                    <ImageView
+                        android:id="@+id/widget_prayer_4_icon"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_prayer_asr" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_4_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/reem_kufi"
+                        android:includeFontPadding="false"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="العصر"
+                        android:textColor="#B3B9C0D4"
+                        android:textSize="6sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="3:40"
-                    android:textColor="#F5F5F7"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_horizontal|bottom"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_4_period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:visibility="gone"
-                    android:text="مساءً"
-                    android:textColor="#99B9C0D4"
-                    android:textSize="6sp" />
+                    <TextView
+                        android:id="@+id/widget_prayer_4_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="3:40"
+                        android:textColor="#F5F5F7"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_4_period"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="2dp"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="مساءً"
+                        android:textColor="#99B9C0D4"
+                        android:textSize="5.5sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -417,42 +501,63 @@
                 android:paddingEnd="2dp"
                 android:paddingBottom="3dp">
 
-                <TextView
-                    android:id="@+id/widget_prayer_5_label"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/reem_kufi"
-                    android:includeFontPadding="false"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="المغرب"
-                    android:textColor="#B3B9C0D4"
-                    android:textSize="6sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_5_time"
+                    <ImageView
+                        android:id="@+id/widget_prayer_5_icon"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_prayer_maghrib" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_5_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/reem_kufi"
+                        android:includeFontPadding="false"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="المغرب"
+                        android:textColor="#B3B9C0D4"
+                        android:textSize="6sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="6:19"
-                    android:textColor="#F5F5F7"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_horizontal|bottom"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_5_period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:visibility="gone"
-                    android:text="مساءً"
-                    android:textColor="#99B9C0D4"
-                    android:textSize="6sp" />
+                    <TextView
+                        android:id="@+id/widget_prayer_5_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="6:19"
+                        android:textColor="#F5F5F7"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_5_period"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="2dp"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="مساءً"
+                        android:textColor="#99B9C0D4"
+                        android:textSize="5.5sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -469,42 +574,63 @@
                 android:paddingEnd="2dp"
                 android:paddingBottom="3dp">
 
-                <TextView
-                    android:id="@+id/widget_prayer_6_label"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/reem_kufi"
-                    android:includeFontPadding="false"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="العشاء"
-                    android:textColor="#B3B9C0D4"
-                    android:textSize="6sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_6_time"
+                    <ImageView
+                        android:id="@+id/widget_prayer_6_icon"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_prayer_isha" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_6_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/reem_kufi"
+                        android:includeFontPadding="false"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="العشاء"
+                        android:textColor="#B3B9C0D4"
+                        android:textSize="6sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="7:30"
-                    android:textColor="#F5F5F7"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_horizontal|bottom"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/widget_prayer_6_period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:visibility="gone"
-                    android:text="مساءً"
-                    android:textColor="#99B9C0D4"
-                    android:textSize="6sp" />
+                    <TextView
+                        android:id="@+id/widget_prayer_6_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="7:30"
+                        android:textColor="#F5F5F7"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_prayer_6_period"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="2dp"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="مساءً"
+                        android:textColor="#99B9C0D4"
+                        android:textSize="5.5sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

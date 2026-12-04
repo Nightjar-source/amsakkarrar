@@ -3,6 +3,7 @@ package com.karrar.amsakiah.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -10,7 +11,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -82,10 +86,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -169,19 +176,42 @@ fun UnifiedReaderScreen(
     }
     val scope = rememberCoroutineScope()
 
-    val body = remember(contentId, bodyText, subtitle) {
+    var loadedJinan by remember(contentId, bodyText) {
+        mutableStateOf(
+            if (bodyText != null || contentId <= 0) null
+            else JinanContentTexts.getProcessed(contentId).takeIf { it.isNotBlank() }
+        )
+    }
+    LaunchedEffect(contentId, bodyText) {
+        if (bodyText == null && contentId > 0) {
+            if (!JinanContentTexts.isLoaded.value) {
+                appState?.prepareJinanContent()
+            }
+            val text = JinanContentTexts.getProcessedAsync(contentId)
+            if (text.isNotBlank()) loadedJinan = text
+        }
+    }
+
+    val body = remember(contentId, bodyText, loadedJinan, subtitle) {
         if (bodyText != null) {
             bodyText
         } else {
-            val content = JinanContentTexts.getProcessed(contentId).ifBlank { "" }
-            buildString {
-                if (!content.startsWith("بِسْمِ اللَّهِ") && !content.contains("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")) {
-                    append("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n")
+            val content = loadedJinan ?: JinanContentTexts.getProcessed(contentId).ifBlank { "" }
+            if (content.isBlank()) {
+                ""
+            } else {
+                val isQuranSurah = contentId in 901..1014 || contentId in 1001..1114
+                val isTawbah = contentId == 909 || contentId == 1009
+                val alreadyHasBismillah = anyBismillahLineRegex.containsMatchIn(content.take(180))
+                buildString {
+                    if (!isQuranSurah && !isTawbah && !alreadyHasBismillah) {
+                        append("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n")
+                    }
+                    if (subtitle.isNotBlank() && !content.startsWith(subtitle) && !content.contains(subtitle)) {
+                        append(subtitle).append("\n\n")
+                    }
+                    append(content)
                 }
-                if (subtitle.isNotBlank() && !content.startsWith(subtitle)) {
-                    append(subtitle).append("\n\n")
-                }
-                append(content)
             }
         }
     }
@@ -209,21 +239,14 @@ fun UnifiedReaderScreen(
         val safeStart = safeDrawing.calculateStartPadding(layoutDirection)
         val safeEnd = safeDrawing.calculateEndPadding(layoutDirection)
 
-        // محتوى القراءة — نظام كتاب حقيقي:
-        // في وضع الهاتف الأفقي (Landscape) أو الشاشات العريضة (≥ 500dp)، ينقسم القارئ
-        // إلى ورقتين كالكتاب الحقيقي (يمين ويسار) مع تقليب أفقي ناعم للأوراق.
-        // يمكن التبديل في أي لحظة بين «ورقتين كالكتاب» و«ملء كامل بصفحة واحدة».
+        // محتوى القراءة — Edge-to-Edge كامل بدون قصّ أو هوامش وهمية:
+        // يمتد المحتوى فعليًا من حافة الشاشة إلى حافتها (فوق/تحت/يمين/يسار)،
+        // والتمرير والتقليب يخرجان بسلاسة من الحافة الحقيقية للشاشة.
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = safeStart + 14.dp,
-                    end = safeEnd + 14.dp
-                )
+            modifier = Modifier.fillMaxSize()
         ) {
-            // ضمان عدم مزاحمة زر الخروج من وضع الملء (FullscreenExit) للنص في الأعلى
-            val targetTopPad = statusTop + (if (chromeVisible) 62.dp else 64.dp)
-            val targetBottomPad = if (chromeVisible) 68.dp else (navigationBottom + 24.dp)
+            val targetTopPad = if (chromeVisible) statusTop + 62.dp else statusTop + 14.dp
+            val targetBottomPad = if (chromeVisible) navigationBottom + 66.dp else navigationBottom + 20.dp
             val topContentPad by animateDpAsState(
                 targetValue = targetTopPad,
                 animationSpec = motionSpatialFluid(),
@@ -241,25 +264,27 @@ fun UnifiedReaderScreen(
             val showTwoPages = isLandscapeOrWide && readingLayoutMode == 0
             val targetPageChars = if (showTwoPages) 760 else 920
 
-            // تقسيم النصوص وإزالة التشكيل على Dispatchers.Default مع كاش LRU للتقليب الفوري بأجزاء الملي ثانية
-            val cacheKey = ReaderCacheKey(contentId, body.length, withDiacritics, targetPageChars)
+            // تقسيم النصوص + بناء AnnotatedString بالكامل على Dispatchers.Default مع كاش LRU (صفر Regex على الخيط الرئيسي = 120Hz سلس)
+            val cacheKey = ReaderCacheKey(contentId, body.length, withDiacritics, targetPageChars, themeId, fontSize)
             var pages by remember(cacheKey) {
                 mutableStateOf(
-                    ReaderPageCache.get(cacheKey) ?: if (body.length <= 1600) {
-                        val rendered = if (withDiacritics) body else body.replace(diacriticsRegex, "")
-                        splitIntoBookPages(rendered, targetPageChars = targetPageChars).also {
-                            ReaderPageCache.put(cacheKey, it)
-                        }
-                    } else {
+                    if (body.isBlank()) {
                         emptyList()
+                    } else {
+                        ReaderPageCache.get(cacheKey) ?: if (body.length <= 1600) {
+                            buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize).also {
+                                ReaderPageCache.put(cacheKey, it)
+                            }
+                        } else {
+                            emptyList()
+                        }
                     }
                 )
             }
             LaunchedEffect(cacheKey, body) {
-                if (pages.isEmpty()) {
+                if (body.isNotBlank() && pages.isEmpty()) {
                     pages = withContext(Dispatchers.Default) {
-                        val rendered = if (withDiacritics) body else body.replace(diacriticsRegex, "")
-                        splitIntoBookPages(rendered, targetPageChars = targetPageChars).also {
+                        buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize).also {
                             ReaderPageCache.put(cacheKey, it)
                         }
                     }
@@ -284,7 +309,7 @@ fun UnifiedReaderScreen(
                 else {
                     val qNorm = normSearch(initialQuery)
                     pages.indexOfFirst { page ->
-                        normSearch(page).contains(qNorm)
+                        normSearch(page.raw).contains(qNorm)
                     }.takeIf { it >= 0 } ?: 0
                 }
             }
@@ -302,7 +327,21 @@ fun UnifiedReaderScreen(
                 }
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(toolsVisible, chromeVisible) {
+                        detectTapGestures(
+                            onTap = {
+                                if (toolsVisible) {
+                                    toolsVisible = false
+                                } else {
+                                    chromeVisible = !chromeVisible
+                                }
+                            }
+                        )
+                    }
+            ) {
                 AnimatedContent(
                     targetState = readingLayoutMode to showTwoPages,
                     transitionSpec = {
@@ -312,19 +351,23 @@ fun UnifiedReaderScreen(
                     label = "reader-layout-mode"
                 ) { (mode, twoPages) ->
                 if (mode == 1) {
-                    // وضع التمرير العمودي المستمر (LazyColumn) لأداء فائق مع السور الطويلة
+                    // وضع التمرير العمودي المستمر (LazyColumn) — تمرير Edge-to-Edge بلا قص عند الحواف
                     LazyColumn(
                         state = verticalListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 8.dp,
-                            end = 8.dp,
+                            start = safeStart + 16.dp,
+                            end = safeEnd + 16.dp,
                             top = topContentPad,
                             bottom = bottomContentPad
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        itemsIndexed(pages, key = { idx, _ -> idx }) { pageIdx, pageContent ->
+                        itemsIndexed(
+                            pages,
+                            key = { idx, _ -> idx },
+                            contentType = { _, _ -> "reader-page" }
+                        ) { pageIdx, pageContent ->
                             ReaderBookPage(
                                 pageNumber = pageIdx + 1,
                                 totalPages = pages.size,
@@ -350,9 +393,7 @@ fun UnifiedReaderScreen(
                 } else if (twoPages) {
                     HorizontalPager(
                         state = pagerState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = topContentPad, bottom = bottomContentPad)
+                        modifier = Modifier.fillMaxSize()
                     ) { spreadIndex ->
                         val rightIdx = spreadIndex * 2
                         val leftIdx = spreadIndex * 2 + 1
@@ -367,7 +408,7 @@ fun UnifiedReaderScreen(
                                     val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
                                     alpha = 1f - (absOffset * 0.20f)
                                 },
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             // الصفحة الأولى (اليمين في القراءة العربية RTL)
                             ReaderBookPage(
@@ -378,6 +419,12 @@ fun UnifiedReaderScreen(
                                 activeFont = activeFont.first,
                                 fontSize = fontSize,
                                 easternDigits = useEasternDigits,
+                                contentPadding = PaddingValues(
+                                    start = safeStart + 14.dp,
+                                    end = 12.dp,
+                                    top = topContentPad,
+                                    bottom = bottomContentPad
+                                ),
                                 modifier = Modifier.weight(1f)
                             )
                             // طية منتصف الكتاب (Spine Divider)
@@ -385,6 +432,7 @@ fun UnifiedReaderScreen(
                                 modifier = Modifier
                                     .width(1.dp)
                                     .fillMaxHeight()
+                                    .padding(top = topContentPad, bottom = bottomContentPad)
                                     .background(theme.barBorder.copy(alpha = 0.55f))
                             )
                             // الصفحة الثانية (اليسار في القراءة العربية RTL)
@@ -397,6 +445,12 @@ fun UnifiedReaderScreen(
                                     activeFont = activeFont.first,
                                     fontSize = fontSize,
                                     easternDigits = useEasternDigits,
+                                    contentPadding = PaddingValues(
+                                        start = 12.dp,
+                                        end = safeEnd + 14.dp,
+                                        top = topContentPad,
+                                        bottom = bottomContentPad
+                                    ),
                                     modifier = Modifier.weight(1f)
                                 )
                             } else {
@@ -407,9 +461,7 @@ fun UnifiedReaderScreen(
                 } else {
                     HorizontalPager(
                         state = pagerState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = topContentPad, bottom = bottomContentPad)
+                        modifier = Modifier.fillMaxSize()
                     ) { pageIdx ->
                         val pageOffset = ((pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction)
                         ReaderBookPage(
@@ -420,6 +472,12 @@ fun UnifiedReaderScreen(
                             activeFont = activeFont.first,
                             fontSize = fontSize,
                             easternDigits = useEasternDigits,
+                            contentPadding = PaddingValues(
+                                start = safeStart + 16.dp,
+                                end = safeEnd + 16.dp,
+                                top = topContentPad,
+                                bottom = bottomContentPad
+                            ),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
@@ -442,7 +500,7 @@ fun UnifiedReaderScreen(
                         fadeOut(animationSpec = effectsSpec(reduceMotion)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = navigationBottom + 14.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -514,28 +572,45 @@ fun UnifiedReaderScreen(
             }
         }
 
-        // الشريحة العلوية: [رجوع] [العنوان] [المفضلة] + شريط الأدوات — تنزلق بسلاسة مائية عند الإخفاء والإظهار.
+        // الشريحة العلوية: [رجوع] [العنوان] [المفضلة] + شريط الأدوات — تنزلق بسلاسة مائية كاملة من الحافة العلوية.
         AnimatedVisibility(
             visible = chromeVisible,
-            enter = expandVertically(animationSpec = spatialFluidSpec(reduceMotion), expandFrom = Alignment.Top) +
+            enter = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it } +
                 fadeIn(animationSpec = effectsSpec(reduceMotion)),
-            exit = shrinkVertically(animationSpec = spatialFluidSpec(reduceMotion), shrinkTowards = Alignment.Top) +
+            exit = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it } +
                 fadeOut(animationSpec = effectsSpec(reduceMotion)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(top = statusTop + 6.dp, start = safeStart + 8.dp, end = safeEnd + 8.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // الشريط العلوي الرئيسي — حجم ثابت، لا يظهر على شريط الحالة.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(animationSpec = motionSpatialFluid())
+            ) {
+                // الشريط العلوي الزجاجي السائل — شفافية زجاجية + لمعان علوي + ظل ناعم بنابض M3 Expressive.
+                val barShape = RoundedCornerShape(24.dp)
+                val glassBg = theme.bar.copy(alpha = 0.84f)
+                val glassHighlight = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(theme.bar)
-                        .border(1.dp, theme.barBorder, RoundedCornerShape(24.dp))
-                        .padding(horizontal = 4.dp),
+                        .height(48.dp)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = barShape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.18f),
+                            spotColor = Color.Black.copy(alpha = 0.18f)
+                        )
+                        .clip(barShape)
+                        .background(glassBg)
+                        .background(glassHighlight)
+                        .border(1.dp, theme.barBorder.copy(alpha = 0.72f), barShape)
+                        .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RoundIcon(
@@ -593,24 +668,35 @@ fun UnifiedReaderScreen(
                     }
                 }
 
-                // شريط الأدوات — يظهر/يختفي بحركة سوائل Material 3 Expressive
+                // شريط الأدوات الزجاجي — يظهر/يختفي بحركة سوائل Material 3 Expressive
                 AnimatedVisibility(
                     visible = toolsVisible,
                     enter = expandVertically(animationSpec = spatialFluidSpec(reduceMotion), expandFrom = Alignment.Top) +
+                        scaleIn(initialScale = 0.95f, animationSpec = spatialFluidSpec(reduceMotion)) +
                         fadeIn(animationSpec = effectsSpec(reduceMotion)),
                     exit = shrinkVertically(animationSpec = spatialFluidSpec(reduceMotion), shrinkTowards = Alignment.Top) +
+                        scaleOut(targetScale = 0.95f, animationSpec = spatialFluidSpec(reduceMotion)) +
                         fadeOut(animationSpec = effectsSpec(reduceMotion))
                 ) {
+                    val toolsShape = RoundedCornerShape(22.dp)
                     Row(
                         modifier = Modifier
                             .padding(top = 6.dp)
                             .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(theme.bar)
-                            .border(1.dp, theme.barBorder, RoundedCornerShape(22.dp))
+                            .height(46.dp)
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = toolsShape,
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = 0.15f),
+                                spotColor = Color.Black.copy(alpha = 0.15f)
+                            )
+                            .clip(toolsShape)
+                            .background(glassBg)
+                            .background(glassHighlight)
+                            .border(1.dp, theme.barBorder.copy(alpha = 0.72f), toolsShape)
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1102,23 +1188,30 @@ private fun splitIntoBookPages(text: String, targetPageChars: Int = 850): List<S
     return if (pages.isEmpty()) listOf(text) else pages
 }
 
+private data class PreparedReaderPage(
+    val raw: String,
+    val annotated: androidx.compose.ui.text.AnnotatedString
+)
+
 private data class ReaderCacheKey(
     val contentId: Int,
     val bodyLength: Int,
     val withDiacritics: Boolean,
-    val targetChars: Int
+    val targetChars: Int,
+    val themeId: String,
+    val fontSize: Float
 )
 
 private object ReaderPageCache {
     private val lock = Any()
-    private val entries = LinkedHashMap<ReaderCacheKey, List<String>>()
+    private val entries = LinkedHashMap<ReaderCacheKey, List<PreparedReaderPage>>()
 
-    fun get(key: ReaderCacheKey): List<String>? =
+    fun get(key: ReaderCacheKey): List<PreparedReaderPage>? =
         com.karrar.amsakiah.ui.components.platformSync(lock) { entries[key] }
 
-    fun put(key: ReaderCacheKey, value: List<String>) {
+    fun put(key: ReaderCacheKey, value: List<PreparedReaderPage>) {
         com.karrar.amsakiah.ui.components.platformSync(lock) {
-            if (entries.size >= 16) {
+            if (entries.size >= 8) {
                 entries.keys.firstOrNull()?.let { entries.remove(it) }
             }
             entries[key] = value
@@ -1130,8 +1223,13 @@ private val diacriticsRegex = Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06
 private val hamzaRegex = Regex("[أإآٱ]")
 private val ayahPattern = Regex("﴿(\\d+)﴾")
 private val easternAyahRegex = Regex("﴿[٠-٩]+﴾")
+private val anyBismillahLineRegex = Regex(
+    """(?m)^\s*ب[\u064B-\u065F]*س[\u064B-\u065F]*م[\u064B-\u065F]*\s+[اٱ]ل[\u064B-\u065F\u0670]*ل[\u064B-\u065F\u0670]*ه[\u064B-\u065F\u0670]*\s+[اٱ]لر[\u064B-\u065F\u0670]*ح[\u064B-\u065F\u0670]*م[\u064B-\u065F\u0670]*ن[\u064B-\u065F\u0670]*\s+[اٱ]لر[\u064B-\u065F\u0670]*ح[\u064B-\u065F\u0670]*ي[\u064B-\u065F\u0670]*م[\u064B-\u065F\u0670]*(?:\s*﴿[1١]﴾)?\s*$"""
+)
 private val readerHeaderRegex = Regex("(?:^|\\n)(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي عشر|الثاني عشر|الثالث عشر|الرابع عشر|الخامس عشر|أقول|روي|وعنه|فصل|دعاء|صلاة|اليوم|الليلة)[:\\s]")
-private val readerBlessingsRegex = Regex("\\(صلى الله عليه وآله\\)|\\(عليه السلام\\)|\\(عليها السلام\\)|\\(عليهم السلام\\)|\\(عجل الله تعالى فرجه\\)|\\(عج\\)|\\(س\\)")
+private val readerBlessingsRegex = Regex(
+    """\((?:(?:صلى|صلّى|صلوات|صلوت)\s+الله[^)\n]{1,45}|علي(?:ه|ها|هما|هم)\s+(?:ال)?سلام[^)\n]{0,25}|سلام\s+الله[^)\n]{0,35}|عجّل?\s+الله[^)\n]{0,35}|رضي\s+الله[^)\n]{0,25}|رضوان\s+الله[^)\n]{0,25}|رحم(?:ه|هم|ها)\s+الله[^)\n]{0,20}|قدّ?س\s+(?:سره|الله[^)\n]{0,25})|نور\s+الله[^)\n]{0,20}|عج|ص|ع|س|رض)\)"""
+)
 
 private val easternDigits = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
 private fun toEasternDigits(s: String): String = buildString(s.length) {
@@ -1147,81 +1245,115 @@ private fun normSearch(s: String): String =
         .replace('ى', 'ي')
 
 /**
+ * يبني صفحات الكتاب ونسختها المنسّقة [PreparedReaderPage] خارج الخيط الرئيسي (صفر Regex أثناء التمرير 120Hz).
+ */
+private fun buildPreparedPages(
+    body: String,
+    withDiacritics: Boolean,
+    targetPageChars: Int,
+    theme: ReaderThemeResolved,
+    fontSize: Float
+): List<PreparedReaderPage> {
+    val rendered = if (withDiacritics) body else body.replace(diacriticsRegex, "")
+    val rawPages = splitIntoBookPages(rendered, targetPageChars = targetPageChars)
+    return rawPages.map { page ->
+        PreparedReaderPage(
+            raw = page,
+            annotated = buildReaderAnnotatedString(page, theme, fontSize)
+        )
+    }
+}
+
+/**
  * ينسّق نصوص القراءة بجمالية إسلامية وقارئية رفيعة:
  * - تحويل أرقام الآيات ﴿1﴾ إلى أرقام مشرقية ذهبية ﴿١﴾.
  * - إبراز الشروح والبدايات (الأول:، الثاني:، روي:، أقول:) بلون مميز وخط عريض.
  * - تمييز الصلوات والألقاب القدسية (ص، ع، عج) بلطف لعدم تشتيت تدفق الدعاء.
  */
-@Composable
-private fun formatReaderAnnotatedString(
+private fun buildReaderAnnotatedString(
     content: String,
     theme: ReaderThemeResolved,
     fontSize: Float
 ): androidx.compose.ui.text.AnnotatedString {
-    val normalized = remember(content) {
-        ayahPattern.replace(content) { match ->
-            "﴿" + toEasternDigits(match.groupValues[1]) + "﴾"
-        }
+    val normalized = ayahPattern.replace(content) { match ->
+        "﴿" + toEasternDigits(match.groupValues[1]) + "﴾"
     }
-    return remember(normalized, theme, fontSize) {
-        androidx.compose.ui.text.buildAnnotatedString {
-            append(normalized)
-            // 1) ترقيم الآيات المشرقية ﴿...﴾ بلون الذهب والخط العريض
-            val goldColor = Color(0xFFD4AF37)
-            easternAyahRegex.findAll(normalized).forEach { m ->
-                addStyle(
-                    androidx.compose.ui.text.SpanStyle(
-                        color = goldColor,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    m.range.first,
-                    m.range.last + 1
-                )
-            }
-            // 2) علامات الفقرات والشروح (الأول:، الثاني:، روي:، أقول:، فصل:، دعاء:، صلاة:)
-            readerHeaderRegex.findAll(normalized).forEach { m ->
-                addStyle(
-                    androidx.compose.ui.text.SpanStyle(
-                        color = theme.title,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    m.range.first,
-                    m.range.last + 1
-                )
-            }
-            // 3) الصلوات والتحيات المباركة
-            readerBlessingsRegex.findAll(normalized).forEach { m ->
-                addStyle(
-                    androidx.compose.ui.text.SpanStyle(
-                        color = theme.icon.copy(alpha = 0.85f),
-                        fontSize = (fontSize * 0.92f).sp
-                    ),
-                    m.range.first,
-                    m.range.last + 1
-                )
-            }
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(normalized)
+        // 0) توسيط جملة البسملة المنفردة بوسط الصفحة مع تمييز لوني راقٍ
+        anyBismillahLineRegex.findAll(normalized).forEach { m ->
+            addStyle(
+                ParagraphStyle(textAlign = TextAlign.Center),
+                m.range.first,
+                m.range.last + 1
+            )
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = theme.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (fontSize * 1.06f).sp
+                ),
+                m.range.first,
+                m.range.last + 1
+            )
+        }
+        // 1) ترقيم الآيات المشرقية ﴿...﴾ بلون الذهب والخط العريض
+        val goldColor = Color(0xFFD4AF37)
+        easternAyahRegex.findAll(normalized).forEach { m ->
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = goldColor,
+                    fontWeight = FontWeight.Bold
+                ),
+                m.range.first,
+                m.range.last + 1
+            )
+        }
+        // 2) علامات الفقرات والشروح (الأول:، الثاني:، روي:، أقول:، فصل:، دعاء:، صلاة:)
+        readerHeaderRegex.findAll(normalized).forEach { m ->
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = theme.title,
+                    fontWeight = FontWeight.Bold
+                ),
+                m.range.first,
+                m.range.last + 1
+            )
+        }
+        // 3) الصلوات والتحيات المباركة
+        readerBlessingsRegex.findAll(normalized).forEach { m ->
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = theme.icon.copy(alpha = 0.85f),
+                    fontSize = (fontSize * 0.92f).sp
+                ),
+                m.range.first,
+                m.range.last + 1
+            )
         }
     }
 }
 
-/** ورقة كتاب واحدة بمحاذاة تامة وترقيم يتبع أرقام النظام الأصلية. */
+/** ورقة كتاب واحدة بمحاذاة تامة وترقيم يتبع أرقام النظام الأصلية وتدفق Edge-to-Edge كامل. */
 @Composable
 private fun ReaderBookPage(
     pageNumber: Int,
     totalPages: Int,
-    content: String,
+    content: PreparedReaderPage,
     theme: ReaderThemeResolved,
     activeFont: androidx.compose.ui.text.font.FontFamily,
     fontSize: Float,
     scrollable: Boolean = true,
     easternDigits: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
-    val annotatedContent = formatReaderAnnotatedString(content, theme, fontSize)
+    val annotatedContent = content.annotated
     val baseModifier = if (scrollable) {
         modifier
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
     } else {
         modifier
     }

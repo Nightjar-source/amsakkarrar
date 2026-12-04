@@ -17,6 +17,13 @@ object QuranTexts {
     private val cacheLock = Any()
     private val ayahRegex = Regex("""﴿(\d+)﴾""")
     private val spaceRegex = Regex("""\s+""")
+    // يطابق البسملة في بداية النص فقط (سواءً بألف الوصل ٱ أو الهمزة ا وبأي تشكيل) — لا يمس الآية 30 من سورة النمل.
+    private val leadingBismillahRegex = Regex(
+        """^\s*ب[\u064B-\u065F]*س[\u064B-\u065F]*م[\u064B-\u065F]*\s+[اٱ]ل[\u064B-\u065F\u0670]*ل[\u064B-\u065F\u0670]*ه[\u064B-\u065F\u0670]*\s+[اٱ]لر[\u064B-\u065F\u0670]*ح[\u064B-\u065F\u0670]*م[\u064B-\u065F\u0670]*ن[\u064B-\u065F\u0670]*\s+[اٱ]لر[\u064B-\u065F\u0670]*ح[\u064B-\u065F\u0670]*ي[\u064B-\u065F\u0670]*م[\u064B-\u065F\u0670]*\s*"""
+    )
+    private val fatihahBismillahRegex = Regex(
+        """^(\s*ب[\u064B-\u065F]*س[\u064B-\u065F]*م[\u064B-\u065F]*\s+[اٱ]ل[\u064B-\u065F\u0670]*ل[\u064B-\u065F\u0670]*ه[\u064B-\u065F\u0670]*\s+[اٱ]لر[\u064B-\u065F\u0670]*ح[\u064B-\u065F\u0670]*م[\u064B-\u065F\u0670]*ن[\u064B-\u065F\u0670]*\s+[اٱ]لر[\u064B-\u065F\u0670]*ح[\u064B-\u065F\u0670]*ي[\u064B-\u065F\u0670]*م[\u064B-\u065F\u0670]*\s*﴿1﴾)\s*"""
+    )
 
     @kotlin.concurrent.Volatile
     private var data: Map<Int, String>? = null
@@ -58,10 +65,10 @@ object QuranTexts {
         formattedCached(number)?.let { return it }
         val raw = bySurah(number) ?: return null
         val formatted = withContext(Dispatchers.Default) {
-            formatSurahInternal(number, raw)
+            formatSurah(number, raw)
         }
         platformSync(cacheLock) {
-            if (formattedCache.size >= 24) {
+            if (formattedCache.size >= 6) {
                 formattedCache.keys.firstOrNull()?.let { formattedCache.remove(it) }
             }
             formattedCache[number] = formatted
@@ -69,13 +76,22 @@ object QuranTexts {
         return formatted
     }
 
-    private fun formatSurahInternal(number: Int, raw: String): String {
+    /** تنسيق السورة الموحد: بسملة واحدة منفصلة على سطر مستقل، وسورة التوبة (9) بدونها نهائياً. */
+    fun formatSurah(number: Int, raw: String): String {
         val marked = ayahRegex.replace(raw) { m -> " ﴿${m.groupValues[1]}﴾ " }
         val clean = spaceRegex.replace(marked, " ").trim()
-        return if (number != 1 && number != 9) {
-            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n$clean"
-        } else {
-            clean
+        return when (number) {
+            // سورة التوبة: بلا بسملة في بدايتها مطلقاً
+            9 -> leadingBismillahRegex.replaceFirst(clean, "").trimStart()
+            // سورة الفاتحة: البسملة هي الآية الأولى — نفصلها على سطر مستقل ليبدأ الحمد من سطر جديد
+            1 -> fatihahBismillahRegex.find(clean)?.let { m ->
+                "${m.groupValues[1].trim()}\n\n${clean.substring(m.range.last + 1).trimStart()}"
+            } ?: clean
+            // بقية السور: نزيل أي بسملة مدمجة في بداية النص ثم نضع بسملة واحدة منفصلة قبل الآيات
+            else -> {
+                val withoutInlineBismillah = leadingBismillahRegex.replaceFirst(clean, "").trimStart()
+                "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n$withoutInlineBismillah"
+            }
         }
     }
 }

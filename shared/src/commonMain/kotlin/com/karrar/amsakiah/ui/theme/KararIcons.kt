@@ -1,10 +1,17 @@
 package com.karrar.amsakiah.ui.theme
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.BlurCircular
+import androidx.compose.material.icons.filled.Brightness3
+import androidx.compose.material.icons.filled.Brightness4
+import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Flare
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Tune
@@ -37,14 +44,22 @@ object KararIcons {
     val Fiqh: ImageVector = Icons.Filled.Balance
 
     /**
-     * أيقونة وقت الصلاة الموحّدة (تُستخدم في شاشة اليوم والتقويم والودجتات).
-     * مصدر واحد يمنع اختلاف الأيقونة بين الشاشات.
+     * أيقونة وقت الصلاة الموحّدة — أيقونة مميزة لكل وقت دون أي تكرار بين الصلوات:
+     * الإمساك (DarkMode)، الفجر (WbTwilight)، الإسفار (Flare)، الشروق (LightMode)،
+     * الظهر (WbSunny)، العصر (BrightnessMedium)، الغروب (Brightness4)،
+     * المغرب (Brightness3)، العشاء (NightsStay)، منتصف الليل (AutoAwesome).
      */
     fun prayer(id: String): ImageVector = when (id) {
-        "imsak", "isha", "midnight" -> Icons.Filled.NightsStay
-        "fajr", "isfar", "sunrise" -> Icons.Filled.WbTwilight
-        "dhuhr", "asr" -> Icons.Filled.WbSunny
-        "sunset", "maghrib" -> Icons.Filled.WbTwilight
+        "imsak" -> Icons.Filled.DarkMode
+        "fajr" -> Icons.Filled.WbTwilight
+        "isfar" -> Icons.Filled.Flare
+        "sunrise" -> Icons.Filled.LightMode
+        "dhuhr" -> Icons.Filled.WbSunny
+        "asr" -> Icons.Filled.BrightnessMedium
+        "sunset" -> Icons.Filled.Brightness4
+        "maghrib" -> Icons.Filled.Brightness3
+        "isha" -> Icons.Filled.NightsStay
+        "midnight" -> Icons.Filled.AutoAwesome
         else -> Icons.Filled.WbSunny
     }
 }

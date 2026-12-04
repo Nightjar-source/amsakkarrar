@@ -141,16 +141,15 @@ fun DuasScreen(
                     player = player
                 )
             } else {
-                // القارئ الموحّد — نفس تصميم القرآن/الجنان: شريط عائم + إخفاء + ⚙،
-                // واختفاء أشرطة التطبيق عبر الشل (immersive).
+                // القارئ الموحّد — نفس تصميم القرآن/الجنان: عناصر مفاتيح الجنان تُفتح مباشرة عبر contentId بلا استهلاك رام إضافي.
                 val duaPlaying = player.currentId == item.id && player.playing
                 UnifiedReaderScreen(
-                    contentId = 0,
+                    contentId = item.jinanId ?: 0,
                     title = item.title,
                     subtitle = item.category,
                     onBack = { selectedId = null },
                     onTitleChange = { /* يُمرَّر للشل تلقائيًا عبر LaunchedEffect */ },
-                    bodyText = item.arabicText.ifBlank { item.subtitle },
+                    bodyText = item.arabicText.takeIf { it.isNotBlank() },
                     playerSlot = if (item.hasAudio) {
                         {
                             Box(
@@ -193,9 +192,10 @@ private fun DuaList(
 
     val categories = remember { all.map { it.category }.distinct() }
     val filtered = remember(query, category) {
+        val q = query.trim()
         all.filter { item ->
             (category == null || item.category == category) &&
-                (query.isBlank() || item.title.contains(query) || item.arabicText.contains(query))
+                (q.isEmpty() || item.title.contains(q) || item.subtitle.contains(q) || item.category.contains(q) || item.arabicText.contains(q))
         }
     }
 

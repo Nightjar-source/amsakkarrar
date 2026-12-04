@@ -11,6 +11,7 @@ import kotlinx.datetime.toLocalDateTime
 
 /** خلية صلاة داخل هيدر الودجت — وقت منسّق حسب إعدادات المستخدم (12/24 ساعة). */
 private data class PrayerCell(
+    val id: String,
     val label: String,
     val time: String,
     val period: String,
@@ -23,6 +24,10 @@ private val HERO_GRID_CORE = listOf("imsak", "fajr", "dhuhr", "asr", "maghrib", 
 private val PRAYER_CELL_IDS = listOf(
     R.id.widget_prayer_1, R.id.widget_prayer_2, R.id.widget_prayer_3,
     R.id.widget_prayer_4, R.id.widget_prayer_5, R.id.widget_prayer_6
+)
+private val PRAYER_ICON_IDS = listOf(
+    R.id.widget_prayer_1_icon, R.id.widget_prayer_2_icon, R.id.widget_prayer_3_icon,
+    R.id.widget_prayer_4_icon, R.id.widget_prayer_5_icon, R.id.widget_prayer_6_icon
 )
 private val PRAYER_LABEL_IDS = listOf(
     R.id.widget_prayer_1_label, R.id.widget_prayer_2_label, R.id.widget_prayer_3_label,
@@ -74,9 +79,10 @@ private fun prayerCells(snapshot: PrayerSnapshot): List<PrayerCell> {
             val time = rawTimes?.get(entry.id)
                 ?.let { PrayerCalculator.formatHour(it, use24Hour = true).first }
                 ?: entry.time.substringBefore(" ")
-            PrayerCell(entry.label, time, "", entry.isNext)
+            PrayerCell(entry.id, entry.label, time, "", entry.isNext)
         } else {
             PrayerCell(
+                id = entry.id,
                 label = entry.label,
                 time = entry.time.substringBefore(" "),
                 period = entry.time.substringAfter(" ", "").trim(),
@@ -87,9 +93,8 @@ private fun prayerCells(snapshot: PrayerSnapshot): List<PrayerCell> {
 }
 
 /**
- * يملأ مربعات الصلوات الست داخل RemoteViews الهيدر — هوية Glance نفسها:
- * القادمة (isNext) = ذهبي شفاف #26FFB432 وليست سوداء، والباقية = زجاج أبيض
- * شفاف. الألوان مطابقة لـ PrayerBoxCell (Gold/GoldSoft/TextPrimary/TextSecondary/TextMuted).
+ * يملأ مربعات الصلوات الست داخل RemoteViews الهيدر — مع أيقونة كل صلاة المميزة
+ * وكلمة صباحاً/مساءً بالجانب لتفادي الفراغات.
  */
 private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compact: Boolean) {
     val cells = prayerCells(snapshot)
@@ -103,15 +108,18 @@ private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compa
             continue
         }
         views.setViewVisibility(PRAYER_CELL_IDS[i], android.view.View.VISIBLE)
+        views.setImageViewResource(PRAYER_ICON_IDS[i], widgetPrayerIconRes(cell.id))
+        val iconTint = if (cell.active) 0xFFFFD700.toInt() else 0xFFB3B9C0D4.toInt()
+        views.setInt(PRAYER_ICON_IDS[i], "setColorFilter", iconTint)
         views.setTextViewText(PRAYER_LABEL_IDS[i], cell.label)
         views.setTextViewText(PRAYER_TIME_IDS[i], cell.time)
 
-        if (compact || cell.period.isEmpty()) {
-            // الطراز المكثّف بلا سطر الفترة — نفس PrayerBoxCell compact
+        if (cell.period.isEmpty()) {
             views.setViewVisibility(PRAYER_PERIOD_IDS[i], android.view.View.GONE)
         } else {
             views.setViewVisibility(PRAYER_PERIOD_IDS[i], android.view.View.VISIBLE)
             views.setTextViewText(PRAYER_PERIOD_IDS[i], cell.period)
+            views.setTextColor(PRAYER_PERIOD_IDS[i], if (cell.active) 0xFFFFD700.toInt() else 0xFF99B9C0D4.toInt())
         }
 
         views.setInt(
@@ -121,9 +129,6 @@ private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compa
         )
         views.setTextColor(PRAYER_LABEL_IDS[i], if (cell.active) 0xFFFFD700.toInt() else 0xFFB3B9C0D4.toInt())
         views.setTextColor(PRAYER_TIME_IDS[i], if (cell.active) 0xFFFAFAD2.toInt() else 0xFFF5F5F7.toInt())
-        if (!compact) {
-            views.setTextColor(PRAYER_PERIOD_IDS[i], 0xFF99B9C0D4.toInt())
-        }
     }
 }
 

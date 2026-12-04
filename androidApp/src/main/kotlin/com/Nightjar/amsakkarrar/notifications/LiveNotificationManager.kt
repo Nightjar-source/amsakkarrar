@@ -46,13 +46,12 @@ object LiveNotificationManager {
         }
 
         if (!settings.liveNotification && force) {
-            // معاينة من الإعدادات: انشر فورًا بغض النظر عن المفتاح (حتى ولو كان مطفأ)،
-            // ولا تُسجّل «سحبًا» أو تغيّر حالة «مطفأ» — هي تجربة بصرية لا بث دائم.
+            // معاينة من الإعدادات: انشر فورًا بصوت الإشعارات العادي وبغض النظر عن المفتاح.
             val snapshot = PrayerSnapshotLoader.load(appContext)
             runCatching {
                 manager.notify(
                     NotificationDesign.LIVE_ID,
-                    NotificationDesign.buildLive(appContext, snapshot)
+                    NotificationDesign.buildLive(appContext, snapshot, alertNow = true)
                 )
             }
             return
@@ -90,11 +89,20 @@ object LiveNotificationManager {
         if (!force && signature == lastSignature) return
         lastSignature = signature
 
+        val alreadyVisible = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            runCatching {
+                manager.activeNotifications.any { it.id == NotificationDesign.LIVE_ID }
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        val alertNow = !alreadyVisible || force
+
         AppDataStore.writeDismissedUntil(0L)
         runCatching {
             manager.notify(
                 NotificationDesign.LIVE_ID,
-                NotificationDesign.buildLive(appContext, snapshot)
+                NotificationDesign.buildLive(appContext, snapshot, alertNow = alertNow)
             )
         }
     }

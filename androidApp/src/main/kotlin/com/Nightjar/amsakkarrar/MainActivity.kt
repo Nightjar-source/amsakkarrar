@@ -84,12 +84,16 @@ class MainActivity : ComponentActivity() {
         WidgetUpdater.updateAll(this)
         WidgetRefreshWorker.syncPeriodic(this)
         SettingsChangeBus.addListener(settingsChangeListener)
-
-        requestNotificationPermissionIfNeeded()
+        intent?.getStringExtra("open_route")?.let { SettingsChangeBus.setPendingOpenRoute(it) }
 
         setContent {
             App()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("open_route")?.let { SettingsChangeBus.setPendingOpenRoute(it) }
     }
 
     override fun onDestroy() {
@@ -142,8 +146,9 @@ class MainActivity : ComponentActivity() {
                     true
                 }
                 if (!granted) {
-                    // لا يكفي «لا يحدث شيء» — اطلب الإذن أولًا، وأخبر المستخدم.
+                    // لا يكفي «لا يحدث شيء» — اطلب الإذن أولًا بموافقة موحدة، وأخبر المستخدم.
                     Toast.makeText(this, "فعّل إذن الإشعارات أولًا لتجربة الإشعار", Toast.LENGTH_LONG).show()
+                    getSharedPreferences("karar_perms", MODE_PRIVATE).edit().putBoolean("notif_asked", true).apply()
                     runCatching { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     false
                 } else {
@@ -153,16 +158,5 @@ class MainActivity : ComponentActivity() {
             },
             isSupported = true
         )
-    }
-
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            runCatching { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
-        }
     }
 }

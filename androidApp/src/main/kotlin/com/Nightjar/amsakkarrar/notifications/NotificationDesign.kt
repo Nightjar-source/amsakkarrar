@@ -69,7 +69,11 @@ object NotificationDesign {
     // ---------------------------------------------------------------
     //  الإشعار الحي
     // ---------------------------------------------------------------
-    fun buildLive(context: Context, snapshot: PrayerSnapshot): Notification {
+    fun buildLive(
+        context: Context,
+        snapshot: PrayerSnapshot,
+        alertNow: Boolean = false
+    ): Notification {
         val remaining = snapshot.remainingSeconds.coerceAtLeast(0)
         val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds)
 
@@ -79,7 +83,7 @@ object NotificationDesign {
             val nm = context.getSystemService(android.app.NotificationManager::class.java)
             val canPromote = runCatching { nm?.canPostPromotedNotifications() == true }.getOrDefault(false)
             if (canPromote) {
-                val promoted = buildPromotedLiveApi36(context, snapshot, remaining, dominant)
+                val promoted = buildPromotedLiveApi36(context, snapshot, remaining, dominant, alertNow)
                 if (promoted != null) return promoted
             }
         }
@@ -94,10 +98,12 @@ object NotificationDesign {
             .setCustomContentView(compactViews)
             .setCustomBigContentView(fullViews)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             // ثبات الإشعار الحي ضد «مسح الكل» مع قابلية السحب الفردي (Android 14+) + deleteIntent
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            // ينطق بصوت إشعارات الهاتف العادي عند أول ظهور (أو تجربة/نافذة جديدة)، ويصمت عند تحديثات التقدم اللاحقة.
+            .setOnlyAlertOnce(!alertNow)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(dominant)
             .setContentIntent(contentIntent(context))
@@ -114,7 +120,8 @@ object NotificationDesign {
         context: Context,
         snapshot: PrayerSnapshot,
         remainingSeconds: Int,
-        dominantColor: Int
+        dominantColor: Int,
+        alertNow: Boolean
     ): Notification? = runCatching {
         val targetMs = System.currentTimeMillis() + remainingSeconds * 1000L
         val elapsedPct = (snapshot.periodProgress * 100f).toInt().coerceIn(0, 100)
@@ -160,7 +167,7 @@ object NotificationDesign {
             .setChronometerCountDown(true)
             .setOngoing(true)
             .setRequestPromotedOngoing(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!alertNow)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setColor(dominantColor)
