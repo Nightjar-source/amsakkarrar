@@ -837,6 +837,7 @@ private fun SettingsHero(
         Spacer(Modifier.height(6.dp))
 
         // التبديل بين المحرك الفلكي أوفلاين وطريقة الأونلاين (API) من ملف الكفيل
+        val apiSyncScope = androidx.compose.runtime.rememberCoroutineScope()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -856,7 +857,30 @@ private fun SettingsHero(
                             if (isSourceSelected) KararColors.Teal.copy(alpha = 0.65f) else KararColors.Border,
                             RoundedCornerShape(12.dp)
                         )
-                        .clickable { state.update { it.copy(dataSource = sourceCode) } }
+                        .clickable {
+                            state.update { it.copy(dataSource = sourceCode) }
+                            if (sourceCode == "api") {
+                                apiSyncScope.launch {
+                                    val today = com.karrar.amsakiah.core.state.PrayerCalculator.todayDate(state.settings)
+                                    val ok = com.karrar.amsakiah.core.network.OnlinePrayerTimes.syncFor(
+                                        state.settings.copy(dataSource = "api"),
+                                        today
+                                    )
+                                    if (ok) {
+                                        state.tick()
+                                        state.showToast(
+                                            "تمت مزامنة المواقيت أونلاين (API)",
+                                            com.karrar.amsakiah.ui.state.ToastKind.SUCCESS
+                                        )
+                                    } else {
+                                        state.showToast(
+                                            "تعذّر الاتصال بخادم المواقيت — يعمل المحرك الفلكي أوفلاين",
+                                            com.karrar.amsakiah.ui.state.ToastKind.INFO
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         .padding(vertical = 8.dp, horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {

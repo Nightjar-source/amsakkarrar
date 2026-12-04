@@ -65,6 +65,23 @@ fun App() {
         state.autoDetectLocationOnStartup()
     }
 
+    // مزامنة المواقيت أونلاين (API) من ملف الكفيل عند اختيار المستخدم لمصدر API
+    LaunchedEffect(
+        state.settings.dataSource,
+        state.settings.latitude,
+        state.settings.longitude,
+        state.settings.methodCode,
+        state.settings.asrMethod
+    ) {
+        if (state.settings.dataSource == "api") {
+            val today = PrayerCalculator.todayDate(state.settings)
+            val ok = withContext(Dispatchers.Default) {
+                com.karrar.amsakiah.core.network.OnlinePrayerTimes.syncFor(state.settings, today)
+            }
+            if (ok) state.tick()
+        }
+    }
+
     // المعالجة المسبقة لمفاتيح الجنان (تُقل بعد الإقلاع، على خيط خلفي):
     // 1) فهرس الأعمال المسبق (DeedIndex) — تطبيع كل عنوان مرة واحدة فقط.
     // 2) تحليل JSON كامل للكتاب (~2.9MB) مرة واحدة لكل جلسة.

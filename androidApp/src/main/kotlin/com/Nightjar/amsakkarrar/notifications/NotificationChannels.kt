@@ -85,10 +85,9 @@ object NotificationChannels {
                 setSound(
                     fallbackSound,
                     AudioAttributes.Builder()
-                        // MEDIA (لا ALARM): نفس مسار الصوت الأساسي، فيحترم
-                        // زر الصوت وكتم النظام بدل تجاوزهما.
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        // USAGE_ALARM: يضمن إطلاق الصوت الاحتياطي كمنبه فعلي بأعلى أولوية
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
             }

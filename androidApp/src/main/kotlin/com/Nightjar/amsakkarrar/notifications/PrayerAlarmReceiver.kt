@@ -4,20 +4,28 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import com.Nightjar.amsakkarrar.widget.WidgetUpdater
+import com.karrar.amsakiah.core.settings.AppDataStore
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val prayerLabel = intent.getStringExtra(EXTRA_PRAYER) ?: return
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wakeLock = runCatching {
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "amsakkarrar:PrayerAlarmWake")?.apply {
+                setReferenceCounted(false)
+                acquire(15_000L)
+            }
+        }.getOrNull()
+
         val settings = SettingsLoader.load(context)
-        var forceLive = false
+        var suppressLiveAlert = false
+        var fromLeadAlarm = false
 
         when (intent.action) {
             ACTION_ADHAN -> {
-                // لا ننشر بطاقة وصول منفصلة: خدمة الأذان تنشر بطاقة واحدة
-                // بالمعرّف PRAYER_ID فور startForeground. هذا يمنع بطاقتين
-                // لكل حدث (3101 وصول + 4001 تشغيل) ويمنع اهتزازًا مزدوجًا.
                 val serviceIntent = Intent(context, AdhanService::class.java).apply {
                     putExtra(AdhanService.EXTRA_PRAYER, prayerLabel)
                     putExtra(AdhanService.EXTRA_VIBRATE, settings.vibration)
@@ -29,29 +37,39 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         context.startService(serviceIntent)
                     }
                 }.isSuccess
-                // إن منع النظام تشغيل الخدمة الأمامية، تعمل قناة الصوت الاحتياطية
-                // بالملف المخصص نفسه بدل الصمت — بالمعرّف نفسه (بطاقة واحدة).
                 if (!started) {
                     PrayerNotifier.showAdhanFallback(context, prayerLabel)
                 }
-                // دخول وقت الصلاة يبدأ فترة جديدة: أعد نشر الإشعار الحي
-                // حتى لو كان المستخدم قد سحبه في الفترة السابقة.
-                forceLive = true
+                // دخول وقت الصلاة يبدأ فترة جديدة: نصفر الإخفاء السابق لكن لا نُطلق صوت الإشعار الحي مع الأذان،
+                // ونترك LiveNotificationManager يلتزم بوقت التفعيل المسبق (مثلاً قبل 15 دقيقة أو دائمي).
+                AppDataStore.writeDismissedUntil(0L)
+                suppressLiveAlert = true
             }
             ACTION_LIVE_LEAD -> {
                 // حلول وقت نافذة التنبيه المسبقة للإشعار الحي (قبل الصلاة بـ N دقيقة) — يعمل أوفلاين بالدقة.
-                forceLive = true
+                AppDataStore.writeDismissedUntil(0L)
+                fromLeadAlarm = true
             }
         }
 
-        runCatching { LiveNotificationManager.update(context, force = forceLive) }
-        // إعادة جدولة نافذة الإشعار الحي التالية تلقائيًا للعمل المتواصل أوفلاين.
-        if (intent.action == ACTION_ADHAN) {
+        // إعادة جدولة الأذان ونافذة الإشعار الحي التالية تلقائيًا للعمل المتواصل أوفلاين.
+        if (intent.action == ACTION_ADHAN || intent.action == ACTION_LIVE_LEAD) {
             runCatching { PrayerAlarmScheduler(context).rescheduleAll() }
+        }
+        runCatching {
+            LiveNotificationManager.update(
+                context = context,
+                force = false,
+                suppressAlert = suppressLiveAlert,
+                fromLeadAlarm = fromLeadAlarm
+            )
         }
         // تحديث الودجتات في الخلفية لا يمنع استمرار الإشعار/الأذان أعلاه.
         val pending = goAsync()
-        WidgetUpdater.updateAllAsync(context) { pending.finish() }
+        WidgetUpdater.updateAllAsync(context) {
+            runCatching { if (wakeLock?.isHeld == true) wakeLock.release() }
+            pending.finish()
+        }
     }
 
     companion object {

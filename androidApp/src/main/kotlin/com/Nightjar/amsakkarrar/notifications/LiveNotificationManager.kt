@@ -28,9 +28,16 @@ object LiveNotificationManager {
 
     /**
      * @param force أظهر الإشعار حتى لو سحبه المستخدم سابقًا. يُستخدم عند
-     *   اختبار الإشعار من الضبط أو عند دخول وقت صلاة جديدة.
+     *   اختبار الإشعار من الضبط.
+     * @param suppressAlert يمنع إصدار صوت تنبيه عند تحديث الإشعار الحي بالتزامن مع الأذان.
+     * @param fromLeadAlarm يُستدعى عند حلول نافذة التفعيل المسبق (`ACTION_LIVE_LEAD`).
      */
-    fun update(context: Context, force: Boolean = false) {
+    fun update(
+        context: Context,
+        force: Boolean = false,
+        suppressAlert: Boolean = false,
+        fromLeadAlarm: Boolean = false
+    ) {
         val appContext = context.applicationContext
         // القنوات قد لا تكون موجودة إذا نُودي من مستقبل/ودجت قبل أول فتح للتطبيق.
         NotificationChannels.createAll(appContext)
@@ -67,7 +74,8 @@ object LiveNotificationManager {
         val snapshot = PrayerSnapshotLoader.load(appContext)
         // الالتزام بوقت انطلاق الإشعار الحي قبل الصلاة (مثل 15 د أو ساعة؛ 0 = يعمل دائماً)
         val leadSec = settings.liveLeadMinutes.coerceAtLeast(0) * 60
-        if (!force && leadSec > 0 && snapshot.remainingSeconds > leadSec) {
+        val toleranceSec = if (fromLeadAlarm) 10 else 0
+        if (!force && leadSec > 0 && snapshot.remainingSeconds > leadSec + toleranceSec) {
             lastSignature = null
             cancelInternal(appContext)
             return
@@ -86,7 +94,7 @@ object LiveNotificationManager {
             append('|')
             append(remaining / 30) // يتغيّر كل 30 ثانية فقط
         }
-        if (!force && signature == lastSignature) return
+        if (!force && !fromLeadAlarm && signature == lastSignature) return
         lastSignature = signature
 
         val alreadyVisible = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
@@ -96,7 +104,7 @@ object LiveNotificationManager {
         } else {
             false
         }
-        val alertNow = !alreadyVisible || force
+        val alertNow = if (suppressAlert) false else (!alreadyVisible || force)
 
         AppDataStore.writeDismissedUntil(0L)
         runCatching {

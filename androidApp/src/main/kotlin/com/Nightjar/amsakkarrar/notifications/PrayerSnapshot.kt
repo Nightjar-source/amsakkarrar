@@ -102,26 +102,33 @@ object PrayerSnapshotLoader {
             listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
         }
 
-        val nextIndex = prayerIds.indexOfFirst { ((times[it] ?: 0.0) * 3600).roundToInt() > nowSeconds }
+        fun toRoundedSeconds(raw: Double): Int {
+            val h = raw.toInt()
+            val m = ((raw - h) * 60).roundToInt().coerceIn(0, 59)
+            return (h * 60 + m) * 60
+        }
+
+        val nextIndex = prayerIds.indexOfFirst { toRoundedSeconds(times[it] ?: 0.0) > nowSeconds }
             .let { if (it < 0) 0 else it }
         val nextId = prayerIds.getOrElse(nextIndex) { "fajr" }
         val afterId = prayerIds.getOrElse((nextIndex + 1) % prayerIds.size.coerceAtLeast(1)) { nextId }
 
         val nextRaw = times[nextId] ?: 0.0
-        val nextSeconds = (nextRaw * 3600).roundToInt()
+        val nextSeconds = toRoundedSeconds(nextRaw)
         val remaining = if (nextSeconds >= nowSeconds) {
             nextSeconds - nowSeconds
         } else {
-            (86400 - nowSeconds) + ((tomorrowTimes[nextId] ?: nextRaw) * 3600).roundToInt()
+            (86400 - nowSeconds) + toRoundedSeconds(tomorrowTimes[nextId] ?: nextRaw)
         }
 
         // طول الفترة الحالية (من الصلاة السابقة إلى القادمة) لحساب شريط التقدم
         val previousId = prayerIds.getOrElse((nextIndex - 1 + prayerIds.size) % prayerIds.size.coerceAtLeast(1)) { nextId }
         val previousRaw = times[previousId] ?: 0.0
+        val previousSeconds = toRoundedSeconds(previousRaw)
         val periodSeconds = if (nextSeconds > nowSeconds) {
-            (nextSeconds - (previousRaw * 3600).roundToInt()).coerceAtLeast(1)
+            (nextSeconds - previousSeconds).coerceAtLeast(1)
         } else {
-            ((86400 - (previousRaw * 3600).roundToInt()) + nextSeconds).coerceAtLeast(1)
+            ((86400 - previousSeconds) + nextSeconds).coerceAtLeast(1)
         }
         val elapsed = (periodSeconds - remaining).coerceIn(0, periodSeconds)
 

@@ -50,15 +50,17 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:autoSizeMaxTextSize="14sp"
-                android:autoSizeMinTextSize="10sp"
+                android:minWidth="0dp"
+                android:autoSizeMaxTextSize="13.5sp"
+                android:autoSizeMinTextSize="9sp"
                 android:autoSizeTextType="uniform"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="باقي على الإمساك"
+                android:text="باقي على الإمساك · 5:18 ص"
                 android:textColor="#FFF8FAFC"
-                android:textSize="14sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold"
                 tools:targetApi="o" />
 
@@ -66,10 +68,15 @@
                 android:id="@+id/live_chrono"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:autoSizeMaxTextSize="16sp"
+                android:autoSizeMinTextSize="11sp"
+                android:autoSizeTextType="uniform"
                 android:layoutDirection="ltr"
+                android:maxLines="1"
                 android:textColor="#FFFFD700"
-                android:textSize="17sp"
-                android:textStyle="bold" />
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:targetApi="o" />
         </LinearLayout>
 
         <!-- شريط التقدم المكثّف -->

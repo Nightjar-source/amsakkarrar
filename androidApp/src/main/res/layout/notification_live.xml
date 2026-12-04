@@ -50,31 +50,43 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
+                android:minWidth="0dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/live_label"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.06"
+                    android:autoSizeMaxTextSize="14sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeTextType="uniform"
+                    android:ellipsize="end"
+                    android:letterSpacing="0.04"
                     android:maxLines="1"
                     android:text="باقي على الإمساك"
                     android:textColor="#FFD0D7E8"
                     android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    tools:targetApi="o" />
 
                 <TextView
                     android:id="@+id/live_target"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:autoSizeMaxTextSize="17sp"
+                    android:autoSizeMinTextSize="12sp"
+                    android:autoSizeTextType="uniform"
+                    android:ellipsize="end"
                     android:layoutDirection="ltr"
                     android:maxLines="1"
                     android:text="5:18 صباحاً"
                     android:textColor="#FFF8FAFC"
                     android:textSize="17sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    tools:targetApi="o" />
             </LinearLayout>
 
             <LinearLayout

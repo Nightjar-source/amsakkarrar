@@ -109,12 +109,15 @@ class PrayerAlarmScheduler(private val context: Context) {
 
     private fun setExact(pending: PendingIntent, triggerAt: Long) {
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+            if (canExact) {
+                // setAlarmClock أعلى أولوية في أندرويد: يتجاوز وضع السكون (Doze) وقيود شاومي/سامسونج/ون بلس/تكنو/هونر
+                val showIntent = NotificationDesign.contentIntent(context)
+                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pending)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             }
         }
     }

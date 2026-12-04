@@ -94,6 +94,8 @@ object NotificationDesign {
 
         val builder = NotificationCompat.Builder(context, NotificationChannels.LIVE)
             .setSmallIcon(R.drawable.ic_notif_small)
+            .setContentTitle("باقي على ${snapshot.nextLabel}")
+            .setContentText("الموعد ${snapshot.nextTime} · ${snapshot.city}")
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(compactViews)
             .setCustomBigContentView(fullViews)
@@ -193,8 +195,10 @@ object NotificationDesign {
             }
             setViewVisibility(R.id.notif_bg_image, android.view.View.VISIBLE)
             setImageViewBitmap(R.id.notif_bg_image, notifBmp)
-            setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel}")
-            if (!compact) {
+            if (compact) {
+                setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel} · ${snapshot.nextTime}")
+            } else {
+                setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel}")
                 setTextViewText(R.id.live_target, snapshot.nextTime)
             }
             // عدّاد تنازلي ينبض داخل النظام بلا أي تحديث من التطبيق.
@@ -233,6 +237,11 @@ object NotificationDesign {
 
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notif_small)
+            .setContentTitle("حان الآن موعد $prayerLabel ($currentTime)")
+            .setContentText(
+                if (nextLabel.isBlank()) "تقبل الله طاعتكم"
+                else "القادمة: $nextLabel $nextTime · تقبل الله طاعتكم"
+            )
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(compactViews)
             .setCustomBigContentView(fullViews)
@@ -266,6 +275,11 @@ object NotificationDesign {
 
         return NotificationCompat.Builder(context, NotificationChannels.ADHAN)
             .setSmallIcon(R.drawable.ic_notif_small)
+            .setContentTitle("حان الآن موعد $prayerLabel ($currentTime)")
+            .setContentText(
+                if (nextLabel.isBlank()) "تقبل الله طاعتكم"
+                else "القادمة: $nextLabel $nextTime · تقبل الله طاعتكم"
+            )
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(compactViews)
             .setCustomBigContentView(fullViews)
@@ -304,6 +318,11 @@ object NotificationDesign {
             if (compact) {
                 setTextViewText(R.id.prayer_compact_title, "حان الآن موعد $prayerLabel")
                 setTextViewText(R.id.prayer_compact_time, currentTime)
+                setTextViewText(
+                    R.id.prayer_compact_sub,
+                    if (nextLabel.isBlank()) "تقبل الله طاعتكم"
+                    else "القادمة: $nextLabel ($nextTime) · تقبل الله طاعتكم"
+                )
                 return@apply
             }
             setTextViewText(R.id.prayer_name, prayerLabel)

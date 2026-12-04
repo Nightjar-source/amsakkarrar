@@ -40,6 +40,7 @@ class AdhanService : Service() {
     // Any? لتفادي تحميل AudioFocusRequest (API 26) على أجهزة 24/25 قبل الحاجة إليه.
     private var focusRequest: Any? = null
     private var preview = false
+    private var previousAlarmVolume: Int? = null
 
     /** الصلاة التي يعزف أذانها الآن — لمنع إعادة التشغيل من الصفر. */
     private var currentPrayer: String? = null
@@ -100,9 +101,8 @@ class AdhanService : Service() {
         val mp = AdhanPlayback.createPlayer(
             context = this,
             name = AdhanPlayback.ADHAN,
-            // USAGE_MEDIA (وليس ALARM): زر الصوت في الهاتف هو الذي يتحكم،
-            // وكتم النظام/الصامت يُحترم — وهو المطلوب صراحةً.
-            usage = AudioAttributes.USAGE_MEDIA
+            // USAGE_ALARM: مسار المنبه الأعلى أولوية في النظام
+            usage = AudioAttributes.USAGE_ALARM
         )
         if (mp == null) {
             // لم نستطع فتح الملف — نعرض إشعارًا بقناة تحمل الصوت المخصص نفسه.
@@ -111,20 +111,11 @@ class AdhanService : Service() {
             return
         }
 
-        // احترام وضع صوت النظام: الصامت/الكتم لا يُشغّل صوتًا، والاهتزاز فقط إن طُلب.
-        // (الطلب صريح: كتم الهاتف يُكتم معه الأذان، والاهتزاز لا يُصدر صوتًا.)
-        val ringer = (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.ringerMode
-        if (ringer == AudioManager.RINGER_MODE_SILENT || ringer == AudioManager.RINGER_MODE_VIBRATE) {
-            // لا صوت إطلاقًا: نُبقي البطاقة الصامتة فقط ولا نُشغل MediaPlayer.
-            // في وضع الاهتزاز نُشغّل النمط إن لم يكن قد بدأ بعد.
-            player = null
-            runCatching { mp.release() }
-            currentPrayer = prayer
-            if (ringer == AudioManager.RINGER_MODE_VIBRATE && vibrator == null) startVibration()
-            return
-        }
-
         requestAudioFocus()
+        if (!preview) {
+            maximizeAlarmVolume()
+        }
+        runCatching { mp.setVolume(1.0f, 1.0f) }
         player = mp
         currentPrayer = prayer
         mp.setOnCompletionListener { stopPlayback() }
@@ -174,12 +165,9 @@ class AdhanService : Service() {
     private fun requestAudioFocus() {
         runCatching {
             audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            // يجب أن يطابق مسار التشغيل: USAGE_MEDIA + STREAM_MUSIC.
-            // كان ALARM هنا بينما التشغيل MEDIA — تعارض يجعل التركيز يُمنح
-            // على مسار مختلف عن الصوت الفعلي فلا يُحترم كتم النظام.
             val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -193,10 +181,30 @@ class AdhanService : Service() {
                 @Suppress("DEPRECATION")
                 audioManager?.requestAudioFocus(
                     { },
-                    AudioManager.STREAM_MUSIC,
+                    AudioManager.STREAM_ALARM,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
                 )
             }
+        }
+    }
+
+    private fun maximizeAlarmVolume() {
+        runCatching {
+            val am = audioManager ?: (getSystemService(Context.AUDIO_SERVICE) as? AudioManager) ?: return
+            if (previousAlarmVolume == null) {
+                previousAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            }
+            val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
+        }
+    }
+
+    private fun restoreAlarmVolume() {
+        val prev = previousAlarmVolume ?: return
+        previousAlarmVolume = null
+        runCatching {
+            val am = audioManager ?: (getSystemService(Context.AUDIO_SERVICE) as? AudioManager) ?: return
+            am.setStreamVolume(AudioManager.STREAM_ALARM, prev, 0)
         }
     }
 
@@ -246,6 +254,7 @@ class AdhanService : Service() {
         handler.removeCallbacks(watchdog)
         currentPrayer = null
         releasePlayer()
+        restoreAlarmVolume()
         abandonAudioFocus()
         runCatching { vibrator?.cancel() }
         vibrator = null
@@ -299,6 +308,7 @@ class AdhanService : Service() {
             }
             player = null
         }
+        restoreAlarmVolume()
         abandonAudioFocus()
         // شبكة أمان: لا يبقى إشعار تشغيل بعد تدمير الخدمة بأي سبب.
         runCatching {

@@ -120,8 +120,9 @@ object PrayerCalculator {
 
     fun offsetHours(settings: AppSettings): Double = offsetHours(settings, todayDate(settings))
 
-    fun timesFor(settings: AppSettings, date: LocalDate): PrayerTimes =
-        AstronomicalEngine.calculatePrayerTimes(
+    fun timesFor(settings: AppSettings, date: LocalDate): PrayerTimes {
+        com.karrar.amsakiah.core.network.OnlinePrayerTimes.cachedOrNull(settings, date)?.let { return it }
+        return AstronomicalEngine.calculatePrayerTimes(
             year = date.year,
             month = date.monthNumber,
             day = date.dayOfMonth,
@@ -132,6 +133,7 @@ object PrayerCalculator {
             highLatRule = highLatFor(settings.highLatRule),
             asrMethod = settings.asrMethod
         )
+    }
 
     fun hijriFor(settings: AppSettings, date: LocalDate): HijriDate =
         AstronomicalEngine.calculateHijriDate(
