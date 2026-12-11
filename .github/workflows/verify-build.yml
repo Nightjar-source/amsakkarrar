@@ -25,5 +25,11 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Create throwaway keystore (verification only)
+        run: |
+          keytool -genkeypair -alias Nightjar -keyalg RSA -keysize 2048 -validity 1 \
+            -keystore androidApp/Nightjar.keystore -storepass 19941994 -keypass 19941994 \
+            -dname "CN=Verify Build, OU=Verify, O=Verify, L=Verify, S=Verify, C=US"
+
       - name: Compile shared + build debug APK
         run: ./gradlew :shared:compileAndroidMain :androidApp:assembleDebug --no-daemon --stacktrace
