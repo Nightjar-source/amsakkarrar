@@ -19,6 +19,17 @@
 6. **إصلاح الـworkflow:** أُضيفت خطوات `upload-artifact` لـWindows وWeb، لأن الـworkflow
    السابق كان يرفعهما **فقط** إلى GitHub Release عند الوسم `v*`، فلا تكون قابلة للتنزيل في
    `workflow_dispatch`.
+7. **التشغيل النهائي** [48895427634](https://github.com/Nightjar-source/amsakkarrar/actions/runs/48895427634)
+   (`main`, `18f3cfc`) — `conclusion=success` والـartifacts الأربعة:
+   - `amsakkarrar-signed-apk` (54.66MB)
+   - `amsakkarrar-windows-x64` (120.80MB)
+   - `amsakkarrar-web-pwa` (29.07MB)
+   - `github-pages` (29.08MB) → <https://nightjar-source.github.io/amsakkarrar/>
+8. **تحقق توقيع APK** (تنزيل الـartifact + `apksigner verify --print-certs`):
+   - `Verifies` ✅ — توقيع **v2** صالح (`v1=false` مقبول لأن `minSdk=24`).
+   - `package=com.Nightjar.amsakkarrar`، `versionCode=10824`، `versionName=1.3.19`.
+   - الشهادة: `CN=Nightjar, OU=Nightjar, O=Nightjar, L=Iraq, ST=Iraq, C=IQ`، RSA 2048.
+   - SHA-256 للشهادة: `01e731036d24aaa7444eb66e27acad52a30bc4aef193d7caf5dd9de87bfce78d`.
 
 ### ⚠️ عمل متبقٍّ على المالك — تدوير المفتاح
 المفتاح كان منشورًا وكلمة المرور الافتراضية `19941994` مكتوبة في `build.gradle.kts`:
@@ -27,6 +38,8 @@
 3. حدّث `local.properties` و`androidApp/Nightjar.keystore` محليًا (غير متتبّعين).
 4. أزل كلمات المرور الافتراضية من `build.gradle.kts` واقرأها من `local.properties` فقط.
 
+
+## ✅ 2026-12-11 — ترقية Compose Multiplatform إلى 1.13.0 مستقر
 
 1. **الترقية:** `compose-multiplatform` من `1.13.0-rc01` إلى **`1.13.0`** (أحدث مستقر، 1 ديسمبر 2026).
    - هدف أندرويد كان يحل أصلًا `foundation/ui/runtime 1.13.0` و`material3 1.5.0` عبر
