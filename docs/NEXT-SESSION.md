@@ -1,7 +1,32 @@
 
 ---
 
-## ✅ 2026-12-11 — ترقية Compose Multiplatform إلى 1.13.0 مستقر
+## ✅ 2026-12-12 — إصدار 1.3.19 وبناء ثلاثي ناجح على GitHub
+
+1. **الإصدار:** `versionCode = 10824`، `versionName = "1.3.19"` (لأن `v1.3.18` موسوم ومنشور).
+2. **الدمج:** PR #1 (`verify/cmp-1.13.0`) → `main` بدمج `77b2838`.
+3. **أمان المستودع:** `keystore_base64.txt` كان **متتبَّعًا ومنشورًا** في مستودع عام؛ أُزيل من التتبّع
+   وأُضيف إلى `.gitignore`. **يبقى في تاريخ Git** — يلزم تدوير مفتاح التوقيع (انظر أدناه).
+   واستُثنيت `unpublished-videos/` (215.7MB) و`build-check-*.log` و`apk-output/`.
+4. **GitHub Pages:** لم يكن مُفعَّلًا (سبب فشل `v1.3.17` و`v1.3.18` في خطوة `Setup Pages`).
+   فُعّل الآن: <https://nightjar-source.github.io/amsakkarrar/>.
+5. **بناء كامل ناجح** — تشغيل
+   [48892555598](https://github.com/Nightjar-source/amsakkarrar/actions/runs/48892555598)
+   على `main` (`workflow_dispatch`):
+   - Android Release موقّع (R8 + shrinking): ✅
+   - Windows (MSI + ZIP): ✅
+   - Web PWA (WasmJs + Pages): ✅
+6. **إصلاح الـworkflow:** أُضيفت خطوات `upload-artifact` لـWindows وWeb، لأن الـworkflow
+   السابق كان يرفعهما **فقط** إلى GitHub Release عند الوسم `v*`، فلا تكون قابلة للتنزيل في
+   `workflow_dispatch`.
+
+### ⚠️ عمل متبقٍّ على المالك — تدوير المفتاح
+المفتاح كان منشورًا وكلمة المرور الافتراضية `19941994` مكتوبة في `build.gradle.kts`:
+1. أنشئ keystore جديدًا بـalias `Nightjar`.
+2. حدّث أسرار GitHub: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`.
+3. حدّث `local.properties` و`androidApp/Nightjar.keystore` محليًا (غير متتبّعين).
+4. أزل كلمات المرور الافتراضية من `build.gradle.kts` واقرأها من `local.properties` فقط.
+
 
 1. **الترقية:** `compose-multiplatform` من `1.13.0-rc01` إلى **`1.13.0`** (أحدث مستقر، 1 ديسمبر 2026).
    - هدف أندرويد كان يحل أصلًا `foundation/ui/runtime 1.13.0` و`material3 1.5.0` عبر
