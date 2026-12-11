@@ -13,10 +13,13 @@
    AndroidX 1.5.0، فلا يُستخدم في `commonMain`؛ البديل `motionScheme`).
 4. **التحقق:** `:shared:compileAndroidMain` ✅ `BUILD SUCCESSFUL` (28m 22s، صفر أخطاء)،
    و`:androidApp:compileDebugKotlin` ✅.
-5. **متبقٍ:** `assembleDebug` لا يكتمل على هذا الجهاز (3.9GB RAM / نواتان): يتوقف عند
-   `mergeExtDexDebug` أكثر من ساعة بلا خطأ. **ليس عيبًا في الكود.** التفاصيل والحلول في
-   `docs/compose-1.13-verification.md` §7.
-6. **توصية:** خفض `org.gradle.jvmargs` من `-Xmx4096M` إلى `2048M`، وإغلاق Android Studio
+5. **بناء كامل مُتحقَّق على GitHub Actions** (`48848795438`، sha `307968b`، فرع
+   `verify/cmp-1.13.0`، conclusion=success): `compileAndroidMain` + `assembleDebug`.
+   (workflow التحقق المؤقت أُزيل.)
+6. **حدّ محلي فقط:** `assembleDebug` لا يكتمل على هذا الجهاز (3.9GB RAM / نواتان): يتوقف
+   عند `mergeExtDexDebug` أكثر من ساعة بلا خطأ. **ليس عيبًا في الكود** — البناء نفسه ناجح
+   على GitHub. حلول محلية في `docs/compose-1.13-verification.md` §7.
+7. **توصية:** خفض `org.gradle.jvmargs` من `-Xmx4096M` إلى `2048M`، وإغلاق Android Studio
    أثناء بناء APK، ثم:
    `.\gradlew.bat --stop; .\gradlew.bat :androidApp:assembleDebug --max-workers=1`.
 

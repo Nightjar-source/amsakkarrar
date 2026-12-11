@@ -146,10 +146,13 @@ Compose→Bitmap؛ المكسب البصري لا يعوّض فقدان إمكا
 **دليل البناء:** `:shared:compileAndroidMain` → `BUILD SUCCESSFUL in 28m 22s`
 (13 مهمة، صفر أخطاء). و`:androidApp:compileDebugKotlin` ✅ (نُفّذ بالنسخة الجديدة).
 
-**حدّ التغليف:** `:androidApp:assembleDebug` لم يكتمل بعد محاولتين (45د و60د)؛ يتوقف عند
-`mergeExtDexDebug` ولا ينتج ملفات جديدة. السبب عتاد الجهاز (3.9GB/2 نوى) — لا علاقة له
-بالترقية، إذ إن خطوة ترجمة Kotlin المعنية بالنسخة نجحت. يُعاد التغليف على جهاز أقوى أو
-بعد تحرير الذاكرة.
+**بناء كامل مُتحقَّق على GitHub Actions:** فحص مؤقت (أُزيل بعد النجاح) على فرع
+`verify/cmp-1.13.0` شغّل `./gradlew :shared:compileAndroidMain :androidApp:assembleDebug`
+على `ubuntu-latest` → **`BUILD SUCCESSFUL`** — تشغيل `48848795438`
+(sha `307968b`, conclusion=`success`).
+لم يفشل `mergeExtDexDebug` على GitHub؛ فشلت `validateSigningDebug` فقط لغياب
+`androidApp/Nightjar.keystore`، وحُظرت بـ keystore **تجريبي مؤقت** على الـrunner (بلا أسرار،
+ولا يُرفَع). الفشل المحلي في دمج DEX **قيد العتاد فقط**، لا علاقة له بالترقية.
 
 > **ملاحظة بيئة حاكمة (مهمة لكل جلسة):** هذا الجهاز **3.9GB RAM و2 أنوية** فقط،
 > بينما `gradle.properties` يضبط `org.gradle.jvmargs=-Xmx4096M` — أي كومة أكبر من

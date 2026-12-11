@@ -210,6 +210,10 @@ pwsh -File scripts/klibs-audit.ps1
 (مخرجاته بقيت من 2026-12-02). السبب عتاد/ضغط ذاكرة، لا توافقية الكود. يُعاد على جهاز
 أقوى أو بعد خفض `-Xmx` وإغلاق التطبيقات الثقيلة.
 
+**نفس البناء ناجح على GitHub Actions** (تشغيل `48848795438`، `ubuntu-latest`،
+فرع `verify/cmp-1.13.0`، sha `307968b`, conclusion=`success`): `compileAndroidMain`
++ `assembleDebug`. التحقق المؤقت على GitHub أُزيل بعد النجاح.
+
 ## سجل المراجع
 
 - التشغيل: `tools.klibs.getLatestVersion` ×٢٤ حزمة (٢٠-١١-٢٠٢٦)
