@@ -2,7 +2,9 @@
 # Android Gradle Plugin: أحدث إصدار مستقر متوافق مع Gradle 9.4.1 (المستخدم في المشروع)
 agp = "9.2.1"
 kotlin = "2.4.21"
-compose-multiplatform = "1.13.0-rc01"
+compose-multiplatform = "1.13.0"
+# Compose BOM لأندرويد: يثبّت androidx.compose.* على المستقر (1.13.0 / material3 1.5.0)
+compose-bom = "2026.11.01"
 compileSdk = "37"
 minSdk = "24"
 targetSdk = "37"
@@ -23,6 +25,7 @@ work = "2.12.0"
 
 [libraries]
 # AndroidX
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
 androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }

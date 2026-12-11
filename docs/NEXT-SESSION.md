@@ -1,6 +1,25 @@
 
 ---
 
+## ✅ 2026-12-11 — ترقية Compose Multiplatform إلى 1.13.0 مستقر
+
+1. **الترقية:** `compose-multiplatform` من `1.13.0-rc01` إلى **`1.13.0`** (أحدث مستقر، 1 ديسمبر 2026).
+   - هدف أندرويد كان يحل أصلًا `foundation/ui/runtime 1.13.0` و`material3 1.5.0` عبر
+     `compose-bom`؛ الترقية وحّدت خط CMP مع ما يعمل عليه أندرويد فعلًا.
+2. **نقل الـBOM إلى الكتالوج:** `libs.androidx.compose.bom` بدل الإحداثية الحرفية في
+   `androidApp/build.gradle.kts` (التزام قاعدة `libs.*`).
+3. **تصحيح تعليقات قديمة:** `NotificationDesign.kt` (`DecoratedCustomViewStyle` مقصود
+   منذ v1.3.15) و`KararTheme.kt` (توثيق أن `MaterialExpressiveTheme` غائب عن
+   AndroidX 1.5.0، فلا يُستخدم في `commonMain`؛ البديل `motionScheme`).
+4. **التحقق:** `:shared:compileAndroidMain` ✅ `BUILD SUCCESSFUL` (28m 22s، صفر أخطاء)،
+   و`:androidApp:compileDebugKotlin` ✅.
+5. **متبقٍ:** `assembleDebug` لا يكتمل على هذا الجهاز (3.9GB RAM / نواتان): يتوقف عند
+   `mergeExtDexDebug` أكثر من ساعة بلا خطأ. **ليس عيبًا في الكود.** التفاصيل والحلول في
+   `docs/compose-1.13-verification.md` §7.
+6. **توصية:** خفض `org.gradle.jvmargs` من `-Xmx4096M` إلى `2048M`، وإغلاق Android Studio
+   أثناء بناء APK، ثم:
+   `.\gradlew.bat --stop; .\gradlew.bat :androidApp:assembleDebug --max-workers=1`.
+
 ## ✅ 2026-11-24 — الإصدار 1.2.6: معالجة لطخة شريط التنقل + نتلة المظهر + ضبط مواقيت الغد والتقويم والودجت والإشعارات
 
 1. **إزالة لطخة شريط التنقل السفلي والجانبي (LiquidNavBar):**
