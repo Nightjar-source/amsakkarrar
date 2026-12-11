@@ -8,7 +8,13 @@
 .kotlin/
 *.jks
 *.keystore
-!keystore_base64.txt
+# مفتاح التوقيع base64 — سرّ، يُمرَّر عبر GitHub Secrets فقط ولا يُرفع
+keystore_base64.txt
+# مخرجات/سجلات بناء محلية
+build-check-*.log
+apk-output/
+# مكتبة فيديوهات غير منشورة — ضخمة، لا تُوضع في Git
+unpublished-videos/
 /.agents/
 /.opencode/
 /content-factory/

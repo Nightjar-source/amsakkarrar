@@ -1,0 +1,377 @@
+
+===== PAGE 1 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 1
+AI MASTERCLASS / 2026 EDITION
+Artificial Intelligence Masterclass
+FROM BEGINNER TO CREATOR & ENTREPRENEUR
+A practical, zero-subscription-budget guide to image generation, video, animation, design, coding,
+automation and earning income.
+Visual reference supplied by the reader: multi-angle production sheet.
+Learn the skill. Build the portfolio. Sell the result.
+===== PAGE 2 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 2
+AI MASTERCLASS / CONTENTS
+Your learning path
+01 AI fundamentals
+02 Prompt engineering
+03 Image generation and editing
+04 Video generation and editing
+05 Character creation and animation
+06 Voice, music and sound
+07 Graphic design and advertising
+08 Writing and research
+09 Faceless content creation
+10 Coding and websites
+11 Automation and AI agents
+12 Digital products
+13 Freelancing and client acquisition
+14 Advanced AI concepts
+15 Ethics, copyright and safety
+16 Commercial product photography  17 Monetization and pricing  18 Agency business  19 Free
+toolkit and roadmap
+===== PAGE 3 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 3
+AI MASTERCLASS / 01
+AI fundamentals
+What it means
+Artificial intelligence enables software to perform tasks such as recognizing patterns, generating
+media and solving problems. Narrow AI specializes in tasks; AGI and superintelligence are proposed
+broader capabilities, not assumptions about today’s tools. Generative AI produces new content;
+agentic AI uses tools and plans actions toward a goal.
+How it works in practice
+Machine learning learns patterns from examples. Deep learning uses layered neural networks.
+Language models predict tokens; image diffusion models progressively transform noise into images.
+Multimodal systems handle several media types. Outputs can be wrong even when convincing.
+Practical exercise / prompt
+Ask an assistant to explain a concept, summarize your own notes and generate a quiz. Compare its
+answers against a reliable source.
+Free toolkit
+ChatGPT: https://chatgpt.com | Gemini: https://gemini.google.com | Elements of AI:
+https://www.elementsofai.com
+===== PAGE 4 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 4
+AI MASTERCLASS / 02
+Prompt engineering
+What it means
+A prompt is an instruction. Include role, task, context, style, constraints and output format. Provide
+reference material when accuracy matters.
+How it works in practice
+Iterate deliberately: identify the defect, request one specific change, compare versions, and retain
+the best result. Ask for uncertainty and source links when researching.
+Practical exercise / prompt
+Act as a commercial photographer. Create a realistic black sports car on wet asphalt at night,
+low-angle 85mm lens aesthetic, red reflections, vertical 9:16, no text or watermark.
+Free toolkit
+ChatGPT, Gemini, Claude (https://claude.ai), DeepSeek (https://chat.deepseek.com), Perplexity
+(https://www.perplexity.ai), NotebookLM (https://notebooklm.google.com)
+===== PAGE 5 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 5
+AI MASTERCLASS / 03
+Image generation and editing
+What it means
+Text-to-image creates visuals from descriptions. Image-to-image uses a reference. Inpainting
+changes selected areas; outpainting extends borders; upscaling increases pixel dimensions but
+cannot guarantee recovery of real details.
+How it works in practice
+Choose 1:1 for square posts, 4:5 for portrait feeds, 9:16 for short videos and 16:9 for YouTube.
+Specify subject, composition, lighting, material, lens, background and exclusions. Seeds, LoRA and
+ControlNet can help control results on compatible models.
+Practical exercise / prompt
+Generate three versions, inspect hands, text, reflections and geometry, edit the best one, then
+export. Add exact typography manually.
+Free toolkit
+Microsoft Designer https://designer.microsoft.com; Leonardo https://leonardo.ai; Ideogram
+https://ideogram.ai; Firefly https://firefly.adobe.com; Tensor.Art https://tensor.art; Photopea
+https://www.photopea.com; Upscayl https://upscayl.org; GIMP https://www.gimp.org; Krita
+https://krita.org
+===== PAGE 6 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 6
+AI MASTERCLASS / 04
+Video generation and editing
+What it means
+Text-to-video creates clips from descriptions; image-to-video animates a reference; avatars deliver
+scripted speech. Generate short shots rather than a whole film at once.
+How it works in practice
+A dolly moves toward or away from a subject; a pan rotates horizontally; an orbit circles a subject;
+tracking follows motion; a crane changes height. Specify one main movement per shot to reduce
+distortions.
+Practical exercise / prompt
+Create a 15-second car edit: establish the car, cut to wheel detail, show a tracking shot, finish with a
+hero frame. Edit to licensed audio, add keyframes and colour grade. If credits run out, animate stills
+with pan and zoom.
+Free toolkit
+Kling https://klingai.com; PixVerse https://pixverse.ai; Pika https://pika.art; Hailuo
+https://hailuoai.video; Runway https://runwayml.com; Vidu https://www.vidu.com; Luma
+https://lumalabs.ai; CapCut https://www.capcut.com; VN; DaVinci Resolve; Kdenlive; Shotcut
+===== PAGE 7 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 7
+AI MASTERCLASS / 05
+Character creation and animation
+What it means
+A character reference sheet establishes identity, proportions, wardrobe and silhouette. Reuse the
+same approved reference across shots; avoid changing multiple attributes at once.
+How it works in practice
+Write a story, break it into scenes, generate keyframes, animate short clips, record dialogue, edit
+and check continuity. Keep a character bible with colours, clothing, distinctive features and
+expressions.
+Practical exercise / prompt
+Create a 3-column by 2-row reference sheet: full-body front, side, rear; close-up front, side, rear.
+Identical character, neutral grey background, consistent lighting and clothing, realistic skin and hair.
+Free toolkit
+ChatGPT or Gemini for story; Leonardo or other reference-capable generator; VN or CapCut for
+editing.
+Reader-supplied reference: consistent front, side and rear views.
+===== PAGE 8 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 8
+AI MASTERCLASS / 06
+Voice, music and sound
+What it means
+Text-to-speech converts a script into narration. Use punctuation for pauses, test pronunciation and
+adjust pacing. Sound design adds ambience, transitions and emotional emphasis.
+How it works in practice
+Record your own voice for a reliable free commercial option. Clean noise in Audacity, balance music
+below narration, avoid clipping. Do not clone a voice without permission. Free music and voice plans
+may prohibit commercial use.
+Practical exercise / prompt
+Record a 30-second narration, remove background noise, add licensed ambience and export a
+clean WAV or MP3.
+Free toolkit
+Audacity https://www.audacityteam.org; TTSMaker https://ttsmaker.com; ElevenLabs
+https://elevenlabs.io; Suno https://suno.com; Udio https://www.udio.com; Adobe Podcast
+https://podcast.adobe.com; Kokoro https://huggingface.co/hexgrad/Kokoro-82M; YouTube Audio
+Library
+===== PAGE 9 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 9
+AI MASTERCLASS / 07
+Graphic design and advertising
+What it means
+AI can create concepts, visual assets and copy. Professional design depends on hierarchy, spacing,
+contrast, typography and brand consistency.
+How it works in practice
+Start with a brief: audience, offer, brand colours, dimensions and call to action. Generate visual
+assets, then assemble the layout in Canva or Photopea. Manually verify every price, phone number
+and URL.
+Practical exercise / prompt
+Design a restaurant flyer with one hero image, a strong headline, one offer and a clear WhatsApp
+call to action. Export PNG for social media and PDF for print.
+Free toolkit
+Canva https://www.canva.com; Photopea; GIMP; Adobe Firefly; Remove.bg https://www.remove.bg
+(limited free).
+===== PAGE 10 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 10
+AI MASTERCLASS / 08
+Writing and research
+What it means
+Use AI to draft scripts, captions, proposals, product descriptions, CVs, emails and ebooks. Provide
+the audience, tone, purpose and factual source material.
+How it works in practice
+Verify claims, remove generic filler, rewrite in a natural voice and check for plagiarism. Never invent
+testimonials or credentials. Research assistants can cite incorrect sources; open and verify them.
+Practical exercise / prompt
+Write a 60-second educational script with a three-second hook, clear explanation, visual suggestions
+and a memorable conclusion. Avoid unsupported claims.
+Free toolkit
+ChatGPT, Claude, Gemini, Perplexity, NotebookLM; Google Docs for editing.
+===== PAGE 11 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 11
+AI MASTERCLASS / 09
+Faceless content creation
+What it means
+Choose a niche such as automotive, stickman storytelling, horror fiction, technology, history or
+luxury. Create original stories, commentary or useful explanations rather than reposting clips.
+How it works in practice
+A 60-second structure: hook 0–5s, setup 5–15s, story 15–40s, payoff 40–53s, call to action 53–60s.
+Track retention, completion, saves and comments. Test hooks and thumbnails.
+Practical exercise / prompt
+Produce three original videos in one niche. Use generated stills, your voice, licensed sound and
+manual editing. Compare retention before scaling.
+Free toolkit
+ChatGPT, free image generator, VN, CapCut, YouTube Studio and platform analytics.
+===== PAGE 12 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 12
+AI MASTERCLASS / 10
+Coding and websites
+What it means
+AI can generate and explain HTML, CSS, JavaScript and Python. Learn the basics so you can
+debug and maintain what you deliver.
+How it works in practice
+Build a responsive landing page with services, portfolio and contact button. Test on mobile, check
+accessibility, validate inputs and never expose API keys. Static hosting cannot run arbitrary
+server-side code.
+Practical exercise / prompt
+Act as a frontend developer. Create a responsive business landing page using HTML, CSS and
+JavaScript, with accessible navigation, service cards and a WhatsApp contact link. Explain
+deployment and testing.
+Free toolkit
+VS Code https://code.visualstudio.com; GitHub https://github.com; GitHub Copilot
+https://github.com/features/copilot; Google AI Studio https://aistudio.google.com; Cloudflare Pages;
+GitHub Pages (check usage terms).
+===== PAGE 13 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 13
+AI MASTERCLASS / 11
+Automation and AI agents
+What it means
+Automation connects triggers and actions. An agent can choose actions toward a goal, within its
+permissions. Use human approval for publishing, payments or sensitive actions.
+How it works in practice
+Example: Google Sheets stores ideas; a workflow reads a new row; an AI model drafts a caption; a
+human approves it; a scheduler publishes it. Test failures, duplicates and privacy controls.
+Practical exercise / prompt
+Build a simple Google Apps Script that copies approved rows into a publishing queue. Add AI only
+after the basic workflow works.
+Free toolkit
+n8n https://n8n.io (self-hosted); Make https://www.make.com; Zapier https://zapier.com; Google
+Apps Script; Ollama https://ollama.com; Flowise https://flowiseai.com; Python. APIs and hosting may
+cost money.
+===== PAGE 14 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 14
+AI MASTERCLASS / 12
+Digital products
+What it means
+Sell original ebooks, planners, templates, wallpapers, prompt packs and courses. Validate demand
+before producing a large bundle.
+How it works in practice
+Choose a specific audience, create a useful sample, test it with users, package the files, write a
+clear sales page and offer support. Check asset licences and platform payout eligibility.
+Practical exercise / prompt
+Create a ten-page social media planning template for local businesses. Include instructions, editable
+files and a preview. Test a starting price of NGN 3,000.
+Free toolkit
+Canva Free, Google Docs, Selar https://selar.com, Gumroad https://gumroad.com, Payhip
+https://payhip.com, Ko-fi https://ko-fi.com, Amazon KDP https://kdp.amazon.com. Transaction fees
+may apply.
+===== PAGE 15 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 15
+AI MASTERCLASS / 13
+Freelancing and client acquisition
+What it means
+Sell outcomes, not prompts. Start with one niche and five portfolio samples. Label speculative work
+as concepts, not real client projects.
+How it works in practice
+Find businesses on Instagram, Facebook, LinkedIn or Google Maps. Send personalized messages,
+agree on scope and revisions, request a deposit, deliver and ask for a testimonial. Avoid mass
+spam.
+Practical exercise / prompt
+Hello, I create professional social media visuals and short promotional videos. I prepared a sample
+concept for your business. Would you be interested in seeing it?
+Free toolkit
+Fiverr https://www.fiverr.com; Upwork https://www.upwork.com; Contra https://contra.com;
+WhatsApp Business; Canva portfolio.
+===== PAGE 16 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 16
+AI MASTERCLASS / 14
+Advanced AI concepts
+What it means
+Tokens are units processed by language models; context windows limit the information available in
+one interaction. Embeddings represent information numerically. RAG retrieves relevant material
+before generating an answer.
+How it works in practice
+Fine-tuning adapts a model through further training. Quantization reduces numerical precision and
+memory needs. APIs connect applications. Local open-weight models require compatible hardware
+and licences.
+Practical exercise / prompt
+Learn Python, then train a simple classifier using a public dataset. Split training and test data,
+measure performance and inspect errors.
+Free toolkit
+Google ML Crash Course https://developers.google.com/machine-learning/crash-course; Kaggle
+https://www.kaggle.com/learn; Hugging Face https://huggingface.co/learn; fast.ai https://www.fast.ai;
+freeCodeCamp https://www.freecodecamp.org; CS50 AI https://cs50.harvard.edu/ai/
+===== PAGE 17 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 17
+AI MASTERCLASS / 15
+Ethics, copyright and safety
+What it means
+AI can hallucinate, reproduce biases and generate misleading media. Check facts, obtain consent
+for likenesses and voices, and protect confidential information.
+How it works in practice
+Confirm commercial-use terms for each model, image, font, soundtrack and stock asset. Disclose
+realistic synthetic media where required. Avoid fake reviews, deceptive endorsements and
+impersonation.
+Practical exercise / prompt
+Before delivery, verify accuracy, visual quality, rights, client approval, file formats and backup
+copies.
+Free toolkit
+Use official platform policies and licence pages. Free access is not the same as commercial
+permission.
+===== PAGE 18 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 18
+AI MASTERCLASS / 16
+Commercial product photography
+Reader-supplied product reference: angled, side, overhead and open-container views.
+Production workflow
+Photograph the real product from several angles. Use these as references for a neutral studio sheet.
+Generate campaign backgrounds separately, then composite the actual product to preserve
+packaging and labels. Verify materials, dimensions and colour with the client.
+Copy-ready prompt
+Use the supplied product reference. Create a premium studio campaign with soft diffused light,
+brushed silver reflections, realistic contact shadows and a warm grey background. Preserve exact
+packaging geometry and label. No invented claims.
+===== PAGE 19 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 19
+AI MASTERCLASS / 17
+Monetization and pricing
+Illustrative Nigerian beginner prices, not verified market averages. Adjust for quality, scope, revisions
+and costs.
+Images and design
+Portraits: NGN 3,000–15,000; thumbnails: 3,000–15,000; product images: 5,000–30,000; flyers:
+5,000–20,000; brand identity: 30,000–150,000.
+Video and digital products
+Offer short promotional edits, animation commissions, wallpaper packs, ebooks and templates.
+Price according to time, rights and complexity. Test demand with a sample before building a large
+product.
+Web and automation
+Small business websites: NGN 30,000–150,000 as a starting experiment. Quote automation after
+assessing integrations, maintenance and API costs.
+Platform income
+YouTube ads, memberships and sponsorships; TikTok and Instagram brand deals and affiliate
+marketing; Facebook eligible monetization; Pinterest traffic to products. Eligibility varies by region.
+Repetitive low-value AI content may be rejected. Check official policies before relying on payouts.
+Revenue example
+3 clients × NGN 60,000 + 5 projects × NGN 10,000 + 10 sales × NGN 3,000 = NGN 260,000 gross.
+Subtract NGN 10,000 example costs = NGN 250,000 before taxes and other fees. This is a
+scenario, not a prediction.
+===== PAGE 20 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 20
+AI MASTERCLASS / 18
+Build a zero-budget AI agency
+SocialPilot AI example
+Target small businesses such as restaurants, fashion brands and real estate agents. Offer
+consistent content, not guaranteed sales. Use free tools and manual workflows until revenue justifies
+paid services.
+Starter — NGN 25,000/month
+8 graphics, 8 captions, content calendar, one revision round.
+Growth — NGN 60,000/month
+12 graphics, 4 short videos, 16 captions, strategy, basic report and two revision rounds.
+Premium — NGN 120,000/month
+20 graphics, 8 short videos, 28 captions, calendar, strategy, scheduling and reporting.
+Delivery system
+Collect brief and brand assets; agree scope, payment and rights; draft content; obtain approval;
+export and deliver; report results. Do not promise more generations than free quotas allow.
+First customer
+Build five samples, contact ten relevant prospects with personalized offers, follow up politely and
+convert satisfied clients into monthly retainers.
+===== PAGE 21 =====
+AI MASTERCLASS  /  PRACTICAL FIELD GUIDE 21
+AI MASTERCLASS / 19
+Free toolkit and 30-day roadmap
+Days 1–7 | Fundamentals
+Learn AI basics, prompts, research, image generation, editing, upscaling and complete three
+graphics.
+Days 8–14 | Production
+Practice video prompting, camera movements, voiceovers, editing, character sheets, animation and
+a cinematic car edit.
+Days 15–21 | Portfolio
+Learn branding, create a content package, thumbnails, a website, a simple automation, a digital
+product and a portfolio.
+Days 22–30 | Launch
+Choose a niche, price services, set up a business profile, contact prospects on two days, publish
+samples, review feedback, launch a product and assess progress.
+Minimum viable free stack
+ChatGPT or Gemini for ideas; free image credits for assets; Photopea and Canva Free for design;
+VN or CapCut for editing; own voice and licensed audio; Google Sheets for planning; WhatsApp for
+sales. Local ComfyUI (https://github.com/comfyanonymous/ComfyUI) can generate images with
+compatible hardware.
+Important limitations
+Tool availability, quotas, commercial licences and payout eligibility have not been live-verified. Free
+software can still require internet, electricity, hardware or transaction fees. Start with manual
+alternatives when credits run out.
