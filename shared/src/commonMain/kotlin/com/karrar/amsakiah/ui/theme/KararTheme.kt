@@ -177,11 +177,13 @@ fun KararTheme(
     ApplySystemBarAppearance(lightBackground = !dark)
 
     CompositionLocalProvider(LocalKararPalette provides palette) {
-        // ملاحظة: MaterialExpressiveTheme غير علنية (internal) في material3 المضمَّنة
-        // مع Compose Multiplatform 1.12.2 — لا يمكن تفعيلها قبل إصدارها رسميًا علنيًا.
-        // تبقى MaterialTheme مع KararTypography (وزن bold للنصوص المهمة = معادل
-        // emphasized) و KararShapes، وهو ما توصي به كل من الوثائق الرسمية
-        // وMaterial 3 Expressive للأسطح المخصصة.
+        // M3 Expressive: المسار المستقر هو تمرير MotionScheme إلى MaterialTheme
+        // (موجود في CMP 1.13 وAndroidX material3 1.5.0 بلا أي opt-in).
+        // لا نستخدم MaterialExpressiveTheme: موجود في CMP فقط وغائب عن
+        // AndroidX 1.5.0، فاستدعاؤه من commonMain يكسر هدف أندرويد.
+        // نبقى على MaterialTheme مع KararTypography (وزن bold = معادل emphasized)
+        // وKararShapes، ونفعّل motionScheme = MotionScheme.expressive() عند
+        // اعتماد حركة Expressive.
         MaterialTheme(
             colorScheme = if (dark) KararDarkScheme else KararLightScheme,
             typography = KararTypography,

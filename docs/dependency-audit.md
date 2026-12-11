@@ -173,6 +173,47 @@ pwsh -File scripts/klibs-audit.ps1
 
 **القرار العام**: لا ترقية مطلوبة الآن — كل حزمة على أحدث مستقر متوافق؛ وأي محاولة لـ `1.12/1.13` الخطوط تعني عبطًا مع β أو قرار KMP مثل MaterialExpressiveTheme غير علني في هذا الخط.
 
+## ترقية 2026-12-11 — Compose Multiplatform 1.13.0 مستقر
+
+| الاعتمادية | قبل | بعد | الدليل |
+| --- | --- | --- | --- |
+| `org.jetbrains.compose` (plugin/CMP) | `1.13.0-rc01` | **`1.13.0`** | مستقر 1 ديسمبر 2026 |
+| `androidx.compose:compose-bom` | إحداثية حرفية في `androidApp/build.gradle.kts` | **في الكتالوج** (`libs.androidx.compose.bom`) | التزام قاعدة `libs.*` |
+
+### ما كان المحلول فعلًا على أندرويد قبل الترقية
+البوم `2026.11.01` كان يرفع أغلفة CMP تلقائيًا إلى:
+`foundation/ui/runtime/animation = 1.13.0` و`material3 = 1.5.0` (كلها مستقرة).
+أي أن هدف أندرويد لم يكن على rc01 أصلًا؛ الترقية وحّدت خط CMP مع ما يعمل عليه أندرويد.
+
+### حقائق متحقَّقة من الـartifacts (لا من الوثائق فقط)
+- `FlexBox` و`Grid`: مستقران، **بلا** opt-in (فحص `javap -v`).
+- `PolygonShape` / `MorphPolygonShape`: موجودان في AAR الأندرويدي `foundation 1.13.0`.
+- `MotionScheme.expressive()` / `standard()` و`MaterialTheme(ColorScheme, MotionScheme, …)`:
+  علنية و**بلا** `@ExperimentalMaterial3ExpressiveApi` على الجانبين.
+- `MaterialExpressiveTheme`: موجود في CMP `1.13.0-rc01`، **غائب** عن AndroidX
+  `material3 1.5.0` → استدعاؤه من `commonMain` يكسر هدف أندرويد. ممنوع.
+- `MaterialTheme(value,onValueChange)` مهمل؛ المسار `TextFieldState`.
+
+### بوابة التحقق
+```powershell
+.\gradlew.bat :shared:compileAndroidMain --console=plain
+.\gradlew.bat :androidApp:assembleDebug --stacktrace
+```
+
+**نتيجة 2026-12-11:** `:shared:compileAndroidMain` ✅ `BUILD SUCCESSFUL` في 28m 22s
+(13 مهمة). لا أخطاء؛ التحذيرات: إهمال `BasicTextField(value,onValueChange)` في
+`shared/.../ui/navigation/AppShell.kt:1016` (المسار البديل `TextFieldState`)،
+وتحذيرات `expect/actual` القائمة مسبقًا.
+
+`:androidApp:compileDebugKotlin` ✅، لكن `:androidApp:assembleDebug` **لا يكتمل على
+هذا الجهاز** (3.9GB RAM، نواتان): يتوقف عند `mergeExtDexDebug` أكثر من ساعة بلا خطأ
+(مخرجاته بقيت من 2026-12-02). السبب عتاد/ضغط ذاكرة، لا توافقية الكود. يُعاد على جهاز
+أقوى أو بعد خفض `-Xmx` وإغلاق التطبيقات الثقيلة.
+
+**نفس البناء ناجح على GitHub Actions** (تشغيل `48848795438`، `ubuntu-latest`،
+فرع `verify/cmp-1.13.0`، sha `307968b`, conclusion=`success`): `compileAndroidMain`
++ `assembleDebug`. التحقق المؤقت على GitHub أُزيل بعد النجاح.
+
 ## سجل المراجع
 
 - التشغيل: `tools.klibs.getLatestVersion` ×٢٤ حزمة (٢٠-١١-٢٠٢٦)

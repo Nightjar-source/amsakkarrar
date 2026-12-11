@@ -17,8 +17,8 @@ android {
         applicationId = "com.Nightjar.amsakkarrar"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 10823
-        versionName = "1.3.18"
+        versionCode = 10824
+        versionName = "1.3.19"
     }
 
     buildFeatures {
@@ -87,7 +87,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
     implementation(libs.androidx.activity.compose)
