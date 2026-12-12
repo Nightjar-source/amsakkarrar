@@ -1,6 +1,35 @@
 
 ---
 
+## 🧩 2026-12-12 (جلسة لاحقة) — تحضير 1.3.20: إصلاح ويندوز والويب
+
+**المشكلات المُبلَّغ عنها:** نسخة ويندوز لا تعمل/حجم كبير/بلا مثبّت أو إلغاء تثبيت/بلا أيقونة،
+والويب صفحة فارغة.
+
+**إصلاحات ويندوز (`desktopApp/build.gradle.kts` + `icons/app.ico`):**
+1. `iconFile` → `desktopApp/icons/app.ico` مولّدة من `app_icon.png` بمقاسات 16–256، وكل مدخلاتها
+   **BMP غير مضغوطة** (شرط جدول Icon في Windows Installer؛ PNG-compressed ICO قد يُفشل WiX).
+2. `upgradeUuid = 4C1B7E2A-9D3F-4A66-8B21-6E5A0C7D9F14` → ترقية/إلغاء تثبيت نظيف بدل تعارض النسخ.
+3. `menuGroup = "Amsakiah Karar"` + `menu` + `shortcut` + `dirChooser` + `console = false`.
+4. `includeAllModules = false` + `modules(java.base, java.desktop, java.logging, java.prefs,
+   java.naming, java.instrument, jdk.unsupported, jdk.crypto.ec)` لتقليص حجم الحزمة.
+   (تحقق DSL عبر `javap` على `compose-gradle-plugin 1.13.0`: `modules(String...)` و`includeAllModules` موجودان.)
+5. `packageVersion = "1.3.20"` (يجب أن يطابق الوسم).
+
+**إصلاحات الويب:**
+1. `index.html`: فحص WebGL2، وشاشة تحميل، ومعالجات `error`/`unhandledrejection`، ورسالة بدل الشاشة
+   الفارغة، ووسوم PWA، و`amsakiah.js?v=1.3.20` لكسر كاش الصفحة القديمة.
+2. `Main.kt`: تسجيل مراحل الإقلاع + محاولة/التقاط الاستثناء + إبلاغ بعد 15 ثانية بلا `canvas`.
+3. `sw.js` v2: تخزين `amsakiah.js` وملفات wasm (أسماؤها مُهشَّرة وتُحذف بين الإصدارات)،
+   و`navigate` شبكة-أولًا مع سقوط إلى الكاش → إقلاع فوري ومنع «شاشة فارغة» بسبب 404 للـwasm.
+4. تحقق نشر: `composeResources/com.karrar.amsakiah.resources/font/amiri_regular.ttf` و
+   `files/cities.json` → **200** على GitHub Pages (الأصول موجودة، ليست سبب الفراغ).
+
+**حدود التحقق:** لا WebGL2 في متصفح الرأس (headless) على هذا الجهاز، والبناء المحلي بطيء
+(3.9GB/2 نوى)، لذا اعتماد بناء GitHub لكل المنصات.
+
+---
+
 ## ✅ 2026-12-12 — إصدار 1.3.19 وبناء ثلاثي ناجح على GitHub
 
 1. **الإصدار:** `versionCode = 10824`، `versionName = "1.3.19"` (لأن `v1.3.18` موسوم ومنشور).

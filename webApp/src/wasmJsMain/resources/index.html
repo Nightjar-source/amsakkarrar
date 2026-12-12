@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0B1120">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="إمساكية كرار">
+    <meta name="description" content="إمساكية كرار 2026 — مواقيت الصلاة والأدعية والمصحف، تعمل بسلاسة على الجوال والحاسوب.">
     <title>إمساكية كرار 2026</title>
     <link rel="manifest" href="manifest.webmanifest">
     <style>
@@ -14,14 +19,109 @@
             padding: 0;
             overflow: hidden;
             background-color: #0B1120;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
         }
+        #boot {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            background: radial-gradient(circle at 50% 35%, #16305a 0%, #0B1120 70%);
+            color: #f4d58d;
+            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+            text-align: center;
+            padding: 24px;
+            z-index: 10;
+            transition: opacity .35s ease;
+        }
+        #boot.hide { opacity: 0; pointer-events: none; }
+        #boot .ring {
+            width: 46px; height: 46px;
+            border: 4px solid rgba(244, 213, 141, .25);
+            border-top-color: #f4d58d;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        #boot h1 { font-size: 20px; margin: 0; font-weight: 700; }
+        #boot p { margin: 0; font-size: 14px; color: #c9d6ea; max-width: 420px; line-height: 1.8; }
+        #boot .err { color: #ffb4a8; font-size: 13px; white-space: pre-wrap; max-width: 520px; text-align: start; direction: ltr; }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
-    <script src="amsakiah.js"></script>
+    <div id="boot">
+        <div class="ring" id="bootRing"></div>
+        <h1>إمساكية كرار 2026</h1>
+        <p id="bootMsg">جارٍ التحميل… قد يستغرق أول تشغيل بضع ثوانٍ.</p>
+        <p class="err" id="bootErr"></p>
+    </div>
+
+    <script>
+        (function () {
+            var boot = document.getElementById('boot');
+            var ring = document.getElementById('bootRing');
+            var msg = document.getElementById('bootMsg');
+            var err = document.getElementById('bootErr');
+
+            function fail(title, details) {
+                if (ring) ring.style.display = 'none';
+                if (msg) msg.textContent = title;
+                if (err) err.textContent = details || '';
+                boot.classList.remove('hide');
+            }
+
+            // Compose Web يرسم عبر WebGL2. إن كان معطّلًا في المتصفح تظهر شاشة فارغة.
+            try {
+                var probe = document.createElement('canvas');
+                var gl = probe.getContext('webgl2');
+                if (!gl) {
+                    fail('متصفحك لا يدعم WebGL2', 'فعّل تسريع العتاد (Hardware acceleration) في إعدادات المتصفح، أو استخدم Chrome/Edge حديثًا ثم أعد فتح الصفحة.');
+                    return;
+                }
+            } catch (e) {
+                fail('تعذّر تهيئة WebGL2', String(e));
+                return;
+            }
+
+            // يكشفها كود Kotlin عند فشل تهيئة ComposeViewport.
+            window.__amsakiahFail = fail;
+            window.__amsakiahLog = function (stage) {
+                try { console.log('[amsakiah] ' + stage); } catch (e) {}
+            };
+
+            window.addEventListener('error', function (e) {
+                fail('تعثّر تشغيل التطبيق', (e && (e.message || e.error)) ? String(e.message || e.error) : '');
+            });
+            window.addEventListener('unhandledrejection', function (e) {
+                fail('تعثّر تشغيل التطبيق', e && e.reason ? String(e.reason) : '');
+            });
+
+            // إخفاء شاشة الانتظار بمجرد ظهور أول لوحة رسم من Compose.
+            var observer = new MutationObserver(function () {
+                if (document.querySelector('canvas')) {
+                    observer.disconnect();
+                    boot.classList.add('hide');
+                }
+            });
+            observer.observe(document.documentElement, { childList: true, subtree: true });
+
+            // شبكة أمان: إن لم يظهر شيء بعد 45 ثانية، أظهر رسالة بدل شاشة فارغة.
+            setTimeout(function () {
+                if (!document.querySelector('canvas')) {
+                    fail('لم يكتمل تشغيل التطبيق', 'تأكد من اتصال الإنترنت (ملفات Wasm كبيرة تُحمَّل مرة واحدة فقط)، ثم أعد تحميل الصفحة.\nإن تكرّر: حدّث المتصفح وفعّل تسريع العتاد (Hardware acceleration).');
+                }
+            }, 45000);
+        })();
+    </script>
+
+    <script src="amsakiah.js?v=1.3.20"></script>
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js').catch(() => {});
+            navigator.serviceWorker.register('sw.js').catch(function () {});
         }
     </script>
 </body>
