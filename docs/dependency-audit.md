@@ -227,9 +227,9 @@ pwsh -File scripts/klibs-audit.ps1
 | Kotlin | 2.4.21 | **2.5.0** | ⏸️ ترقية كبيرة (مترجم + serialization) → فرع مستقل + بناء CI كامل |
 | Compose Multiplatform | 1.13.0 | 1.13.0 | ✔️ محدّث |
 | AGP | 9.2.1 | **9.5.3** | ⏸️ يحتاج Gradle 9.6+ والـwrapper مثبّت 9.4.1 بقرار المالك |
-| `androidx.compose:compose-bom` | 2026.11.01 | **2026.12.00** | 🟡 ترقية شهرية — تُختبر في فرع قبل الدمج |
-| `androidx.lifecycle:*` | 2.11.0 | **2.11.1** | 🟢 ترقية نقطية آمنة |
-| `androidx.navigation3:navigation3-runtime` | 1.2.1 | **1.2.2** | 🟢 ترقية نقطية آمنة |
+| `androidx.compose:compose-bom` | 2026.11.01 | **2026.12.00** | ✅ طُبّقت على فرع `chore/deps-dec2026-safe` + CI |
+| `androidx.lifecycle:*` | 2.11.0 | **2.11.1** | ✅ طُبّقت على فرع `chore/deps-dec2026-safe` + CI |
+| `androidx.navigation3:navigation3-runtime` | 1.2.1 | **1.2.2** | ✅ طُبّقت على فرع `chore/deps-dec2026-safe` + CI |
 | `androidx.activity:activity-compose` | 1.13.0 | 1.13.0 | ✔️ محدّث |
 | `androidx.glance:*` | 1.2.0 | 1.2.0 | ✔️ محدّث |
 | `androidx.work:*` | 2.12.0 | 2.12.0 | ✔️ محدّث |
