@@ -30,6 +30,19 @@
    - `package=com.Nightjar.amsakkarrar`، `versionCode=10824`، `versionName=1.3.19`.
    - الشهادة: `CN=Nightjar, OU=Nightjar, O=Nightjar, L=Iraq, ST=Iraq, C=IQ`، RSA 2048.
    - SHA-256 للشهادة: `01e731036d24aaa7444eb66e27acad52a30bc4aef193d7caf5dd9de87bfce78d`.
+9. **إصدار GitHub رسمي:** وسم `v1.3.19` → <https://github.com/Nightjar-source/amsakkarrar/releases/tag/v1.3.19>
+   (تشغيل [48904222303](https://github.com/Nightjar-source/amsakkarrar/actions/runs/48904222303) — success):
+   - `amsakkarrar-release.apk` (28.89MB) + `androidApp-release.apk`
+   - `amsakkarrar-windows-x64.msi` (121.60MB)
+   - `amsakkarrar-windows-x64.zip` (120.86MB)
+   - `amsakkarrar-web-pwa.zip` (29.08MB)
+10. **إصلاحان لازمان لنجاح الإصدار:**
+    - **بيئة `github-pages`** كانت تسمح بـ`main` فقط، فمهمة Web لم تبدأ على الوسم
+      (`no steps started`). أُضيفت سياسة `tag: v*` إلى
+      `deployment-branch-policies`.
+    - **`packageMsi` فشل** لأن `description` عربي (jpackage/WiX لا يدعم غير اللاتيني في
+      MSI). صار الوصف ASCII في `desktopApp/build.gradle.kts` مع `packageVersion = "1.3.19"`.
+
 
 ### ⚠️ عمل متبقٍّ على المالك — تدوير المفتاح
 المفتاح كان منشورًا وكلمة المرور الافتراضية `19941994` مكتوبة في `build.gradle.kts`:
