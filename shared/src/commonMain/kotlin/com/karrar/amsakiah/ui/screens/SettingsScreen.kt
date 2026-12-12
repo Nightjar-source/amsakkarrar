@@ -57,6 +57,8 @@ import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -139,6 +141,7 @@ fun SettingsScreen(
         onPauseOrDispose {}
     }
     var showCityPicker by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -540,7 +543,10 @@ fun SettingsScreen(
                         .clickable { permissions.openAppSettings() }
                         .padding(8.dp)
                 ) {
-                    Text("فتح إعدادات التطبيق في النظام", color = KararColors.Gold, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = KararColors.Gold, modifier = Modifier.size(14.dp))
+                        Text("فتح إعدادات التطبيق في النظام", color = KararColors.Gold, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -566,11 +572,14 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0x1AEF5350))
-                        .clickable { state.reset() }
+                        .clickable { showResetConfirm = true }
                         .padding(14.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("إعادة تعيين كل الإعدادات", color = KararColors.Danger, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.RestartAlt, contentDescription = null, tint = KararColors.Danger, modifier = Modifier.size(18.dp))
+                        Text("إعادة تعيين كل الإعدادات", color = KararColors.Danger, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("إمساكية كرار", color = KararColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -582,6 +591,19 @@ fun SettingsScreen(
     }
 
     CityPickerSheet(visible = showCityPicker, state = state, onDismiss = { showCityPicker = false })
+
+    SpringDialog(
+        visible = showResetConfirm,
+        title = "إعادة تعيين كل الإعدادات",
+        message = "سيتم إرجاع كل إعدادات التطبيق إلى الوضع الافتراضي (الموقع، طريقة الحساب، التنبيهات، المظهر، المسبحة). هل تريد المتابعة؟",
+        confirmLabel = "تأكيد الإعادة",
+        confirmIsDanger = true,
+        onConfirm = {
+            state.reset()
+            showResetConfirm = false
+        },
+        onDismiss = { showResetConfirm = false }
+    )
 
 }
 
@@ -837,7 +859,6 @@ private fun SettingsHero(
         Spacer(Modifier.height(6.dp))
 
         // التبديل بين المحرك الفلكي أوفلاين وطريقة الأونلاين (API) من ملف الكفيل
-        val apiSyncScope = androidx.compose.runtime.rememberCoroutineScope()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -859,27 +880,7 @@ private fun SettingsHero(
                         )
                         .clickable {
                             state.update { it.copy(dataSource = sourceCode) }
-                            if (sourceCode == "api") {
-                                apiSyncScope.launch {
-                                    val today = com.karrar.amsakiah.core.state.PrayerCalculator.todayDate(state.settings)
-                                    val ok = com.karrar.amsakiah.core.network.OnlinePrayerTimes.syncFor(
-                                        state.settings.copy(dataSource = "api"),
-                                        today
-                                    )
-                                    if (ok) {
-                                        state.tick()
-                                        state.showToast(
-                                            "تمت مزامنة المواقيت أونلاين (API)",
-                                            com.karrar.amsakiah.ui.state.ToastKind.SUCCESS
-                                        )
-                                    } else {
-                                        state.showToast(
-                                            "تعذّر الاتصال بخادم المواقيت — يعمل المحرك الفلكي أوفلاين",
-                                            com.karrar.amsakiah.ui.state.ToastKind.INFO
-                                        )
-                                    }
-                                }
-                            }
+                            // المزامنة الفعلية تتم في App.kt (LaunchedEffect) لتكون مصدر حقيقة واحد وتُظهر توست نجاح/فشل.
                         }
                         .padding(vertical = 8.dp, horizontal = 8.dp),
                     contentAlignment = Alignment.Center
@@ -902,12 +903,34 @@ private fun SettingsHero(
         )
         Spacer(Modifier.height(10.dp))
 
-        // فرعيات المعيار (قواعد خطوط العرض الصيفية من ملف الكفيل)
+        // فرعيات المعيار (قواعد خطوط العرض الصيفية من ملف الكفيل) — المتقدمة
         Text(
-            "فرعيات المعيار وخطوط العرض العليا",
+            "المتقدمة: الزوايا وخطوط العرض العليا",
             color = KararColors.TextMuted,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "المدينة/الأقرب: ${settings.cityName} • ${((settings.latitude * 10000).toInt() / 10000.0)}, ${((settings.longitude * 10000).toInt() / 10000.0)}",
+            color = KararColors.TextSecondary,
+            fontSize = 9.sp
+        )
+        if (activeMethodSpec != null) {
+            val maghribDesc = if (activeMethodSpec.maghribType == 0) "${activeMethodSpec.maghribVal}°" else "${activeMethodSpec.maghribVal.toInt()} د"
+            val ishaDesc = if (activeMethodSpec.ishaType == 0) "${activeMethodSpec.ishaVal}°" else "${activeMethodSpec.ishaVal.toInt()} د"
+            Text(
+                "الزوايا: الفجر ${activeMethodSpec.fajr}° • المغرب $maghribDesc • العشاء $ishaDesc",
+                color = KararColors.TextSecondary,
+                fontSize = 9.sp
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "ملاحظة: تُستخدم قواعد خطوط العرض العليا للمدن ذات العرض العالي/حالات الشفق الخاصة فقط، وليست لكل المدن.",
+            color = KararColors.TextMuted,
+            fontSize = 9.sp,
+            lineHeight = 13.sp
         )
         Spacer(Modifier.height(6.dp))
         val subRules = if (isShiaMethod) {

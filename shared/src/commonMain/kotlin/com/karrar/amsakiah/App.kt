@@ -78,7 +78,21 @@ fun App() {
             val ok = withContext(Dispatchers.Default) {
                 com.karrar.amsakiah.core.network.OnlinePrayerTimes.syncFor(state.settings, today)
             }
-            if (ok) state.tick()
+            if (ok) {
+                state.tick()
+                state.showToast(
+                    "تمت المزامنة الأونلاين بنجاح",
+                    com.karrar.amsakiah.ui.state.ToastKind.SUCCESS,
+                    section = com.karrar.amsakiah.ui.state.ToastSection.GENERAL
+                )
+            } else {
+                // حسب ملف الكفيل: المزامنة الأونلاين لا تعمل بدون إنترنت — نُنبّه المستخدم ولا نُعطّل الحساب الأوفلاين.
+                state.showToast(
+                    "النت لا يعمل — لا يمكن المزامنة الأونلاين",
+                    com.karrar.amsakiah.ui.state.ToastKind.ERROR,
+                    section = com.karrar.amsakiah.ui.state.ToastSection.GENERAL
+                )
+            }
         }
     }
 

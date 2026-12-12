@@ -23,6 +23,10 @@ object TasbihPresets {
     const val ZAHRA_GROUP = "تسبيح فاطمة الزهراء (ع)"
     const val CUSTOM_GROUP = "أذكاري"
 
+    const val UNLIMITED_GROUP = "حر"
+
+    val unlimited = TasbihDhikr("بدون تحديد عدد", 0, UNLIMITED_GROUP, "عدّ مفتوح بلا حد")
+
     val all: List<TasbihDhikr> = listOf(
         TasbihDhikr("سبحان الله", 33, ZAHRA_GROUP, "33 مرة"),
         TasbihDhikr("الحمد لله", 33, ZAHRA_GROUP, "33 مرة"),
@@ -30,7 +34,8 @@ object TasbihPresets {
         TasbihDhikr("لا إله إلا الله", 100, "التوحيد", "100 مرة"),
         TasbihDhikr("اللهم صل على محمد وآل محمد", 100, "الصلاة على النبي وآله", "100 مرة"),
         TasbihDhikr("أستغفر الله", 100, "الاستغفار", "100 مرة"),
-        TasbihDhikr("لا حول ولا قوة إلا بالله", 100, "الحوقلة", "100 مرة")
+        TasbihDhikr("لا حول ولا قوة إلا بالله", 100, "الحوقلة", "100 مرة"),
+        unlimited
     )
 
     /** كل الأذكار: الجاهزة ثم المضافة من المستخدم. */

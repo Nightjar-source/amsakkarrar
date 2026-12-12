@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.jinan.AlmanacDay
 import com.karrar.amsakiah.core.jinan.DailyDeed
+import com.karrar.amsakiah.core.jinan.DeedIndex
+import com.karrar.amsakiah.core.jinan.DailyDeedSource
 import com.karrar.amsakiah.core.jinan.JinanItem
 import com.karrar.amsakiah.core.jinan.MonthAlmanac
 import com.karrar.amsakiah.core.jinan.buildMonthAlmanac
@@ -122,12 +124,29 @@ fun DailyDeedsScreen(
     // اسم الشهر المعروض — متاح حتى أثناء بناء المنقصة في الخلفية.
     val monthName = PrayerCalculator.hijriMonths.getOrElse(month - 1) { "" }
 
-    val nowHour = remember(state.now) {
-        val zone = PrayerCalculator.zoneOf(settings)
-        state.now.toLocalDateTime(zone).hour
+    val nowSeconds = remember(state.now) { PrayerCalculator.secondsOfDay(state.now) }
+    val nightNow = remember(state.now, settings.latitude, settings.longitude, settings.methodCode, settings.highLatRule, settings.asrMethod) {
+        // الليل الشرعي يبدأ بعد المغرب/الغروب — نستخدم المغرب (أدق لبدء الليلة) مع fallback للغروب.
+        val times = PrayerCalculator.timesFor(settings, today)
+        val maghrib = times.maghrib ?: times.sunset
+        nowSeconds >= (maghrib * 3600).toInt()
     }
-    // بعد الظهر والمساء (>= 12): تبدأ الاستعدادات لليلة أو تصبح نشطة، فتتصدر أعمال الليلة القمة ديناميكياً
-    val isAfternoonOrNight = nowHour >= 12
+
+    // ليلة "اليوم الهجري التالي" تبدأ مساء اليوم السابق — فنعرضها عند المساء.
+    val nextHijriNight = remember(selectedDay, month, year, almanac) {
+        val nextInMonth = almanac?.days?.firstOrNull { it.hijriDay == selectedDay + 1 }
+        if (nextInMonth != null) {
+            val deeds = DeedIndex.forHijriDate(month, nextInMonth.hijriDay)
+                .filter { !it.monthWide && it.source == DailyDeedSource.MONTH_NIGHT }
+            Triple(nextInMonth.hijriDay, monthName, deeds)
+        } else {
+            val nextMonth = if (month == 12) 1 else month + 1
+            val nextMonthName = PrayerCalculator.hijriMonths.getOrElse(nextMonth - 1) { "" }
+            val deeds = DeedIndex.forHijriDate(nextMonth, 1)
+                .filter { !it.monthWide && it.source == DailyDeedSource.MONTH_NIGHT }
+            Triple(1, nextMonthName, deeds)
+        }
+    }
 
     val groups: List<Pair<String, List<DailyDeed>>> = selected?.let { d ->
         val weekdayTitle = if (d.weekday == "الخميس") {
@@ -135,22 +154,32 @@ fun DailyDeedsScreen(
         } else {
             "يوم ${d.weekday} (${d.weekdayWorks.size})"
         }
-        val rawGroups = if (isAfternoonOrNight) {
+        val currentNightTitle = "ليلة ${d.hijriDay} من $monthName (${d.night.size})"
+        val currentDayTitle = "يوم ${d.hijriDay} $monthName (${d.day.size})"
+        val upcomingNightTitle = "الليلة القادمة — ليلة ${nextHijriNight.first} من ${nextHijriNight.second} (${nextHijriNight.third.size})"
+
+        val rawGroups = if (nightNow) {
+            // بعد المغرب: أعمال الليلة القادمة أولاً (الليلة تسبق اليوم التالي)، ثم أعمال اليوم الحالي.
             listOf(
-                "الليلة — ليلة ${d.hijriDay} من $monthName (${d.night.size})" to d.night,
-                "اليوم — ${d.hijriDay} $monthName (${d.day.size})" to d.day,
+                upcomingNightTitle to nextHijriNight.third,
+                currentNightTitle to d.night,
+                currentDayTitle to d.day,
                 weekdayTitle to d.weekdayWorks,
                 "عامة $monthName (${d.general.size})" to d.general
             )
         } else {
+            // قبل المغرب: أعمال اليوم أولاً، ثم ليلة اليوم (تبقى ظاهرة) ثم تُمهَّد الليلة القادمة أسفل.
             listOf(
-                "اليوم — ${d.hijriDay} $monthName (${d.day.size})" to d.day,
+                currentDayTitle to d.day,
                 weekdayTitle to d.weekdayWorks,
-                "الليلة — ليلة ${d.hijriDay} من $monthName (${d.night.size})" to d.night,
+                currentNightTitle to d.night,
+                upcomingNightTitle to nextHijriNight.third,
                 "عامة $monthName (${d.general.size})" to d.general
             )
         }
-        rawGroups.filter { it.second.isNotEmpty() }
+        // إزالة التكرار إن تطابقت الليلة القادمة مع ليلة اليوم نفسها (لا يحدث عملياً) مع الحفاظ على الترتيب.
+        val seen = linkedSetOf<String>()
+        rawGroups.filter { it.second.isNotEmpty() }.filter { (title, _) -> seen.add(title) }
     }.orEmpty()
 
     val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()

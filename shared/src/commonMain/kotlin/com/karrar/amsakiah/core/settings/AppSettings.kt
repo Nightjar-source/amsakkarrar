@@ -79,9 +79,10 @@ data class AppSettings(
 
     // ---------- المسبحة ----------
     val tasbihCount: Int = 0,
-    val tasbihTarget: Int = 33,
+    /** 0 = بدون تحديد عدد (عدّ غير محدود) — الافتراضي. */
+    val tasbihTarget: Int = 0,
     /** فهرس الذكر المختار من قائمة تسبيح الزهراء والمأثورات */
-    val tasbihDhikrIndex: Int = 0,
+    val tasbihDhikrIndex: Int = 7,
     /** عدد الدورات المكتملة في الجلسة الحالية */
     val tasbihRound: Int = 0,
     /** إجمالي التسبيحات (كل الأوقات) */

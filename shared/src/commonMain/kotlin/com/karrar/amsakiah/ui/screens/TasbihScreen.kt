@@ -116,8 +116,9 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
     val haptic = LocalHapticFeedback.current
     val dhikrIndex = TasbihPresets.safeIndex(settings.tasbihDhikrIndex, presets.size)
     val dhikr = presets[dhikrIndex]
-    val target = settings.tasbihTarget.coerceAtLeast(1)
+    val target = settings.tasbihTarget.coerceAtLeast(0) // 0 = بدون تحديد عدد
     val count = settings.tasbihCount.coerceAtLeast(0)
+    val isUnlimited = target == 0
 
     var tab by remember { mutableStateOf(TAB_COUNTER) }
     var showCompletion by remember { mutableStateOf(false) }
@@ -151,9 +152,10 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
 
     fun onTick() {
         val current = state.settings
-        val currentTarget = current.tasbihTarget.coerceAtLeast(1)
+        val currentTarget = current.tasbihTarget.coerceAtLeast(0)
         val nextCount = current.tasbihCount + 1
-        if (nextCount >= currentTarget) {
+        val unlimited = currentTarget == 0
+        if (!unlimited && nextCount >= currentTarget) {
             // إتمام الهدف: احفظ الجلسة، وانتقل للذكر التالي إن كان ضمن مجموعة
             if (current.tasbihSound) playTasbihComplete()
             if (current.tasbihHaptics) {
@@ -375,11 +377,12 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
             onAdd = { text, target, group ->
                 val trimmed = text.trim()
                 if (trimmed.isNotEmpty()) {
+                    val safeTarget = target.coerceIn(0, 9999)
                     val item = TasbihDhikr(
                         text = trimmed,
-                        target = target.coerceIn(1, 9999),
+                        target = safeTarget,
                         group = group.trim().ifBlank { TasbihPresets.CUSTOM_GROUP },
-                        hint = "${target.coerceIn(1, 9999)} مرة",
+                        hint = if (safeTarget == 0) "بدون تحديد عدد" else "${safeTarget} مرة",
                         id = "custom-${Clock.System.now().toEpochMilliseconds()}"
                     )
                     state.update { s ->
@@ -449,6 +452,7 @@ private fun TasbihCounterTab(
     onTick: () -> Unit,
     onOpenList: () -> Unit
 ) {
+    val isUnlimited = target <= 0
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -457,7 +461,7 @@ private fun TasbihCounterTab(
         animationSpec = motionSpatial(stiffness = KararTokens.Motion.SpatialStiffnessFast, dampingRatio = KararTokens.Motion.SpatialDampingFast),
         label = "tasbihScale"
     )
-    val progress = (count.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+    val progress = if (isUnlimited) 0f else (count.toFloat() / target.toFloat()).coerceIn(0f, 1f)
     // تُقرأ ألوان الثيم قبل Canvas (القراءة داخل draw lambda غير مسموحة).
     val progressGold = KararColors.Gold
     val sky = Sky
@@ -549,7 +553,7 @@ private fun TasbihCounterTab(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "من $target",
+                    text = if (isUnlimited) "بدون تحديد عدد" else "من $target",
                     color = KararColors.TextMuted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -569,25 +573,33 @@ private fun TasbihCounterTab(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("الهدف:", color = KararColors.TextMuted, fontSize = 12.sp)
-        Text("$target", color = Sky, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(if (isUnlimited) "بدون تحديد عدد" else "$target", color = Sky, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
         if (rounds > 0) InfoPill("الدورات: $rounds", Violet)
         if (dayCount > 0) InfoPill("اليوم: $dayCount", KararColors.Gold)
     }
     Spacer(Modifier.height(8.dp))
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Sky.copy(alpha = 0.12f))
-    ) {
+    if (!isUnlimited) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(progress)
+                .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Brush.horizontalGradient(listOf(Sky, Violet)))
+                .background(Sky.copy(alpha = 0.12f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(Sky, Violet)))
+            )
+        }
+    } else {
+        Text(
+            "عدّ مفتوح — اضغط باستمرار بلا حد",
+            color = KararColors.TextMuted,
+            fontSize = 10.sp
         )
     }
     Spacer(Modifier.height(14.dp))
@@ -737,8 +749,13 @@ private fun DhikrRow(
             Text(dhikr.group, color = KararColors.TextMuted, fontSize = 10.sp)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("${dhikr.target}", color = Sky, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("مرة", color = KararColors.TextMuted, fontSize = 9.sp)
+            if (dhikr.target <= 0) {
+                Text("∞", color = Sky, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("بلا حد", color = KararColors.TextMuted, fontSize = 9.sp)
+            } else {
+                Text("${dhikr.target}", color = Sky, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("مرة", color = KararColors.TextMuted, fontSize = 9.sp)
+            }
         }
         if (onDelete != null) {
             Spacer(Modifier.width(8.dp))
@@ -979,7 +996,7 @@ private fun AddDhikrDialog(
                     value = targetText,
                     onValueChange = { value -> targetText = value.filter { it.isDigit() }.take(4) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("الهدف", fontSize = 11.sp) },
+                    label = { Text("الهدف (0 = بلا حد)", fontSize = 11.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(14.dp)
@@ -1001,7 +1018,7 @@ private fun AddDhikrDialog(
                         .weight(1f)
                         .clip(RoundedCornerShape(50))
                         .background(Sky)
-                        .clickable { onAdd(text, targetText.toIntOrNull() ?: 33, group) }
+                        .clickable { onAdd(text, targetText.toIntOrNull() ?: 0, group) }
                         .padding(vertical = 9.dp),
                     contentAlignment = Alignment.Center
                 ) {

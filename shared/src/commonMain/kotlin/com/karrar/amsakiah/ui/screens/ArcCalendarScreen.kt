@@ -263,7 +263,7 @@ fun ArcCalendarScreen(
             }
         }
 
-        // ---------- الرأس الموحد العائم البيضوي (Material 3 Glass Pill) ----------
+        // ---------- رأس ثابت عائم: عنوان + التاريخ/المسار (كارت مستطيل أنيق) ----------
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -274,10 +274,10 @@ fun ArcCalendarScreen(
                     top = topInset + 6.dp
                 )
                 .onSizeChanged { size -> headerHeightPx = size.height }
-                .clip(CircleShape)
-                .background(palette.surfaceHigh.copy(alpha = 0.92f))
-                .border(1.dp, palette.border, CircleShape)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(palette.surfaceHigh.copy(alpha = 0.95f))
+                .border(1.dp, palette.border, RoundedCornerShape(22.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -310,7 +310,7 @@ fun ArcCalendarScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = todayLine,
+                        text = "المسار • $todayLine",
                         color = palette.textMuted,
                         fontSize = 9.5.sp,
                         maxLines = 1,
