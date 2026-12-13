@@ -594,16 +594,59 @@ fun SettingsScreen(
 
     SpringDialog(
         visible = showResetConfirm,
-        title = "إعادة تعيين كل الإعدادات",
-        message = "سيتم إرجاع كل إعدادات التطبيق إلى الوضع الافتراضي (الموقع، طريقة الحساب، التنبيهات، المظهر، المسبحة). هل تريد المتابعة؟",
-        confirmLabel = "تأكيد الإعادة",
-        confirmIsDanger = true,
-        onConfirm = {
-            state.reset()
-            showResetConfirm = false
-        },
-        onDismiss = { showResetConfirm = false }
-    )
+        onDismissRequest = { showResetConfirm = false }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(KararColors.Card)
+                .border(1.dp, KararColors.Border, RoundedCornerShape(24.dp))
+                .padding(20.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Filled.RestartAlt, contentDescription = null, tint = KararColors.Danger, modifier = Modifier.size(22.dp))
+                Text("إعادة تعيين كل الإعدادات", color = KararColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "سيتم إرجاع كل إعدادات التطبيق إلى الوضع الافتراضي (الموقع، طريقة الحساب، التنبيهات، المظهر، المسبحة). هل تريد المتابعة؟",
+                color = KararColors.TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(KararColors.CardSoft)
+                        .border(1.dp, KararColors.Border, RoundedCornerShape(14.dp))
+                        .clickable { showResetConfirm = false }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("إلغاء", color = KararColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x1AEF5350))
+                        .border(1.dp, KararColors.Danger.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                        .clickable {
+                            state.reset()
+                            showResetConfirm = false
+                        }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("تأكيد الإعادة", color = KararColors.Danger, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 
 }
 
