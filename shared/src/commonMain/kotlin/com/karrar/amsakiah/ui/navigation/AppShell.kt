@@ -832,7 +832,7 @@ private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTrans
 private fun TodaySkyBackdrop(state: AppState, weather: WeatherInfo?) {
     val settings = state.settings
     val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
-    val nowLdt: LocalDateTime = remember(state.now, zone) { state.now.toLocalDateTime(zone) }
+    val nowLdt: LocalDateTime = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
     val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
     val date: LocalDate = nowLdt.date
     val todayTimes = remember(settings, date) {

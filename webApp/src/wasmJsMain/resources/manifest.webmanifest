@@ -1,10 +1,10 @@
 {
-  "name": "إمساكية كرار 2026",
+  "name": "إمساكية كرار",
   "short_name": "إمساكية كرار",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0B1120",
-  "theme_color": "#0B1120",
+  "background_color": "#080514",
+  "theme_color": "#080514",
   "dir": "rtl",
   "lang": "ar"
 }

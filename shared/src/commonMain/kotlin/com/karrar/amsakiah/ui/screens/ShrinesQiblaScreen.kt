@@ -117,7 +117,7 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
     val accent = Color(HolySites.accentOf(selected))
 
     val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
-    val nowLdt: LocalDateTime = remember(state.now, zone) { state.now.toLocalDateTime(zone) }
+    val nowLdt: LocalDateTime = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
     val date: LocalDate = nowLdt.date
     val todayHijri = remember(settings, date) { PrayerCalculator.hijriFor(settings, date) }
     val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)

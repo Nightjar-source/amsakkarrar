@@ -129,7 +129,7 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
     var message by remember { mutableStateOf<String?>(null) }
 
     val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
-    val nowLdt = remember(state.now, zone) { state.now.toLocalDateTime(zone) }
+    val nowLdt = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
     val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
     val date = nowLdt.date
     val hijri = remember(settings, date) { PrayerCalculator.hijriFor(settings, date) }

@@ -7,6 +7,9 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 
 actual val isIosUi: Boolean = false
 
+/** الويب يعمل داخل المتصفح (WasmJS): خيط تنفيذ واحد بلا خيوط حقيقية. */
+actual val isWebUi: Boolean = true
+
 @Composable
 actual fun rememberReduceMotion(): Boolean = false
 

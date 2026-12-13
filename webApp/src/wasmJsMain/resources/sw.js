@@ -1,5 +1,5 @@
-const CACHE = 'amsakiah-karar-v3';
-const CORE = ['./', 'amsakiah.js', 'manifest.webmanifest'];
+const CACHE = 'amsakiah-karar-v4';
+const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -17,39 +17,52 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// التطبيق ثابت لا يتغيّر بين الإصدارات: نجلب من الكاش أولًا (فتح فوري وسلس)،
-// ونحدّث الكاش في الخلفية. صفحة الإقلاع (navigate) تُجلب من الشبكة أولًا.
+function putInCache(request, response) {
+  if (!response || !response.ok) return;
+  const copy = response.clone();
+  caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+}
+
+// شبكة-أولًا: يجلب أحدث نسخة ويكسر أي كاش قديم، ويسقط إلى الكاش عند انقطاع الشبكة.
+function networkFirst(request, fallbackUrl) {
+  return fetch(request)
+    .then((response) => {
+      putInCache(request, response);
+      return response;
+    })
+    .catch(() =>
+      caches.match(request).then((hit) => hit || (fallbackUrl ? caches.match(fallbackUrl) : undefined))
+    );
+}
+
+// كاش-أولًا: للأصول الثابتة (wasm/موارد التطبيق) — فتح فوري بلا شبكة.
+function cacheFirst(request) {
+  return caches.match(request).then((hit) => hit || fetch(request).then((response) => {
+    putInCache(request, response);
+    return response;
+  }));
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // صفحة الإقلاع: شبكة-أولًا (لضمان آخر إصدار) مع سقوط إلى الكاش.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          return response;
-        })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match('./')))
-    );
+    event.respondWith(networkFirst(request, './'));
     return;
   }
 
-  if (/\.(js|wasm|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/')) {
-    event.respondWith(
-      caches.match(request).then((hit) => {
-        if (hit) return hit;
-        return fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          }
-          return response;
-        });
-      })
-    );
+  // ملفات js وsw وwebmanifest: شبكة-أولًا — أسماء غير مُهشَّرة وقد تتغيّر بين الإصدارات.
+  if (/\.(js|webmanifest)$/.test(url.pathname)) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+
+  // wasm وموارد Compose (أسماؤها ثابتة/مُهشَّرة): كاش-أولًا.
+  if (/\.wasm$/.test(url.pathname) || url.pathname.includes('/composeResources/')) {
+    event.respondWith(cacheFirst(request));
   }
 });

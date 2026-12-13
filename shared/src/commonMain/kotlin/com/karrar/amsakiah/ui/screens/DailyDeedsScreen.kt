@@ -124,11 +124,11 @@ fun DailyDeedsScreen(
     // اسم الشهر المعروض — متاح حتى أثناء بناء المنقصة في الخلفية.
     val monthName = PrayerCalculator.hijriMonths.getOrElse(month - 1) { "" }
 
-    val nowSeconds = remember(state.now, settings.timeZoneId) {
+    val nowSeconds = remember(state.now.toEpochMilliseconds(), settings.timeZoneId) {
         val zone = PrayerCalculator.zoneOf(settings)
         PrayerCalculator.secondsOfDay(state.now.toLocalDateTime(zone))
     }
-    val nightNow = remember(state.now, settings.latitude, settings.longitude, settings.methodCode, settings.highLatRule, settings.asrMethod) {
+    val nightNow = remember(state.now.toEpochMilliseconds(), settings.latitude, settings.longitude, settings.methodCode, settings.highLatRule, settings.asrMethod) {
         // الليل الشرعي يبدأ بعد المغرب/الغروب — نستخدم المغرب (أدق لبدء الليلة) مع fallback للغروب.
         val times = PrayerCalculator.timesFor(settings, today)
         val maghrib = times.maghrib ?: times.sunset

@@ -19,12 +19,20 @@ private fun reportFailure(message: String) {
     js("if (typeof window.__amsakiahFail === 'function') window.__amsakiahFail(message)")
 }
 
+/**
+ * إبلاغ صفحة الإقلاع بأن التطبيق جاهز فعليًا (اكتملت قاعدة المدن وأُولّد أول إطار).
+ * عندها فقط تُخفي index.html شاشة الانتظار، فلا تظهر شاشة فارغة/بيضاء بينهما.
+ */
+private fun reportReady() {
+    js("if (typeof window.__amsakiahReady === 'function') window.__amsakiahReady()")
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     logStage("module loaded")
     try {
         ComposeViewport(document.body!!) {
-            App()
+            App(onReady = { reportReady() })
         }
         logStage("viewport created")
     } catch (t: Throwable) {

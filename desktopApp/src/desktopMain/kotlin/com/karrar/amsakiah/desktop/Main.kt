@@ -9,7 +9,7 @@ import com.karrar.amsakiah.App
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "إمساكية كرار 2026",
+        title = "إمساكية كرار",
         state = rememberWindowState(width = 1120.dp, height = 760.dp)
     ) {
         App()

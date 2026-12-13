@@ -669,7 +669,7 @@ private fun SettingsHero(
     // ساعة حيّة تحترم ضبط 12/24 — تُعرض بجانب المدينة (لا «pill» مزدوج).
     val offsetHours = remember(settings) { PrayerCalculator.offsetHours(settings) }
     val is24 = settings.use24Hour
-    val (clockText, apSuffix) = remember(state.now, offsetHours, is24) {
+    val (clockText, apSuffix) = remember(state.now.toEpochMilliseconds(), offsetHours, is24) {
         val local = state.now
             .plus((offsetHours * 3600).toInt().seconds)
             .toLocalDateTime(TimeZone.UTC)

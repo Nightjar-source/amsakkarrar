@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#0B1120">
+    <meta name="theme-color" content="#080514">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="إمساكية كرار">
-    <meta name="description" content="إمساكية كرار 2026 — مواقيت الصلاة والأدعية والمصحف، تعمل بسلاسة على الجوال والحاسوب.">
-    <title>إمساكية كرار 2026</title>
+    <meta name="description" content="إمساكية كرار — مواقيت الصلاة والأدعية والمصحف، تعمل بسلاسة على الجوال والحاسوب.">
+    <title>إمساكية كرار</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" href="composeResources/com.karrar.amsakiah.resources/drawable/app_icon.png">
     <link rel="apple-touch-icon" href="composeResources/com.karrar.amsakiah.resources/drawable/app_icon.png">
@@ -20,11 +20,13 @@
             margin: 0;
             padding: 0;
             overflow: hidden;
-            background-color: #0B1120;
+            background-color: #080514;
             overscroll-behavior: none;
             -webkit-tap-highlight-color: transparent;
         }
-        canvas { background-color: #0B1120; display: block; }
+        canvas { background-color: #080514; display: block; }
+
+        /* ---------- شاشة الإقلاع — نسخة مطابقة لسبلاش التطبيق على أندرويد/ويندوز ---------- */
         #boot {
             position: fixed;
             inset: 0;
@@ -32,96 +34,251 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 18px;
-            background: radial-gradient(circle at 50% 35%, #16305a 0%, #0B1120 70%);
-            color: #f4d58d;
-            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+            gap: 14px;
+            padding: 28px;
             text-align: center;
-            padding: 24px;
+            overflow: hidden;
             z-index: 10;
-            transition: opacity .35s ease;
+            /* نفس خلفية السبلاش الأصلية */
+            background:
+                radial-gradient(circle at 50% 34%, rgba(139, 92, 246, .22) 0%, rgba(8, 5, 20, 0) 62%),
+                #080514;
+            color: #E5E7EB;
+            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+            transition: opacity .38s ease;
         }
         #boot.hide { opacity: 0; pointer-events: none; }
-        #boot .ring {
-            width: 46px; height: 46px;
-            border: 4px solid rgba(244, 213, 141, .25);
-            border-top-color: #f4d58d;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
+
+        #boot .stars, #boot .stars::after {
+            content: "";
+            position: absolute;
+            inset: -40px;
+            background-image:
+                radial-gradient(1.4px 1.4px at 12% 18%, rgba(255,255,255,.75) 50%, transparent 51%),
+                radial-gradient(1.2px 1.2px at 78% 12%, rgba(255,255,255,.55) 50%, transparent 51%),
+                radial-gradient(1.6px 1.6px at 34% 78%, rgba(255,255,255,.6) 50%, transparent 51%),
+                radial-gradient(1.2px 1.2px at 66% 64%, rgba(255,255,255,.5) 50%, transparent 51%),
+                radial-gradient(1.3px 1.3px at 88% 84%, rgba(255,255,255,.45) 50%, transparent 51%),
+                radial-gradient(1.1px 1.1px at 22% 46%, rgba(255,255,255,.4) 50%, transparent 51%);
+            background-repeat: repeat;
+            animation: twinkle 4.5s ease-in-out infinite alternate, drift 26s linear infinite;
+            opacity: .9;
+            pointer-events: none;
         }
-        #boot h1 { font-size: 20px; margin: 0; font-weight: 700; }
-        #boot p { margin: 0; font-size: 14px; color: #c9d6ea; max-width: 420px; line-height: 1.8; }
-        #boot .err { color: #ffb4a8; font-size: 13px; white-space: pre-wrap; max-width: 520px; text-align: start; direction: ltr; }
+        #boot .stars::after { content: ""; transform: scale(1.4) rotate(12deg); opacity: .45; animation-delay: -2.2s; }
+
+        #boot .logo {
+            position: relative;
+            width: 148px;
+            height: 148px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 6px;
+        }
+        #boot .logo::before {
+            content: "";
+            position: absolute;
+            inset: -26px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(139,92,246,.55) 0%, rgba(139,92,246,.18) 46%, rgba(139,92,246,0) 70%);
+            animation: breeze 5.5s ease-in-out infinite;
+        }
+        #boot .ring-orbit {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            border-top-color: rgba(0, 242, 254, .75);
+            border-right-color: rgba(0, 242, 254, .25);
+            transform: rotateX(52deg);
+            animation: spin 9s linear infinite;
+        }
+        #boot .ring-orbit.alt {
+            inset: 14px;
+            border-top-color: transparent;
+            border-bottom-color: rgba(161, 140, 209, .8);
+            border-left-color: rgba(251, 194, 235, .35);
+            animation: spin 14s linear infinite reverse;
+        }
+        #boot img {
+            width: 92px;
+            height: 92px;
+            object-fit: contain;
+            filter: drop-shadow(0 0 26px rgba(139, 92, 246, .55));
+            animation: breeze 5.5s ease-in-out infinite;
+        }
+
+        #boot h1 {
+            margin: 0;
+            font-size: 30px;
+            font-weight: 800;
+            letter-spacing: .5px;
+            background: linear-gradient(90deg, #00F2FE 0%, #FBC2EB 55%, #A18CD1 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 18px rgba(255,255,255,.18);
+        }
+        #boot .sub {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: 1px;
+            color: rgba(229, 231, 235, .9);
+        }
+        #boot .loader {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #C9D6EA;
+            font-size: 12.5px;
+        }
+        #boot .spinner {
+            width: 16px; height: 16px;
+            border: 2.5px solid rgba(0, 242, 254, .22);
+            border-top-color: #00F2FE;
+            border-radius: 50%;
+            animation: spin 900ms linear infinite;
+        }
+        #boot .err {
+            margin: 6px 0 0;
+            color: #FFB4A8;
+            font-size: 12px;
+            line-height: 1.7;
+            max-width: 520px;
+            white-space: pre-wrap;
+            text-align: start;
+            direction: ltr;
+            unicode-bidi: plaintext;
+        }
+        #boot .sign {
+            position: absolute;
+            bottom: 26px;
+            margin: 0;
+            font-size: 12px;
+            letter-spacing: 5px;
+            color: rgba(107, 114, 128, .55);
+        }
         @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes breeze { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+        @keyframes twinkle { from { opacity: .35 } to { opacity: .95 } }
+        @keyframes drift { from { transform: translate3d(0,0,0) } to { transform: translate3d(-14px,-10px,0) } }
+        @media (prefers-reduced-motion: reduce) {
+            #boot *, #boot *::before, #boot *::after { animation: none !important; }
+        }
     </style>
 </head>
 <body>
     <div id="boot">
-        <div class="ring" id="bootRing"></div>
-        <h1>إمساكية كرار 2026</h1>
-        <p id="bootMsg">جارٍ التحميل… قد يستغرق أول تشغيل بضع ثوانٍ.</p>
+        <div class="stars"></div>
+        <div class="logo">
+            <span class="ring-orbit"></span>
+            <span class="ring-orbit alt"></span>
+            <img src="composeResources/com.karrar.amsakiah.resources/drawable/app_icon.png" alt="شعار إمساكية كرار">
+        </div>
+        <h1>إمساكية كرار</h1>
+        <p class="sub">علي المرتضى والمهدي</p>
+        <div class="loader">
+            <span class="spinner"></span>
+            <span id="bootMsg">جارٍ التحميل…</span>
+        </div>
         <p class="err" id="bootErr"></p>
+        <p class="sign">عبودي</p>
     </div>
 
     <script>
         (function () {
             var boot = document.getElementById('boot');
-            var ring = document.getElementById('bootRing');
             var msg = document.getElementById('bootMsg');
             var err = document.getElementById('bootErr');
+            var startedAt = Date.now();
+            var released = false;
+
+            function text(value) {
+                try {
+                    if (value && value.stack) return String(value.stack);
+                    if (value && value.message) return String(value.message);
+                    return String(value);
+                } catch (e) {
+                    return '';
+                }
+            }
 
             function fail(title, details) {
-                if (ring) ring.style.display = 'none';
+                if (!boot) return;
+                boot.classList.remove('hide');
                 if (msg) msg.textContent = title;
                 if (err) err.textContent = details || '';
-                boot.classList.remove('hide');
+                var sp = boot.querySelector('.spinner');
+                if (sp) sp.style.animationPlayState = 'paused';
             }
+
+            // يكشفها كود Kotlin: تُستدعى بعد اكتمال تهيئة التطبيق ورسْم أول إطار.
+            window.__amsakiahFail = fail;
+            window.__amsakiahReady = function () {
+                if (released || !boot) return;
+                released = true;
+                // نضمن ظهورًا أدنى قصير جدًا لتفادي وميض الشاشة.
+                var wait = Math.max(0, 700 - (Date.now() - startedAt));
+                setTimeout(function () {
+                    boot.classList.add('hide');
+                    setTimeout(function () {
+                        if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+                    }, 650);
+                }, wait);
+            };
+            window.__amsakiahLog = function (stage) {
+                try { console.log('[amsakiah] ' + stage); } catch (e) {}
+            };
 
             // Compose Web يرسم عبر WebGL2. إن كان معطّلًا في المتصفح تظهر شاشة فارغة.
             try {
                 var probe = document.createElement('canvas');
                 var gl = probe.getContext('webgl2');
                 if (!gl) {
-                    fail('متصفحك لا يدعم WebGL2', 'فعّل تسريع العتاد (Hardware acceleration) في إعدادات المتصفح، أو استخدم Chrome/Edge حديثًا ثم أعد فتح الصفحة.');
+                    fail('متصفحك لا يدعم WebGL2',
+                        'فعّل تسريع العتاد (Hardware acceleration) في إعدادات المتصفح، أو استخدم Chrome/Edge حديثًا ثم أعد فتح الصفحة.');
                     return;
                 }
+                var lose = gl.getExtension('WEBGL_lose_context');
+                if (lose) lose.loseContext();
             } catch (e) {
-                fail('تعذّر تهيئة WebGL2', String(e));
+                fail('تعذّر تهيئة WebGL2', text(e));
                 return;
             }
 
-            // يكشفها كود Kotlin عند فشل تهيئة ComposeViewport.
-            window.__amsakiahFail = fail;
-            window.__amsakiahLog = function (stage) {
-                try { console.log('[amsakiah] ' + stage); } catch (e) {}
-            };
-
             window.addEventListener('error', function (e) {
-                fail('تعثّر تشغيل التطبيق', (e && (e.message || e.error)) ? String(e.message || e.error) : '');
+                var where = e && e.filename ? ('\n' + e.filename + ':' + (e.lineno || 0) + ':' + (e.colno || 0)) : '';
+                fail('تعثّر تشغيل التطبيق', (text(e && (e.error || e.message))) + where);
             });
             window.addEventListener('unhandledrejection', function (e) {
-                fail('تعثّر تشغيل التطبيق', e && e.reason ? String(e.reason) : '');
+                fail('تعثّر تشغيل التطبيق', text(e && e.reason));
             });
 
-            // إخفاء شاشة الانتظار بمجرد ظهور أول لوحة رسم من Compose.
-            var observer = new MutationObserver(function () {
-                if (document.querySelector('canvas')) {
-                    observer.disconnect();
-                    boot.classList.add('hide');
+            // أي خطأ داخلي في Compose يُطبع عبر console.error؛ نُظهره ما دامت شاشة الإقلاع ظاهرة.
+            var originalError = console.error;
+            console.error = function () {
+                if (!released) {
+                    var parts = Array.prototype.map.call(arguments, text).filter(function (s) { return s && s.length; });
+                    if (parts.length) fail('تعثّر تشغيل التطبيق', parts.join('\n'));
                 }
-            });
-            observer.observe(document.documentElement, { childList: true, subtree: true });
+                originalError.apply(console, arguments);
+            };
 
-            // شبكة أمان: إن لم يظهر شيء بعد 45 ثانية، أظهر رسالة بدل شاشة فارغة.
+            // شبكة أمان: بدل أن تبقى الصفحة فارغة إلى الأبد.
             setTimeout(function () {
-                if (!document.querySelector('canvas')) {
-                    fail('لم يكتمل تشغيل التطبيق', 'تأكد من اتصال الإنترنت (ملفات Wasm كبيرة تُحمَّل مرة واحدة فقط)، ثم أعد تحميل الصفحة.\nإن تكرّر: حدّث المتصفح وفعّل تسريع العتاد (Hardware acceleration).');
+                if (released) return;
+                if (msg) msg.textContent = 'ما زال التحميل جاريًا…';
+                if (err) {
+                    err.textContent = 'ملفات التطبيق كبيرة وتُحمَّل مرة واحدة فقط. تأكد من اتصال الإنترنت ثم أعد تحميل الصفحة.\nإن تكرّر: حدّث المتصفح وفعّل تسريع العتاد (Hardware acceleration).';
                 }
-            }, 45000);
+            }, 60000);
         })();
     </script>
 
-    <script src="amsakiah.js?v=1.3.22"></script>
+    <script src="amsakiah.js?v=1.3.23"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js').catch(function () {});

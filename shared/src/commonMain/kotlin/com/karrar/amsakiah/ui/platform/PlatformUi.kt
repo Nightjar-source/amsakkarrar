@@ -6,3 +6,10 @@ package com.karrar.amsakiah.ui.platform
  * - iOS: انزلاق Cupertino كامل من الحافة.
  */
 expect val isIosUi: Boolean
+
+/**
+ * يوضّح أننا نعمل داخل المتصفح (WasmJS) — خيط تنفيذ واحد بلا خيوط حقيقية.
+ * تُستخدم لجدولة الأعمال الثقيلة على دفعات بدل تجميد الرسم، ولتأجيل تحميل
+ * الملفات الكبيرة جدًا (المصحف) حتى أول فتح فعلي لها.
+ */
+expect val isWebUi: Boolean

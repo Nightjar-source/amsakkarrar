@@ -49,7 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun App() {
+fun App(onReady: () -> Unit = {}) {
     val state = remember { AppState() }
     var weather by remember { mutableStateOf<WeatherInfo?>(null) }
     var showSplash by remember { mutableStateOf(true) }
@@ -59,10 +59,13 @@ fun App() {
         onDispose { state.dispose() }
     }
 
-    // تهيئة قاعدة المدن الأوفلاين + الاكتشاف الذكي للمدينة عبر IP عند أول تثبيت (أو عند غياب النت سابقاً)
+    // تهيئة قاعدة المدن الأوفلاين (‏‎8.7MB‎‏) + الاكتشاف الذكي للمدينة عبر IP عند أول تثبيت.
+    // قاعدة المدن هي أثقل خطوة إقلاع؛ لذلك على الويب نُبقي شاشة الإقلاع (HTML)
+    // ظاهرة حتى تنتهي، ثم نُبلّغ `onReady` فتُخفى — فلا شاشة بيضاء/فارغة أبدًا.
     LaunchedEffect(Unit) {
-        state.prepareCities()
-        state.autoDetectLocationOnStartup()
+        runCatching { state.prepareCities() }
+        onReady()
+        runCatching { state.autoDetectLocationOnStartup() }
     }
 
     // مزامنة المواقيت أونلاين (API) من ملف الكفيل عند اختيار المستخدم لمصدر API
@@ -102,29 +105,44 @@ fun App() {
     // 3) بناء منقصة الأشهر الاثني عشر وتخزينها — فتح «أعمال اليوم» أو تبديل
     //    الشهر لا يظهر أي «جارٍ الفحص» ولا يتجمّد التطبيق.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.Default) {
-            runCatching { com.karrar.amsakiah.core.jinan.DeedIndex.warmUp() }
+        // على الويب (WasmJS) يوجد خيط تنفيذ واحد: أي عمل ثقيل يُجمّد الرسم كليًا.
+        // لذلك نؤجل البدء، ونترك نصوص مفاتيح الجنان للشاشات التي تطلبها (AppShell
+        // وUnifiedReaderScreen يستدعيان prepareJinanContent عند أول فتح)،
+        // ونبني الشهر الحالي فقط ونترك البقية لشاشة الأعمال (تبنيها عند الطلب).
+        val web = com.karrar.amsakiah.ui.platform.isWebUi
+        if (web) delay(1200)
+
+        if (!web) {
+            // 1) فهرس الأعمال المسبق (DeedIndex) — تطبيع كل عنوان مرة واحدة فقط.
+            withContext(Dispatchers.Default) { runCatching { com.karrar.amsakiah.core.jinan.DeedIndex.warmUp() } }
+            // 2) تحليل JSON كامل لمفاتيح الجنان (~2.9MB) مرة واحدة لكل جلسة.
             runCatching { state.prepareJinanContent() }
-            // تسخين المصحف الشريف في الخلفية عند الإقلاع لفتح أي سورة في 0ms وكأنه من أصل التطبيق.
-            runCatching {
-                if (!com.karrar.amsakiah.core.quran.QuranTexts.isLoaded) {
-                    val bytes = com.karrar.amsakiah.resources.Res.readBytes("files/quran_texts.json")
-                    com.karrar.amsakiah.core.quran.QuranTexts.load(bytes)
-                    com.karrar.amsakiah.core.quran.QuranTexts.formattedSurah(1)
+            // 3) تسخين المصحف الشريف لفتح أي سورة فورًا.
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    if (!com.karrar.amsakiah.core.quran.QuranTexts.isLoaded) {
+                        val bytes = com.karrar.amsakiah.resources.Res.readBytes("files/quran_texts.json")
+                        com.karrar.amsakiah.core.quran.QuranTexts.load(bytes)
+                        com.karrar.amsakiah.core.quran.QuranTexts.formattedSurah(1)
+                    }
                 }
             }
         }
+
+        // 4) منقصة الشهر الحالي (أهم شاشة) — ثم بقية الأشهر على المنصات الأصلية فقط.
+        val settings = state.settings
+        val today = PrayerCalculator.todayDate(settings)
+        val hijri = PrayerCalculator.hijriFor(settings, today)
         withContext(Dispatchers.Default) {
-            val settings = state.settings
-            val today = PrayerCalculator.todayDate(settings)
-            val hijri = PrayerCalculator.hijriFor(settings, today)
-            // الشهر الحالي أولًا (أهم شاشة)، ثم بقية الأشهر ليكون التبديل فوريًا.
             runCatching {
                 val current = buildMonthAlmanac(settings, hijri.year, hijri.monthNum, today)
                 MonthAlmanacCache.put(current, settings.hijriOffset)
             }
-            for (month in 1..12) {
-                if (month == hijri.monthNum) continue
+        }
+        if (web) return@LaunchedEffect
+        for (month in 1..12) {
+            if (month == hijri.monthNum) continue
+            withContext(Dispatchers.Default) {
                 runCatching {
                     val almanac = buildMonthAlmanac(settings, hijri.year, month, today)
                     MonthAlmanacCache.put(almanac, settings.hijriOffset)
@@ -161,7 +179,8 @@ fun App() {
 
     // مدة السبلاش الدنيا + طلب إذن الإشعارات بعد انتهاء شاشة البداية بثوانٍ، مع تذكير ذكي دوري كل 3 أيام إذا نسي المستخدم تفعيله
     LaunchedEffect(Unit) {
-        delay(1200)
+        // على الويب توجد شاشة إقلاع HTML مطابقة للسبلاش؛ فلا حاجة لإطالة سبلاش Compose.
+        delay(if (com.karrar.amsakiah.ui.platform.isWebUi) 520L else 1200L)
         showSplash = false
         delay(1800)
         permissions.refresh()

@@ -154,7 +154,7 @@ fun ArcCalendarScreen(
 
         // ---------- بطاقات الأيام المتكيفة: عمود في الهاتف وأعمدة متعددة في الشاشات الكبيرة ----------
         val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
-        val nowLdt = remember(state.now, zone) { state.now.toLocalDateTime(zone) }
+        val nowLdt = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
         val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
         val todayTimes = remember(settings, today) {
             PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
