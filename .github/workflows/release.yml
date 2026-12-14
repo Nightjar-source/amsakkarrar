@@ -105,20 +105,30 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Windows Distributable & MSI
+        shell: pwsh
         run: |
           .\gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi --no-daemon --stacktrace
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::فشل بناء توزيع ويندوز (exit $LASTEXITCODE)"
+            exit $LASTEXITCODE
+          }
 
       - name: Package Windows Zip
         shell: pwsh
         run: |
           $distDir = "desktopApp/build/compose/binaries/main/app/AmsakiahKarar"
-          if (Test-Path $distDir) {
-            Compress-Archive -Path "$distDir/*" -DestinationPath "amsakkarrar-windows-x64.zip" -Force
+          if (-not (Test-Path $distDir)) {
+            Write-Host "::error::مجلد التوزيع غير موجود: $distDir"
+            exit 1
           }
+          Compress-Archive -Path "$distDir/*" -DestinationPath "amsakkarrar-windows-x64.zip" -Force
           $msi = Get-ChildItem -Path "desktopApp/build/compose/binaries" -Recurse -Filter "*.msi" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($msi) {
-            Copy-Item $msi.FullName -Destination "amsakkarrar-windows-x64.msi"
+          if (-not $msi) {
+            Write-Host "::error::لم يُنتج ملف MSI"
+            exit 1
           }
+          Copy-Item $msi.FullName -Destination "amsakkarrar-windows-x64.msi"
+          Get-ChildItem amsakkarrar-windows-x64.* | Select-Object Name, Length
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -127,7 +137,7 @@ jobs:
           path: |
             amsakkarrar-windows-x64.zip
             amsakkarrar-windows-x64.msi
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload Windows artifacts to Release
         uses: softprops/action-gh-release@v2
@@ -135,7 +145,7 @@ jobs:
         with:
           files: |
             amsakkarrar-windows-x64.*
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
 
   build-web-pwa:
     name: Build & Deploy Web PWA

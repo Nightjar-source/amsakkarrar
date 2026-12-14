@@ -25,7 +25,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "AmsakiahKarar"
-            packageVersion = "1.3.23"
+            packageVersion = "1.3.24"
             // وصف ASCII فقط: jpackage/WiX يفشل في توليد MSI عند نص عربي (غير لاتيني)
             description = "Amsakiah Karar - Prayer times and daily duas"
             vendor = "Karrar"

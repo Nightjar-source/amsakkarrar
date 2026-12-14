@@ -278,10 +278,11 @@
         })();
     </script>
 
-    <script src="amsakiah.js?v=1.3.23"></script>
+    <script src="amsakiah.js?v=1.3.24"></script>
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js').catch(function () {});
+            // ?v= يكسر فخ الكاش-أولًا في SW القديم (v3 كان يخدم sw.js من الكاش ويمنع التحديث).
+            navigator.serviceWorker.register('sw.js?v=5', { updateViaCache: 'none' }).catch(function () {});
         }
     </script>
 </body>

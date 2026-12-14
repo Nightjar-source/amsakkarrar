@@ -1,4 +1,4 @@
-const CACHE = 'amsakiah-karar-v4';
+const CACHE = 'amsakiah-karar-v5';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
