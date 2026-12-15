@@ -160,8 +160,8 @@ private fun WidgetFrame(
     val widgetColors = WidgetColors.snapshot(context, appWidgetId)
     val background = widgetColors.composeBackground
     val isArc = widgetColors.isArc
-    val skyColors = remember(snapshot.nowSeconds) {
-        SkyTheme.getSkyColorsForSecond(snapshot.nowSeconds.toFloat())
+    val skyColors = remember(snapshot.nowSeconds, snapshot.skyTimes) {
+        SkyTheme.getDynamicSkyColors(snapshot.nowSeconds.toFloat(), snapshot.skyTimes)
     }
     val border = if (isArc) {
         skyColors.third.copy(alpha = 0.75f) // skyGlow — يتبع وقت اليوم
@@ -192,7 +192,8 @@ private fun WidgetFrame(
                     nowSeconds = snapshot.nowSeconds,
                     weatherCode = snapshot.weatherCode,
                     sunriseHour = snapshot.sunriseHour,
-                    sunsetHour = snapshot.sunsetHour
+                    sunsetHour = snapshot.sunsetHour,
+                    skyTimes = snapshot.skyTimes
                 ),
                 modifier = GlanceModifier.fillMaxSize()
             )
@@ -1118,11 +1119,18 @@ object WidgetUpdater {
             if (WidgetRefreshWorker.hasAnyWidget(appContext)) {
                 widgets.forEach { runCatching { it.updateAll(appContext) } }
             }
-            // WorkManager: تحديث دوري مضمون في الخلفية + تحديث عند وقت الصلاة القادمة.
-            // العدّاد نفسه يعمل عبر Chronometer/TextClock أصلي داخل الودجت فلا يتوقف بين التحديثات.
+            // WorkManager: تحديث دوري مضمون في الخلفية. العدّاد نفسه يعمل عبر
+            // Chronometer أصلي داخل الودجت فلا يتوقف بين التحديثات.
             WidgetRefreshWorker.syncPeriodic(appContext)
             snapshot?.let {
-                WidgetRefreshWorker.scheduleBoundary(appContext, it.remainingSeconds * 1000L + 3_000L)
+                // حد انتهاء العدّاد: ‎+250ms‎ لا ‎+3000ms‎.
+                // اللقطة تنتقل إلى الصلاة التالية بمجرد nowSeconds >= nextSeconds،
+                // فيكفي ربع ثانية ليبني الودجت هدفًا جديدًا ومدة موجبة قبل أن يبدأ
+                // Chronometer بعرض السالب (≈1001ms بعد الأساس). التأخير القديم
+                // كان يضمن 3 ثوانٍ سالبة ظاهرة للمستخدم.
+                WidgetRefreshWorker.scheduleBoundary(appContext, it.remainingSeconds * 1000L + 250L)
+                // تحوّل لون السماء في وقته تمامًا (لا بفارق العامل الدوري).
+                WidgetRefreshWorker.scheduleSkyTransition(appContext, it.nowSeconds, it.skyTimes)
             }
         }
     }

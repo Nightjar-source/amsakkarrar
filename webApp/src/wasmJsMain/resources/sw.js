@@ -1,4 +1,6 @@
-const CACHE = 'amsakiah-karar-v5';
+// v6 (2026-12-15): إصدار 1.3.25 يشيل منصة الـwasm المعطوبة من الكاش —
+// الكاش-الأول على `.wasm` كان يُبقي الملف القديم (شاشة بيضاء) للأبد.
+const CACHE = 'amsakiah-karar-v6';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -61,8 +63,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // wasm وموارد Compose (أسماؤها ثابتة/مُهشَّرة): كاش-أولًا.
-  if (/\.wasm$/.test(url.pathname) || url.pathname.includes('/composeResources/')) {
+  // wasm: شبكة-أولًا حتى لا يبقى ملف معطوب في الكاش للأبد (سبب الشاشة البيضاء
+  // السابق). عند انقطاع الشبكة يسقط إلى الكاش فيعمل التطبيق أوفلاين.
+  if (/\.wasm$/.test(url.pathname)) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+
+  // موارد Compose (أسماؤها مُهشَّرة): كاش-أولًا لفتح فوري.
+  if (url.pathname.includes('/composeResources/')) {
     event.respondWith(cacheFirst(request));
   }
 });

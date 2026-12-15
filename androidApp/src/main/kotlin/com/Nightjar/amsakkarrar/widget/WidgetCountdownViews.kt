@@ -6,7 +6,7 @@ import android.widget.RemoteViews
 import com.Nightjar.amsakkarrar.R
 import com.Nightjar.amsakkarrar.notifications.PrayerSnapshot
 import com.karrar.amsakiah.core.state.PrayerCalculator
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.toLocalDateTime
 
 /** خلية صلاة داخل هيدر الودجت — وقت منسّق حسب إعدادات المستخدم (12/24 ساعة). */

@@ -6,7 +6,7 @@ import com.karrar.amsakiah.core.settings.AppSettings
 import com.karrar.amsakiah.core.settings.SettingsStorage
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -72,7 +72,14 @@ data class PrayerSnapshot(
     val weatherCode: Int? = null,
     /** ساعة الشروق والمغرب لرسم قوس الشمس والقمر في ويدجت المسار. */
     val sunriseHour: Double = 6.0,
-    val sunsetHour: Double = 18.0
+    val sunsetHour: Double = 18.0,
+    /**
+     * أوقات الصلاة الفلكية لليوم الحالي (ثوانٍ داخل اليوم) — نفس خريطة `times`
+     * التي بُنيت منها الودجت والإشعارات من قاعدة التطبيق الأصلية، وتُمرَّر إلى
+     * [com.karrar.amsakiah.ui.theme.SkyTheme.getDynamicSkyColors] ليتطابق تدرّج
+     * الودجت والإشعارات حرفيًا مع شاشة «اليوم» (وقوع الشروق/الغروب الحقيقي).
+     */
+    val skyTimes: Map<String, Double> = emptyMap()
 )
 
 object PrayerSnapshotLoader {
@@ -181,7 +188,8 @@ object PrayerSnapshotLoader {
                 com.karrar.amsakiah.core.settings.AppDataStore.readWeatherCode()
             }.getOrNull(),
             sunriseHour = times["sunrise"] ?: 6.0,
-            sunsetHour = times["sunset"] ?: maghrib
+            sunsetHour = times["sunset"] ?: maghrib,
+            skyTimes = times
         )
     }
 

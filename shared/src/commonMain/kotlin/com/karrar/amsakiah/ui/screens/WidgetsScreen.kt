@@ -50,6 +50,8 @@ import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.components.SectionTitle
 import com.karrar.amsakiah.ui.theme.KararColors
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 
@@ -136,6 +138,13 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
     val times = remember(settings, date) {
         PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
     }
+    // أوقات غد — للانتقال الفوري بعد آخر صلاة اليوم (العشاء) بلا تعليق عند الصفر.
+    val tomorrowTimes = remember(settings, date) {
+        PrayerCalculator.adjustedTimes(
+            PrayerCalculator.timesFor(settings, date.plus(DatePeriod(days = 1))),
+            settings
+        )
+    }
     val widgetPrayers = listOf("imsak", "fajr", "dhuhr", "asr", "maghrib", "isha")
     val entries = remember(times) {
         widgetPrayers.mapNotNull { id ->
@@ -144,18 +153,31 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
             Triple(id, PrayerMeta.label(id), "$t12 $ap")
         }
     }
-    val nextId = entries.firstOrNull { (id, _, _) ->
+    val nextEntryToday = entries.firstOrNull { (id, _, _) ->
         ((times[id] ?: 0.0) * 3600.0) > nowSeconds
-    }?.first ?: entries.firstOrNull()?.first ?: "fajr"
+    }
+    // بعد آخر صلاة اليوم: يعدّ إلى أول صلاة من غد بحسب التقويم الفلكي الحقيقي،
+    // فلا يبقى العدّاد معلّقًا عند الصفر حتى منتصف الليل (كما في شاشة «اليوم»).
+    val rolledToTomorrow = nextEntryToday == null
+    val nextId = (nextEntryToday ?: entries.firstOrNull())?.first ?: "fajr"
     val nextLabel = PrayerMeta.label(nextId)
     val nextTime = times[nextId] ?: 0.0
-    val remaining = (((nextTime * 3600.0) - nowSeconds).toInt()).coerceAtLeast(0)
+    val nextEffectiveTime = if (rolledToTomorrow) tomorrowTimes[nextId] ?: nextTime else nextTime
+    val remaining = (if (rolledToTomorrow) {
+        (86400 - nowSeconds) + (nextEffectiveTime * 3600.0).toInt()
+    } else {
+        ((nextEffectiveTime * 3600.0) - nowSeconds).toInt()
+    }).coerceAtLeast(0)
     val countdown = PrayerCalculator.countdownText(remaining)
     val progress = run {
         val previous = entries.mapNotNull { (id, _, _) -> times[id] }.lastOrNull { it * 3600.0 <= nowSeconds }
             ?: 0.0
         val start = previous * 3600.0
-        val end = if (nextTime * 3600.0 <= nowSeconds) nextTime * 3600.0 + 86400.0 else nextTime * 3600.0
+        val end = if (rolledToTomorrow) {
+            86400.0 + nextEffectiveTime * 3600.0
+        } else {
+            nextEffectiveTime * 3600.0
+        }
         ((nowSeconds - start) / (end - start).coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
     }
 

@@ -89,7 +89,7 @@ import com.karrar.amsakiah.ui.motion.motionSpatial
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 

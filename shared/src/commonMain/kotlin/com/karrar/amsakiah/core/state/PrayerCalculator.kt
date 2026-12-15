@@ -7,7 +7,7 @@ import com.karrar.amsakiah.core.astronomy.HijriDate
 import com.karrar.amsakiah.core.astronomy.OfflineCities
 import com.karrar.amsakiah.core.astronomy.PrayerTimes
 import com.karrar.amsakiah.core.settings.AppSettings
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime

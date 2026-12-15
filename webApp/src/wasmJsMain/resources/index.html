@@ -278,11 +278,43 @@
         })();
     </script>
 
-    <script src="amsakiah.js?v=1.3.24"></script>
+    <!--
+      كسر نهائي لمصيدة الـwasm القديم: الـSW السابق كان يخدم `.wasm` كاش-أولًا،
+      فيُبقي المنصة المعطوبة (شاشة بيضاء) عند المستخدم الحالي حتى بعد نشر الإصلاح.
+      نمسح كاش الإصدارات القديمة **مرة واحدة لكل إصدار** قبل تحميل amsakiah.js،
+      ثم نُحمّله. إن كنا أوفلاين والإصدار مطابق نُحمّل من الكاش فورًا بلا مسح.
+    -->
+    <script>
+        (function () {
+            var KEY = 'amsakiah-cache-version';
+            var V = '1.3.25';
+
+            function loadApp() {
+                var s = document.createElement('script');
+                s.src = 'amsakiah.js?v=' + V;
+                document.body.appendChild(s);
+            }
+
+            var purge = Promise.resolve();
+            try {
+                if ('caches' in window && localStorage.getItem(KEY) !== V) {
+                    purge = caches.keys().then(function (keys) {
+                        return Promise.all(keys.filter(function (k) {
+                            return k.indexOf('amsakiah-karar-') === 0;
+                        }).map(function (k) { return caches.delete(k); }));
+                    }).then(function () {
+                        try { localStorage.setItem(KEY, V); } catch (e) {}
+                    }).catch(function () {});
+                }
+            } catch (e) {}
+
+            purge.then(loadApp, loadApp);
+        })();
+    </script>
     <script>
         if ('serviceWorker' in navigator) {
             // ?v= يكسر فخ الكاش-أولًا في SW القديم (v3 كان يخدم sw.js من الكاش ويمنع التحديث).
-            navigator.serviceWorker.register('sw.js?v=5', { updateViaCache: 'none' }).catch(function () {});
+            navigator.serviceWorker.register('sw.js?v=6', { updateViaCache: 'none' }).catch(function () {});
         }
     </script>
 </body>

@@ -241,3 +241,41 @@ pwsh -File scripts/klibs-audit.ps1
 
 **قاعدة القرار:** لا تُرقّى Kotlin/AGP داخل إصدار إصلاحي (1.3.20)؛ تُنقل إلى PR مستقل
 مع تشغيل `workflow_dispatch` للتأكد من بناء المنصات الثلاث قبل الدمج.
+
+## مواءمة 2026-12-15 — إصلاح تعارض مسار التجميع/الربط (سبب الشاشة البيضاء)
+
+**التشخيص (مُثبَت بدليل لا بتخمين):**
+
+1. `dependencyInsight --configuration wasmJsCompileClasspath` → `kotlinx-datetime` يُحلّ إلى **0.6.2**.
+2. `material3-wasm-js-1.13.0.module` (و`material3-desktop` و`material3-iosarm64` و`material3-1.13.0`)
+   يعلن جميعها `"requires": "0.7.1"` على **مسار التشغيل** → Gradle يرفع النسخة إلى **0.7.1** هناك.
+3. الأخطاء المضمّنة في الـwasm المنشور (`092cb18cd6b72a4863bd.wasm`) — أربعة فقط، كلها datetime:
+   `kotlinx.datetime/Instant` و`kotlinx.datetime/Clock.System` و`toInstant(...)` و`tick(...)`
+   «unlinked / no function found». في 0.7.1 صارت `Instant`/`Clock` أسماء مُعاد توجيهها لا أصنافًا.
+
+أي: **التجميع بـ0.6.2 والربط بـ0.7.1** على نفس الهدف → `IrLinkageError` عند تركيب الواجهة →
+الشاشة البيضاء. سببه ترقية CMP إلى 1.13.0 التي أضافت شرط 0.7.1 على مسار التشغيل وحده.
+
+**الفحص الإضافي:** مسح **كل** مكتبات wasm في كاش Gradle (‏115 klib) — لا مكتبة أيّة أخرى
+تستخدم رموز `kotlinx.datetime` (عدا نسختي المكتبة نفسيهما)، فتوحيد النسخة لا يكسر أحدًا.
+
+**التطبيق (كله أحدث مستقر في 2026-12-15):**
+
+| الحزمة | قبل | بعد | المصدر |
+| --- | --- | --- | --- |
+| `org.jetbrains.kotlinx:kotlinx-datetime` | 0.6.2 | **0.7.1** | النسخة التي تعلنها material3 على كل الأهداف — توحيد التجميع/الربط |
+| `androidx.compose:compose-bom` | 2026.11.01 | **2026.12.00` | `maven-metadata.xml` الرسمي (compose 1.13.1 / material3 1.5.0) |
+| `androidx.lifecycle:*` | 2.11.0 | **2.11.1** | klibs.io `latestStableVersion` |
+| `androidx.navigation3:navigation3-*` | 1.2.1 | **1.2.2** | klibs.io `latestStableVersion` |
+
+كل الحزم الأخرى مطابقة أصلًا لأحدث مستقر (CMP 1.13.0، coroutines 1.11.0، serialization 1.13.0،
+datastore 1.3.0، activity-compose 1.13.0، glance 1.2.0، work 2.12.0، splashscreen 1.2.0،
+adaptive 1.3.0، navigation3-mp 1.2.0، lifecycle-mp 2.11.0).
+
+**ملاحظة klibs.io:** `getLatestVersion` تُرجع `latestStableVersion = null` لـ`kotlinx-datetime`
+(أحدث ما يفهرسه `0.8.0-0.6.x-compat` غير المستقر)، لذا اعتُمد 0.7.1 لأنها النسخة Stable التي
+تطلبها material3 فعليًا على Maven — والتوافق مع CMP أولوية أعلى من المطاردة العمياء للإصدار.
+
+**اختبار قبل/بعد:** قبل — `canvas:0` + `IrLinkageError` في كلا تجربتي CDP على الموقع المنشور.
+بعد — يُبنى `webApp` ويُنشر، ثم يُفحص: `reportReady()` يصل، `canvas > 0`، وغياب نص الخطأ
+`unlinked class symbol 'kotlinx.datetime/Instant'` من الـwasm.

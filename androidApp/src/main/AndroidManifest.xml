@@ -113,8 +113,15 @@
             android:name=".notifications.AdhanStopReceiver"
             android:exported="false" />
 
-        <!-- التحديث الدوري للإشعار الحي والودجت يتم عبر WorkManager فقط
-             (WidgetRefreshWorker) — لا مستقبل منبهات متكررة. -->
+        <!-- تحديث دوري للإشعار الحي والودجت عبر WorkManager (WidgetRefreshWorker).
+             إضافة إلى ذلك إنذار لحظي واحد عند انتهاء عدّاد الودجت (WidgetBoundaryAlarm)
+             حتى لا يعرض Chronometer قيمة سالبة بعد الصفر — غير متكرر: يُجدول مرة
+             واحدة لكل حد صلاة ويُلغى ذاتيًا بعد التنفيذ. -->
+
+        <!-- إعادة بناء الودجت في لحظة انتهاء عدّاده (إنذار دقيق) لمنع العدّ السالب -->
+        <receiver
+            android:name=".widget.WidgetBoundaryReceiver"
+            android:exported="false" />
 
         <!-- ================= الويدجت (4) ================= -->
 

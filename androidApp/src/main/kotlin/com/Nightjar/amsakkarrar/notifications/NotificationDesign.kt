@@ -77,7 +77,7 @@ object NotificationDesign {
         alertNow: Boolean = false
     ): Notification {
         val remaining = snapshot.remainingSeconds.coerceAtLeast(0)
-        val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds)
+        val dominant = ArcBackground.dominantColorArgb(snapshot.nowSeconds, snapshot.skyTimes)
 
         // على أندرويد 16+ (API 36+) وعند تفعيل صلاحية الإشعارات الحية المرقّاة (Promoted Ongoing):
         // يشترط أندرويد عدم إرفاق RemoteViews كي يظهر الإشعار في شاشة القفل، شريط الحالة، وأعلى اللوحة / Now Bar!
@@ -191,9 +191,9 @@ object NotificationDesign {
 
         return RemoteViews(context.packageName, layout).apply {
             val notifBmp = if (compact) {
-                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f)
+                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f, skyTimes = snapshot.skyTimes)
             } else {
-                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f)
+                ArcBackground.renderNotifBackground(snapshot.nowSeconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f, skyTimes = snapshot.skyTimes)
             }
             setViewVisibility(R.id.notif_bg_image, android.view.View.VISIBLE)
             setImageViewBitmap(R.id.notif_bg_image, notifBmp)
@@ -235,7 +235,7 @@ object NotificationDesign {
     ): Notification {
         val compactViews = prayerViews(context, prayerLabel, currentTime, nextLabel, nextTime, compact = true)
         val fullViews = prayerViews(context, prayerLabel, currentTime, nextLabel, nextTime, compact = false)
-        val dominant = ArcBackground.dominantColorArgb(currentDaySeconds(context))
+        val dominant = ArcBackground.dominantColorArgb(currentDaySeconds(context), skyTimesOf(context))
 
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notif_small)
@@ -273,7 +273,7 @@ object NotificationDesign {
         val compactViews = prayerViews(context, prayerLabel, currentTime, nextLabel, nextTime, compact = true)
         val fullViews = prayerViews(context, prayerLabel, currentTime, nextLabel, nextTime, compact = false)
         val stopIntent = stopIntent(context)
-        val dominant = ArcBackground.dominantColorArgb(currentDaySeconds(context))
+        val dominant = ArcBackground.dominantColorArgb(currentDaySeconds(context), skyTimesOf(context))
 
         return NotificationCompat.Builder(context, NotificationChannels.ADHAN)
             .setSmallIcon(R.drawable.ic_notif_small)
@@ -311,9 +311,9 @@ object NotificationDesign {
         val layout = if (compact) R.layout.notification_prayer_compact else R.layout.notification_prayer
         return RemoteViews(context.packageName, layout).apply {
             val notifBmp = if (compact) {
-                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f)
+                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f, skyTimes = skyTimesOf(context))
             } else {
-                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f)
+                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f, skyTimes = skyTimesOf(context))
             }
             setViewVisibility(R.id.notif_bg_image, android.view.View.VISIBLE)
             setImageViewBitmap(R.id.notif_bg_image, notifBmp)
@@ -346,11 +346,20 @@ object NotificationDesign {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    /**
+     * أوقات الصلاة الفلكية لليوم من قاعدة التطبيق الأصلية — تُمرَّر إلى
+     * [ArcBackground] لتطابق لون الإشعار حرفيًا مع شاشة «اليوم» والودجت
+     * (وقوع الشروق والغروب الحقيقي بحسب الموسم والخط الجغرافي).
+     * قراءة خفيفة (ملف ضبط واحد + حساب فلكي) تُجرى عند بناء الإشعار فقط.
+     */
+    private fun skyTimesOf(context: Context): Map<String, Double> =
+        runCatching { PrayerSnapshotLoader.load(context).skyTimes }.getOrDefault(emptyMap())
+
     /** ثواني اليوم بتوقيت **المدينة** (وليس جهاز الاتصال) — لاختيار خلفية الإشعار بحسب القوس. */
     private fun currentDaySeconds(context: Context): Int {
         val settings = SettingsLoader.load(context)
         val zone = com.karrar.amsakiah.core.state.PrayerCalculator.zoneOf(settings)
-        val now = kotlinx.datetime.Clock.System.now().toLocalDateTime(zone)
+        val now = kotlin.time.Clock.System.now().toLocalDateTime(zone)
         return now.hour * 3600 + now.minute * 60 + now.second
     }
 }

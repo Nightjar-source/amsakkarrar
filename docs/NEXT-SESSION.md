@@ -1,7 +1,59 @@
 
 ---
 
-## 🧩 2026-12-13 — 1.3.23: إصلاح «الشاشة الفارغة» في الويب + توحيد شاشة الترحيب
+## 🔄 2026-12-15 — 1.3.25: إصلاح PWA + مواءمة الاعتماديات + طلبات المالك الأربعة
+
+**1) شاشة بيضاء في الويب — السبب الجذري (مُثبَت):** تعارض مسار تجميع/ربط في
+`kotlinx-datetime` (تجميع 0.6.2 ↔ ربط 0.7.1 المفروضة من `material3` في CMP 1.13.0)
+→ 4 أخطاء `IrLinkageError` في الـwasm المنشور.
+- **المواءمة:** `kotlinx-datetime 0.7.1` · `compose-bom 2026.12.00` ·
+  `androidx-lifecycle 2.11.1` · `navigation3 1.2.2` (كلها مستقرة، موثّقة في
+  `docs/dependency-audit.md` §مواءمة 2026-12-15).
+- **انعكاسها على الكود:** `typealias kotlinx.datetime.Clock/Instant` في 0.7.1 لا تُحلّ
+  أعضاء `Clock.System` داخلها (`Unresolved reference 'System'` — أثبتته Probes مستقلة
+  بـ`kotlin-compiler-embeddable 2.4.21`). **الإصلاح:** استيراد `kotlin.time.Clock/Instant`
+  مباشرة من stdlib في: `AppKernel.kt`، `PrayerCalculator.kt`، `CityDatabase.kt`،
+  `TasbihScreen.kt`، `WidgetCountdownViews.kt`، `PrayerSnapshot.kt`،
+  `NotificationDesign.kt` (الأخير كان بالتأهيل الكامل `kotlinx.datetime.Clock`).
+- **الأرقام العربية-الهندية:** `shared/build/generated/compose` كان `UP-TO-DATE` بملفات
+  مولَّدة بثقافة `en-US` خطأ → حُذف المجلد كاملًا ليُعاد توليده (يجب عدم تجاوز
+  `org.gradle.jvmargs` على سطر الأوامر).
+
+**2) طلبات المالك الأربعة (مراجعة فورية ثم تنفيذ):**
+
+| الطلب | الحالة الفعلية قبل الإصلاح | الإصلاح |
+|---|---|---|
+| GPS فوري بلا إنترنت | الإقلاع كان **IP أولًا** (إنترنت) وGPS لا يُجرَّب تلقائيًا أبدًا + قفل `locationResolved` للأبد | `autoDetectLocationOnStartup` صار **GPS أولًا** عبر `tryGpsSilently()` (مهلة 10ث، صامت، بلا كبسولات) ثم IP ثم تلميحات الجهاز؛ وأُزيل القفل الدائم فيُعاد الاختبار في الإقلاع القادم. **وأُضيف طلب إذن الموقع مرة واحدة عند أول تشغيل** (`requestLocationIfNeverAsked` بلا فتح إعدادات) وانتظار منحه قبل الاكتشاف — وإلا لم يكن GPS ليعمل على أول تثبيت |
+| خلفية الودجت = قوس اليوم بالفلك | الودجت يستخدم جدول **ساعات ثابتة** (`getSkyColorsForSecond`) والتطبيق **أحداث شمسية حقيقية** | أُضيف `PrayerSnapshot.skyTimes` (نفس خريطة `times` من قاعدة التطبيق الأصلية) ووُسِّع `ArcBackground` كله بها؛ وتوحيد المصدر في `SkyColors.dynamicSkyPoints` + فرز دفاعي للنقاط |
+| تغيّر اللون في موعده تمامًا | الودجت يُحدَّث كل 15 دقيقة (عامل دوري) | `SkyTheme.nextTransitionSecond` + إنذار دقيق منفصل `WidgetBoundaryAlarm.ACTION_SKY` يُجدَّل عند التحوّل نفسه (+250ms)، مع شبكة WorkManager احتياطية |
+| عدّاد بلا سالب + انتقال فوري | نافذة سالبة 3–4ث عند فشل الإنذار، ومعاينة `WidgetsScreen` بلا انتقال للغد | خفض شبكة الأمان إلى 1.2ث، وشمول **الإشعار الحي** في موجّه الإنذار الدقيق (`hasCountdownDisplay`)، وانتقال `WidgetsScreen` إلى أوقات غد الحقيقية (`tomorrowTimes`) |
+
+- **تطابق النجوم:** شرط الليل في الودجت صار مطابقًا حرفيًا لشاشة «اليوم»
+  (`الليل يبدأ عند المغرب لا عند الغروب`) من خريطة `skyTimes` نفسها.
+- **آلية التحديث اللحظي القائمة أصلًا:** `TickReceiver` (‎`ACTION_TIME_TICK`‎ كل دقيقة)
+  يعيد بناء الودجت → التدرّج بين الانتقالات محدَّث ≤60 ثانية.
+
+**3) الإصدار:** `1.3.25` — `versionCode 10830` (`androidApp/build.gradle.kts`،
+`desktopApp` `packageVersion`، `index.html` `?v=1.3.25` و`sw.js?v=6`)،
+و`sw.js` `CACHE = amsakiah-karar-v6` (**إلزامي**: الكاش-الأول على `.wasm` كان سيُبقي
+المنصة المعطوبة عند المستخدمين الحاليين للأبد).
+- **كسر المصيدة نهائيًا:** `index.html` يمسح كاش `amsakiah-karar-*` **مرة واحدة لكل
+  إصدار** (مفتاح `localStorage`) قبل تحميل `amsakiah.js`؛ لأن SW القديم يظل مسيطرًا
+  أثناء أول تحميل ويخدم `.wasm` كاش-أولًا. وصار `.wasm` في `sw.js` **شبكة-أولًا**
+  (يسقط إلى الكاش أوفلاين) حتى لا يعود الملف المعطوب أبدًا.
+- **قيود البناء المحلي:** الجهاز 4GB RAM فقط و`-Xmx4096M` كان يُنهي خادم الجلسة أثناء
+  تجميع wasm؛ لذلك التحقق والبناء على GitHub Actions (سياسة المشروع أصلًا).
+
+**4) حدود التحقق:** البناء المحلي بطيء (27–47 دقيقة لكل تشغيل)، ولا بناء wasm محلي —
+الاعتماد على GitHub Actions للنشر. `websearch` يفشل HTTP 402؛ klibs.io MCP بديل.
+
+**الخطوة التالية:** بناء تحقق (`:shared:compileAndroidMain :shared:compileKotlinWasmJs
+:androidApp:compileDebugKotlin`) → commit + push + وسم `v1.3.25` عبر Actions →
+طلب من المستخدم Hard Refresh ومسح بيانات الموقع.
+
+---
+
+
 
 **السبب الجذري (تشخيص فعلي عبر Chrome/DevTools Protocol على نسخة مبنية محليًا):**
 1. **الخطأ القاتل:** `IrLinkageError` من Kotlin/Wasm عند تركيب الواجهة:

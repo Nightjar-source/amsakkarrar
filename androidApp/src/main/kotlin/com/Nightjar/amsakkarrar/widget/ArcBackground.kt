@@ -22,16 +22,17 @@ import kotlin.math.min
  * Glance / RemoteViews لا يرسمان تدرجات لونيّة، لذلك تُولَّد الخلفية كصورة
  * تُحقَن عبر `setImageBitmap` خلف بقية المحتوى في كل ودجت وإشعار.
  *
- * المصدر الوحيد للتدرّج: [SkyTheme.getSkyColorsForSecond] — نفسها التي تستخدمها
- * شاشات «اليوم» والفوانيس (call it القوس).
+ * المصدر الوحيد للتدرّج: [SkyTheme.getDynamicSkyColors] بنفس خريطة أوقات اليوم
+ * الفلكية التي تستخدمها شاشة «اليوم» ([skyTimes]) — فالانتقالات تقع عند وقتها
+ * الحقيقي (شروق/غروب/شفق بحسب الموسم والخط الجغرافي) لا بساعات ثابتة.
  */
 object ArcBackground {
 
     /** زوج الألوان للخلفية في لحظة زمنية محددة (top → bottom as ARGB). */
     data class SkyPair(val top: Int, val bottom: Int)
 
-    fun skyPairFor(nowSeconds: Int): SkyPair {
-        val (top, bottom, _) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+    fun skyPairFor(nowSeconds: Int, skyTimes: Map<String, Double>? = null): SkyPair {
+        val (top, bottom, _) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         return SkyPair(top.toArgb(), bottom.toArgb())
     }
 
@@ -39,8 +40,8 @@ object ArcBackground {
      * استخراج «اللون السائد» من تدرّج السماء نفسه — يغني عن مكتبة Palette،
      * ويُستخدم مع `setColorized(true)` لصبغ كامل بطاقة الإشعار (إخفاء الحواف).
      */
-    fun dominantColorArgb(nowSeconds: Int): Int {
-        val (top, bottom, glow) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+    fun dominantColorArgb(nowSeconds: Int, skyTimes: Map<String, Double>? = null): Int {
+        val (top, bottom, glow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         // اللون السائد = لون أعلى السماء (حيث يرسم النظام هيدر الإشعار في MIUI/One UI)
         // ممزوجًا بالوهج بنسبة 30% — فيصبغ الهيدر بنفس درجة البطاقة فلا تظهر حواف.
         val r = (top.red * 0.7f + glow.red * 0.3f).coerceIn(0f, 1f)
@@ -65,9 +66,9 @@ object ArcBackground {
      * المعاملة (~1MB) على سامسونغ فيسقط الإشعار/الودجت بصمت.
      * الصورة تُمدَّد عبر `scaleType="fitXY"` إلى كامل البطاقة، والفرق البصري صفر.
      */
-    fun renderStrip(nowSeconds: Int, heightPx: Int = 256): Bitmap {
+    fun renderStrip(nowSeconds: Int, heightPx: Int = 256, skyTimes: Map<String, Double>? = null): Bitmap {
         val h = heightPx.coerceIn(64, 512)
-        val (top, bottom, _) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+        val (top, bottom, _) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         val out = Bitmap.createBitmap(4, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -91,9 +92,10 @@ object ArcBackground {
         nowSeconds: Int,
         widthPx: Int = 720,
         heightPx: Int = 320,
-        cornerRadiusPx: Float = 42f
+        cornerRadiusPx: Float = 42f,
+        skyTimes: Map<String, Double>? = null
     ): Bitmap {
-        val (top, bottom, glow) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+        val (top, bottom, glow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         val out = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val wF = widthPx.toFloat()
@@ -161,8 +163,8 @@ object ArcBackground {
      * ملاحظة: التدرّج عمودي بحت، لذا لا تغيّر زيادة العرض أي تفاصيل لونية؛
      * الحفاظ على 480×480 يعطي حافة حادة على الشاشات عالية الكثافة.
      */
-    fun renderFor(nowSeconds: Int, paddingPx: Int = 0, sizePx: Int = 480): Bitmap {
-        val (top, bottom, _) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+    fun renderFor(nowSeconds: Int, paddingPx: Int = 0, sizePx: Int = 480, skyTimes: Map<String, Double>? = null): Bitmap {
+        val (top, bottom, _) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         val side = sizePx.coerceIn(64, 960)
         val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -327,8 +329,8 @@ object ArcBackground {
     }
 
     /** لون تُغلف طبقة ترفع نقطة مرور «glow» بلطف (يؤطّر الخلفية). */
-    fun glowArgb(nowSeconds: Int): Int {
-        val (_, _, glow) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+    fun glowArgb(nowSeconds: Int, skyTimes: Map<String, Double>? = null): Int {
+        val (_, _, glow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         return glow.toArgb()
     }
 
@@ -340,14 +342,16 @@ object ArcBackground {
         nowSeconds: Int,
         weatherCode: Int? = null,
         sunriseHour: Double = 6.0,
-        sunsetHour: Double = 18.0
+        sunsetHour: Double = 18.0,
+        skyTimes: Map<String, Double>? = null
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(context.packageName, com.Nightjar.amsakkarrar.R.layout.widget_background_arc)
         val bitmap = renderHeroBackdrop(
             nowSeconds = nowSeconds,
             weatherCode = weatherCode,
             sunriseHour = sunriseHour,
-            sunsetHour = sunsetHour
+            sunsetHour = sunsetHour,
+            skyTimes = skyTimes
         )
         views.setImageViewBitmap(com.Nightjar.amsakkarrar.R.id.arc_bg_image, bitmap)
         return views
@@ -362,9 +366,10 @@ object ArcBackground {
         sunriseHour: Double = 6.0,
         sunsetHour: Double = 18.0,
         widthPx: Int = 360,
-        heightPx: Int = 260
+        heightPx: Int = 260,
+        skyTimes: Map<String, Double>? = null
     ): Bitmap {
-        val (top, bottom, glow) = SkyTheme.getSkyColorsForSecond(nowSeconds.toFloat())
+        val (top, bottom, glow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         val out = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val wF = widthPx.toFloat()
@@ -381,9 +386,12 @@ object ArcBackground {
         }
         canvas.drawRect(0f, 0f, wF, hF, bgPaint)
 
-        // النجوم الليلية مطابقة لشاشة «اليوم»
-        val nowHour = nowSeconds / 3600.0
-        val isNight = !(nowHour >= sunriseHour && nowHour < sunsetHour)
+        // النجوم الليلية — نفس تعريف الليل في شاشة «اليوم» حرفيًا:
+        // الليل يبدأ عند مغرب اليوم لا عند الغروب، وينتهي عند الشروق،
+        // والمرجع خريطة أوقات اليوم نفسها (لا ساعات ثابتة).
+        val sunriseSec = (skyTimes?.get("sunrise") ?: sunriseHour) * 3600.0
+        val maghribSec = (skyTimes?.get("maghrib") ?: sunsetHour) * 3600.0
+        val isNight = nowSeconds < sunriseSec || nowSeconds >= maghribSec
         if (isNight) {
             val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
             SkyTheme.celestialStars.forEach { star ->

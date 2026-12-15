@@ -121,6 +121,25 @@ private class AndroidPermissionController(private val context: Context) : Permis
         ) ?: openAppSettings()
     }
 
+    /**
+     * إقلاع GPS: نطلب الإذن مرة واحدة فقط في أول تشغيل، وبلا أي فتح للإعدادات.
+     * إن رفض المستخدم سابقًا نحترم قراره ونمضي إلى الاحتياطي (IP ثم تلميحات الجهاز).
+     */
+    override fun requestLocationIfNeverAsked(): Boolean {
+        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) return false
+        if (hasAskedLocation()) return false
+        markLocationAsked()
+        locationLauncher?.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        ) ?: return false
+        return true
+    }
+
     override fun requestExactAlarm() {
         if (Build.VERSION.SDK_INT >= 31) {
             runCatching {

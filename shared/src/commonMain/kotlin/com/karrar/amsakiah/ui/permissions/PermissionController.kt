@@ -15,6 +15,18 @@ interface PermissionController {
     fun refresh()
     fun requestNotifications()
     fun requestLocation()
+
+    /**
+     * طلب الموقع **مرة واحدة فقط عند أول تشغيل** (لتفعيل GPS فورًا بلا إنترنت).
+     *
+     * تختلف عن [requestLocation] في أنها:
+     * - لا تزعج المستخدم إن سُئل سابقًا (رفض سابق = احترام القرار، بلا نافذة).
+     * - لا تفتح إعدادات التطبيق أبدًا — هذا الإجراء من واجهة الصلاحيات لا الإقلاع.
+     *
+     * @return true إن أُطلقت نافذة النظام فعلًا (ينتظر المستدعي نتيجتها).
+     */
+    fun requestLocationIfNeverAsked(): Boolean = false
+
     fun requestExactAlarm()
     fun requestBatteryExemption()
     fun openAppSettings()

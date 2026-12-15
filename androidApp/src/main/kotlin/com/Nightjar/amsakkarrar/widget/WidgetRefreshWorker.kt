@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.Nightjar.amsakkarrar.notifications.LiveNotificationManager
 import com.Nightjar.amsakkarrar.notifications.SettingsLoader
+import com.karrar.amsakiah.ui.theme.SkyTheme
 import java.util.concurrent.TimeUnit
 
 /**
@@ -86,6 +87,14 @@ class WidgetRefreshWorker(
             }
         }
 
+        /**
+         * هل يعرض أي عنصر `Chronometer` يعدّ للحظة الصفر؟ (ودجت مثبّت أو إشعار حي)
+         * — عليه يعتمد الإنذار الدقيق لمنع أي إطار سالب على العدّاد المعروض.
+         */
+        private fun hasCountdownDisplay(context: Context): Boolean =
+            hasAnyWidget(context) ||
+                runCatching { SettingsLoader.load(context).liveNotification }.getOrDefault(false)
+
         private val WIDGET_RECEIVERS = listOf(
             TodayWidgetReceiver::class.java,
             TimesWidgetReceiver::class.java,
@@ -96,18 +105,119 @@ class WidgetRefreshWorker(
             DailyDeedsWidgetReceiver::class.java,
         )
 
-        /** تحديث فوري عند دخول وقت الصلاة القادمة (يُجدول من WidgetUpdater) */
+        /**
+         * تحديث عند انتهاء العدّاد: إنذار دقيق أولًا + شبكة أمان عبر WorkManager.
+         *
+         * لماذا هذا مهم للعدّاد؟ `Chronometer` في أندرويد لا يتوقف عند الصفر —
+         * بعد تجاوز الأساس يعرض `-MM:SS` (‎`R.string.negative_duration`‎)، وأول
+         * نقرة سالبة تأتي ≈ 1001ms بعد الأساس. والإنذار الدقيق يعيد بناء الودجت
+         * عند الأساس مباشرة، فتُبنى اللقطة الجديدة بهدف جديد ومدة موجبة وينقلب
+         * العدّاد بلا أي إطار سالب.
+         *
+         * التأخير القديم ‎`+3000`‎ كان يضمن 3 ثوانٍ سالبة على الأقل، وWorkManager
+         * وحده غير دقيق في السكون فيطيل النافذة السالبة.
+         *
+         * شبكة الأمان تُلغى تلقائيًا حين ينجح الإنذار: التحديث الناجح يستدعي
+         * [scheduleBoundary] من جديد فيستبدل المهمة الفريدة (`REPLACE`).
+         *
+         * @param delayMillis المدة من الآن حتى الحد (تحتوي مهلة التموضع).
+         */
         fun scheduleBoundary(context: Context, delayMillis: Long) {
+            val appContext = context.applicationContext
+            // حماية من أي حساب متبقّر: لا نجدول أبدًا أقل من ثانية.
+            val delay = delayMillis.coerceAtLeast(1_000L)
+
+            // إنذار دقيق عند وجود ودجت مثبّت **أو إشعار حي مفعّل** — كلاهما يعرض
+            // Chronometer يعدّ للحظة الصفر، ولكلٍّ نافذة سالب لو تأخّر التحديث؛
+            // وإلا لا نوقظ الجهاز من السكون بلا داعٍ ونكتفي بشبكة WorkManager.
+            val exact = if (hasCountdownDisplay(appContext)) {
+                runCatching { WidgetBoundaryAlarm.schedule(appContext, delay) }
+                    .getOrDefault(false)
+            } else {
+                runCatching { WidgetBoundaryAlarm.cancel(appContext) }
+                false
+            }
+
+            // عند نجاح الإنذار تكون الشبكة مجرد تأمين تُلغى بعد التحديث الناجح؛
+            // وعند فشله تكون هي المسار الأساسي فتُقرَّب من الحد قدر الإمكان.
+            val fallbackDelay = if (exact) {
+                delay + BOUNDARY_FALLBACK_SLACK
+            } else {
+                delay + BOUNDARY_FALLBACK_SLACK_SOFT
+            }
+
             val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
-                .setInitialDelay(delayMillis.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
+                .setInitialDelay(fallbackDelay.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
                 .build()
             runCatching {
-                WorkManager.getInstance(context).enqueueUniqueWork(
+                WorkManager.getInstance(appContext).enqueueUniqueWork(
                     UNIQUE_NEXT_BOUNDARY,
                     ExistingWorkPolicy.REPLACE,
                     request
                 )
             }
         }
+
+        /**
+         * جدولة تحديث عند التحوّل اللوني **التالي** (فجر/شروق/زوال/عصر/غروب/مغرب/شفق).
+         *
+         * لماذا إنذارًا منفصلًا عن حد العدّاد؟ ألوان الودجت والإشعار تُشتق من
+         * الأوقات الفلكية الحقيقية، وانتقالاتها لا تقع بالضرورة عند حدّ صلاة
+         * (الشروق، الشفق بعد المغرب +40د، ما قبل الفجر −45د). الاعتماد على
+         * العامل الدوري وحده يُظهر اللون متغيّرًا حتى 15 دقيقة عن موعده،
+         * وهو خلاف طلب «التغيير في موعده تمامًا». المسار مستقل عن إنذار
+         * العدّاد فتبقى الجدولة مضبوطة لكليهما معًا.
+         *
+         * @param nowSeconds الثواني داخل اليوم بتوقيت المدينة (من اللقطة).
+         * @param skyTimes خريطة أوقات اليوم الفلكية من قاعدة التطبيق الأصلية.
+         */
+        fun scheduleSkyTransition(
+            context: Context,
+            nowSeconds: Int,
+            skyTimes: Map<String, Double>
+        ) {
+            if (skyTimes.isEmpty()) return
+            val appContext = context.applicationContext
+            // بلا ودجت ولا إشعار حي: لا داعي لوقظ الجهاز عند التحوّل.
+            val needed = hasCountdownDisplay(appContext)
+            if (!needed) {
+                runCatching { WidgetBoundaryAlarm.cancelSky(appContext) }
+                return
+            }
+
+            val next = SkyTheme.nextTransitionSecond(skyTimes, nowSeconds)
+            // +250ms كي يبدأ البناء بعد لحظة التحوّل لا قبلها (لا لون مبكّر أبدًا).
+            val delay = ((next - nowSeconds).coerceAtLeast(1) * 1000L) + 250L
+
+            val exact = runCatching { WidgetBoundaryAlarm.scheduleSky(appContext, delay) }
+                .getOrDefault(false)
+            if (exact) return
+
+            // بلا إنذار دقيق (رُفض الإذن): شبكة WorkManager كمسار احتياطي قريب.
+            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+                .setInitialDelay((delay + SKY_FALLBACK_SLACK).coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
+                .build()
+            runCatching {
+                WorkManager.getInstance(appContext).enqueueUniqueWork(
+                    UNIQUE_NEXT_SKY,
+                    ExistingWorkPolicy.REPLACE,
+                    request
+                )
+            }
+        }
+
+        /**
+         * مهلة شبكة الأمان بعد الحد. ‎1.2 ثانية‎ تعني أنه في أسوأ الحالات
+         * (فشل الإنذار الدقيق) لا تتجاوز النافذة السالبة ~ثانية واحدة بدل دقائق.
+         */
+        private const val BOUNDARY_FALLBACK_SLACK = 1_200L
+
+        /** نفس المهلة حين لا توفّر دقّة — هنا تكون الشبكة هي المسار الأساسي. */
+        private const val BOUNDARY_FALLBACK_SLACK_SOFT = 600L
+
+        /** مهلة شبكة الأمان بعد تحوّل اللون (هنا لا يوجد عدّاد يعرض السالب). */
+        private const val SKY_FALLBACK_SLACK = 2_000L
+
+        private const val UNIQUE_NEXT_SKY = "karar_widget_refresh_sky"
     }
 }

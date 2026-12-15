@@ -74,6 +74,8 @@ pwsh -File scripts/klibs-audit.ps1
 - Gradle Wrapper مثبّت على **9.4.1**، ولذلك AGP الأحدث المتوافق هو **9.2.1**؛
   AGP 9.3+ يتطلب Gradle 9.5+ وAGP 9.4+ يتطلب Gradle 9.6+.
 - `kotlinx-datetime` يبقى على خط **0.6.x** لأن 0.7+ يتضمن تغييرات كاسرة.
+  > **ألغى هذا القرار في 2026-12-15:** التثبيت على 0.6.x كان سبب تعطّل PWA
+  > (تجميع 0.6.2 ↔ ربط 0.7.1 الذي تطلبه material3 في CMP 1.13.0) → صار **0.7.1**.
 - كل اعتمادية في `commonMain` يجب أن تدعم `androidJvm` و`iosArm64`
   و`iosX64` و`iosSimulatorArm64`.
 

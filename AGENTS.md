@@ -56,7 +56,10 @@ gradle/libs.versions.toml  المصدر الوحيد لإصدارات الاعت
 - `compileSdk`/`targetSdk` 37، `minSdk` 24، JVM target 21.
 - استخدم `libs.*` دائمًا؛ لا تكتب إحداثيات حرفية في ملفات البناء.
 - كل اعتمادية في `commonMain` يجب أن تدعم Android وأهداف iOS الثلاثة.
-- `kotlinx-datetime` يبقى على خط `0.6.x` (0.7+ تغييرات كاسرة).
+- `kotlinx-datetime` على **0.7.1** (مواءمة 2026-12): هي الإصدار نفسه الذي تطلبه
+  `material3` في Compose Multiplatform 1.13.0 على كل الأهداف (wasm-js / desktop / ios).
+  الإبقاء على 0.6.2 كان يُجمَّع به الكود بينما يُربط بـ0.7.1 → `IrLinkageError` لـ`Instant`
+  وشاشة بيضاء في PWA. راجع `docs/dependency-audit.md`.
 
 ## klibs.io MCP
 

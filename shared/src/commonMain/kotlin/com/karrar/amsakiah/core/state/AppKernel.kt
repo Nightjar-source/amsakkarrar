@@ -13,8 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlinx.coroutines.withTimeoutOrNull
+// مواءمة 2026-12: typealias `kotlinx.datetime.Clock/Instant` في datetime 0.7.1 لا تُحلّ
+// أعضاء `Clock.System` (يُثبت خطأ `Unresolved reference 'System'`) — نستورد من stdlib مباشرة.
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
@@ -288,18 +291,35 @@ class AppKernel {
     }
 
     /**
-     * الاكتشاف الذكي التلقائي للمدينة عند التشغيل (أول تثبيت أو عند بقاء القيمة الافتراضية
-     * بسبب انقطاع الإنترنت سابقاً):
-     * - إذا سبق حفظ مدينة المستخدم (يدوياً / GPS / IP) وكان `locationResolved = true` -> يتوقف فوراً ولا يعيد الفحص أبداً.
-     * - إذا كان `locationResolved = false` -> يجرب الاتصال بصمت بـ IP، وعند النجاح (حتى لو تطابق مع كربلاء)
-     *   يحفظ المدينة ويثبّت `locationResolved = true` في الذاكرة الدائمة للأبد.
-     * - عند غياب الإنترنت -> يبقى على القيمة الافتراضية دون كراش أو إزعاج، ليعيد المحاولة تلقائياً في الفتح القادم.
+     * الاكتشاف الذكي التلقائي للمدينة عند التشغيل — **GPS أولًا وبلا إنترنت**.
+     *
+     * الترتيب (طلب المالك 2026-12: «GPS الجهاز فورًا بدون أي إنترنت»):
+     * 1) موقع الجهاز نفسه (آخر موقع معروف أو تحديث واحد) — يعمل في وضع الطيران تماماً.
+     * 2) IP — احتياطي لا يعمل إلا عند توفر الإنترنت.
+     * 3) تلميحات الجهاز الأوفلاين (المنطقة الزمنية/رمز الدولة) — بلا أي صلاحيات.
+     *
+     * القواعد:
+     * - الاختيار اليدوي الصريح (`manual`) لا يُعاد فحصه أبداً.
+     * - لا قفل دائم عند الفشل: إن لم يتحدد شيء يبقى `locationResolved = false`
+     *   فيُعاد الاختبار في الإقلاع القادم (كما في الوصف أدناه)، لا تثبيت
+     *   القيمة الافتراضية للأبد كما كان سابقاً.
+     * - لا كبسولات إنذار في هذا المسار؛ الفشل الصامت لا يزعج المستخدم.
      */
     suspend fun autoDetectLocationOnStartup() {
-        // إذا حُدّد الموقع سابقاً عبر IP أو GPS أو يدوياً، لا نعيد الفحص أبداً.
-        // أما إذا كان مؤقتاً عبر المنطقة الزمنية (tz_sim) لعدم توفر نت سابقاً، نسمح بالترقية عبر IP عند توفر النت.
+        // المدينة اليدوية مقدَّسة — لا نعيد الفحص أبداً.
+        if (settings.locationResolved && settings.locationSource == "manual") return
+
+        // (1) GPS أولًا — فوري وبلا أي إنترنت.
+        // يُجرَّب حتى لو كانت هناك مدينة IP سابقة، لأن طلب المالك «GPS الجهاز
+        // فورًا» يعني ترقية التحديد التقريبي إلى موقع فعلي عند توفره.
+        if (tryGpsSilently()) return
+
+        // GPS غير متاح (إذن مرفوض/خدمة مغلقة/لا إشارة): نحترم المدينة المحفوظة
+        // (IP أو تلميح الجهاز) ولا نكرّر طلب IP في كل إقلاع. الاستثناء tz_sim
+        // لأنه تخمين خام يستحق الترقية عبر IP عند توفر الشبكة.
         if (settings.locationResolved && settings.locationSource != "tz_sim") return
 
+        // (2) احتياطي: IP عند توفر الإنترنت.
         val ip = runCatching { fetchIpLocation() }.getOrNull()
         if (ip != null && (!settings.locationResolved || settings.locationSource == "tz_sim")) {
             val nearest = CityDatabase.nearest(ip.latitude, ip.longitude)
@@ -353,8 +373,70 @@ class AppKernel {
                 return
             }
         }
-        // إن تعذّر كلاهما: يثبّت القيمة الافتراضية ولا يعيد المحاولة تلقائياً
-        update { it.copy(locationResolved = true) }
+        // إن تعذّر كلاهما: لا نثبّت أي شيء — يبقى `locationResolved = false`
+        // فيُعاد اختبار GPS ثم IP في الإقلاع القادم تلقائياً (لا قفل دائم).
+    }
+
+    /**
+     * محاولة GPS **صامتة** عند الإقلاع — بلا إنترنت وبلا كبسولات إنذار.
+     *
+     * لماذا صامتة؟ عند الإقلاع قد لا يكون إذن الموقع ممنوحًا بعد أو تكون
+     * خدمة الموقع معطّلة؛ رسالة خطأ في هذه اللحظة إزعاج بلا فائدة، والاحتياطي
+     * (IP ثم تلميحات الجهاز) يتكفّل بالمتابعة.
+     *
+     * تُعيد true فقط عند نجاح مطابقة مدينة فعلية؛ والمهلة 10 ثوانٍ تمنع
+     * تعليق الإقلاع إن لم يصل تحديث الموقع (آخر موقع معروف يعود فوراً عادةً).
+     */
+    private suspend fun tryGpsSilently(): Boolean {
+        if (locatingGps) return false
+        locatingGps = true
+        try {
+            // لا نبتلع `CancellationException` — إلغاء الجلسة يجب أن يمرّ كما هو.
+            val maybePoint = try {
+                val provider = createLocationProvider()
+                if (!provider.isAvailable() || !provider.isLocationEnabled() || !provider.hasPermission()) {
+                    null
+                } else {
+                    withTimeoutOrNull(10_000L) { provider.currentLocation() }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val point = maybePoint ?: return false
+
+            val maybeNearest = try {
+                CityDatabase.nearest(point.lat, point.lon)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val nearest = maybeNearest ?: return false
+
+            nearby = nearest
+            update {
+                it.copy(
+                    cityName = nearest.city.name,
+                    countryName = nearest.city.country,
+                    latitude = point.lat,
+                    longitude = point.lon,
+                    timeZoneId = nearest.city.timeZoneId,
+                    useGps = true,
+                    locationSource = "gps",
+                    locationResolved = true
+                )
+            }
+            showToast(
+                "تم تحديد الموقع: ${nearest.city.name}",
+                ToastKind.LOCATION,
+                section = ToastSection.LOCATION_GPS
+            )
+            return true
+        } finally {
+            locatingGps = false
+        }
     }
 
     /** يُسجّل الخطأ في الحالة ويُظهره ككبسولة عائمة — لا إغلاق للتطبيق أبدًا. */

@@ -106,32 +106,13 @@ object SkyTheme {
     }
 
     /**
-     * حساب التدرج السماوي الفلكي اللحظي المتكيف تلقائياً مع الفصول (شتاءً وصيفاً):
-     * تُحسب نقاط التحول من مواقيت الفجر، الشروق، الزوال، الغروب، والمغرب الحقيقية
-     * لليوم الحالي بالمدينة المختارة، فيتحول إلى ليل كوني فور هبوط الشفق بعد المغرب.
+     * نقاط تحوّل التدرّج الفلكي لليوم الحالي (مرتّبة تصاعديًا بالثواني).
+     *
+     * تُستخدم في مكانين معًا لضمان التطابق الحرفي:
+     * 1) رسم التدرّج في شاشة «اليوم» والودجت والإشعارات.
+     * 2) جدولة حدث تحديث عند التحوّل تمامًا (انظر [nextTransitionSecond]).
      */
-    fun getDynamicSkyColors(
-        currentSeconds: Float,
-        times: Map<String, Double>? = null
-    ): Triple<Color, Color, Color> {
-        val s = (currentSeconds % 86400f + 86400f) % 86400f
-        if (times == null || times.isEmpty()) {
-            for (i in 0 until skyGradients.size - 1) {
-                val curr = skyGradients[i]
-                val next = skyGradients[i + 1]
-                if (s >= curr.tSeconds && s <= next.tSeconds) {
-                    val span = next.tSeconds - curr.tSeconds
-                    val fraction = if (span == 0f) 0f else (s - curr.tSeconds) / span
-                    return Triple(
-                        lerpColor(curr.top, next.top, fraction),
-                        lerpColor(curr.bottom, next.bottom, fraction),
-                        lerpColor(curr.glow, next.glow, fraction)
-                    )
-                }
-            }
-            return Triple(skyGradients[0].top, skyGradients[0].bottom, skyGradients[0].glow)
-        }
-
+    fun dynamicSkyPoints(times: Map<String, Double>): List<SkyGradientPoint> {
         val fajrSec = (times["fajr"] ?: 5.3).toFloat() * 3600f
         val sunriseSec = (times["sunrise"] ?: 6.5).toFloat() * 3600f
         val dhuhrSec = (times["dhuhr"] ?: 12.2).toFloat() * 3600f
@@ -141,7 +122,7 @@ object SkyTheme {
         val nightFallSec = (maghribSec + 40f * 60f).coerceAtMost(86300f)
         val preDawnSec = (fajrSec - 45f * 60f).coerceAtLeast(100f)
 
-        val dynamicGradients = listOf(
+        return listOf(
             SkyGradientPoint(0f, Color(8, 10, 25), Color(15, 15, 40), Color(70, 100, 255, 76)),
             SkyGradientPoint(preDawnSec, Color(15, 12, 35), Color(40, 25, 60), Color(100, 80, 200, 102)),
             // الشروق الشتوي والفجر الصادق
@@ -154,22 +135,59 @@ object SkyTheme {
             SkyGradientPoint(maghribSec, Color(0xFF1E142B), Color(0xFFC0392B), Color(0xFFE65100)),
             SkyGradientPoint(nightFallSec, Color(18, 15, 40), Color(35, 20, 55), Color(90, 50, 150, 128)),
             SkyGradientPoint(86400f, Color(8, 10, 25), Color(15, 15, 40), Color(70, 100, 255, 76))
-        )
+        // فرز دفاعي: أي نقطة خارج الترتيب (عصر متأخر، مغرب مبكّر…) كانت تُرجع
+        // لون الليل طوال فترة كاملة بدل التدرّج الصحيح.
+        ).sortedBy { it.tSeconds }
+    }
 
-        for (i in 0 until dynamicGradients.size - 1) {
-            val curr = dynamicGradients[i]
-            val next = dynamicGradients[i + 1]
-            if (s >= curr.tSeconds && s <= next.tSeconds) {
-                val span = next.tSeconds - curr.tSeconds
-                val fraction = if (span == 0f) 0f else (s - curr.tSeconds) / span
-                return Triple(
-                    lerpColor(curr.top, next.top, fraction),
-                    lerpColor(curr.bottom, next.bottom, fraction),
-                    lerpColor(curr.glow, next.glow, fraction)
-                )
+    /**
+     * ثانية اليوم **التالية** التي يتغيّر فيها لون التدرّج — لجدولة تحديث الودجت
+     * عند التحوّل تمامًا (لا قبل موعده ولا بعده) بدل انتظار العامل الدوري كل 15 دقيقة.
+     *
+     * @return ثوانٍ داخل اليوم من نطاق 1..86400؛ لا تُعيد قيمة الحدث الحالي أبدًا.
+     */
+    fun nextTransitionSecond(times: Map<String, Double>?, nowSeconds: Int): Int {
+        val now = ((nowSeconds % 86400) + 86400) % 86400
+        val points: List<Float> = if (times.isNullOrEmpty()) {
+            skyGradients.map { it.tSeconds }
+        } else {
+            dynamicSkyPoints(times).map { it.tSeconds }
+        }
+        val next = points.firstOrNull { it > now.toFloat() } ?: 86400f
+        return next.toInt().coerceIn(1, 86400)
+    }
+
+    /**
+     * حساب التدرج السماوي الفلكي اللحظي المتكيف تلقائياً مع الفصول (شتاءً وصيفاً):
+     * تُحسب نقاط التحول من مواقيت الفجر، الشروق، الزوال، الغروب، والمغرب الحقيقية
+     * لليوم الحالي بالمدينة المختارة، فيتحول إلى ليل كوني فور هبوط الشفق بعد المغرب.
+     */
+    fun getDynamicSkyColors(
+        currentSeconds: Float,
+        times: Map<String, Double>? = null
+    ): Triple<Color, Color, Color> {
+        val s = (currentSeconds % 86400f + 86400f) % 86400f
+        // المصدر الوحيد لنقاط التحوّل: بدون أوقات اليوم نعود إلى الجدول المرجعي
+        // الثابت، وبها نبني النقاط الفلكية الحقيقية — لا يوجد مساران متعارضان.
+        val points = if (times.isNullOrEmpty()) skyGradients else dynamicSkyPoints(times)
+        var curr = points.first()
+        var next = points.first()
+        for (i in 0 until points.size - 1) {
+            val a = points[i]
+            val b = points[i + 1]
+            if (s >= a.tSeconds && s <= b.tSeconds) {
+                curr = a
+                next = b
+                break
             }
         }
-        return Triple(dynamicGradients[0].top, dynamicGradients[0].bottom, dynamicGradients[0].glow)
+        val span = next.tSeconds - curr.tSeconds
+        val fraction = if (span <= 0f) 0f else (s - curr.tSeconds) / span
+        return Triple(
+            lerpColor(curr.top, next.top, fraction),
+            lerpColor(curr.bottom, next.bottom, fraction),
+            lerpColor(curr.glow, next.glow, fraction)
+        )
     }
 
     fun getKashidaMonthParts(monthName: String?): Pair<String, String> {

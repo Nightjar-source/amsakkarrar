@@ -82,6 +82,13 @@ private class IosPermissionController : PermissionController {
         }
     }
 
+    /** أول تشغيل فقط: نافذة إذن الموقع إن لم يُسأل المستخدم بعد. */
+    override fun requestLocationIfNeverAsked(): Boolean {
+        if (CLLocationManager.authorizationStatus() != kCLAuthorizationStatusNotDetermined) return false
+        locationManager.requestWhenInUseAuthorization()
+        return true
+    }
+
     override fun requestExactAlarm() = Unit
     override fun requestBatteryExemption() = Unit
 
