@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import androidx.compose.ui.graphics.toArgb
 import com.karrar.amsakiah.ui.theme.SkyTheme
+import com.Nightjar.amsakkarrar.R
 import kotlin.math.max
 import kotlin.math.min
 
@@ -349,8 +350,7 @@ object ArcBackground {
         skyTimes: Map<String, Double>? = null,
         blurred: Boolean = false
     ): android.widget.RemoteViews {
-        val r = com.Nightjar.amsakkarrar.R
-        val views = android.widget.RemoteViews(context.packageName, r.layout.widget_background_arc)
+        val views = android.widget.RemoteViews(context.packageName, R.layout.widget_background_arc)
         val sky = renderSkyBase(
             nowSeconds = nowSeconds,
             sunriseHour = sunriseHour,
@@ -358,13 +358,13 @@ object ArcBackground {
             skyTimes = skyTimes,
             blurred = blurred
         )
-        views.setImageViewBitmap(r.id.arc_bg_image, sky)
+        views.setImageViewBitmap(R.id.arc_bg_image, sky)
         if (blurred) {
             // زجاج ضبابي: طبقة بيضاء شفافة فوق السماء المموّهة (بديل صادق لغياب blur خلف
             // الـwallpaper في RemoteViews — انظر docs/widget-blur.md).
-            views.setInt(r.id.arc_frost, "setBackgroundColor", 0x33FFFFFF)
+            views.setInt(R.id.arc_frost, "setBackgroundColor", 0x33FFFFFF)
         } else {
-            views.setInt(r.id.arc_frost, "setBackgroundColor", 0x00000000)
+            views.setInt(R.id.arc_frost, "setBackgroundColor", 0x00000000)
         }
         val frames = renderWeatherFrames(
             weatherCode = weatherCode,
@@ -373,18 +373,18 @@ object ArcBackground {
             sunsetHour = sunsetHour,
             skyTimes = skyTimes
         )
-        val frameIds = intArrayOf(r.id.arc_frame_0, r.id.arc_frame_1, r.id.arc_frame_2, r.id.arc_frame_3)
+        val frameIds = intArrayOf(R.id.arc_frame_0, R.id.arc_frame_1, R.id.arc_frame_2, R.id.arc_frame_3)
         if (frames == null) {
-            views.setViewVisibility(r.id.arc_weather_flip, android.view.View.GONE)
+            views.setViewVisibility(R.id.arc_weather_flip, android.view.View.GONE)
         } else {
-            views.setViewVisibility(r.id.arc_weather_flip, android.view.View.VISIBLE)
+            views.setViewVisibility(R.id.arc_weather_flip, android.view.View.VISIBLE)
             frameIds.forEachIndexed { i, id ->
                 views.setImageViewBitmap(id, frames[i % frames.size])
             }
             // سرعة التبديل حسب نوع الطقس (مطر 162ms / ثلج 1375ms / سحاب 21250ms)
             // — ViewFlipper يدير المؤقّت داخل عملية المشغّل بلا إيقاظ التطبيق.
             views.setInt(
-                r.id.arc_weather_flip,
+                R.id.arc_weather_flip,
                 "setFlipInterval",
                 weatherFlipIntervalMs(weatherCode).toInt()
             )
