@@ -47,6 +47,13 @@
 **4) حدود التحقق:** البناء المحلي بطيء (27–47 دقيقة لكل تشغيل)، ولا بناء wasm محلي —
 الاعتماد على GitHub Actions للنشر. `websearch` يفشل HTTP 402؛ klibs.io MCP بديل.
 
+**5) نتيجة النشر والتحقق (2026-12-16):** `v1.3.25` نُشر بنجاح (APK + Windows + Web PWA)
+بعد إعادة تشغيل وظيفة الصفحات (كان أثر `github-pages` مكررًا في نفس التشغيل فرفض
+`deploy-pages`). **التحقق الفعلي:** Chrome بلا واجهة على الموقع الحي → سجل الكونسول
+`[amsakiah] module loaded` + `viewport created` بلا أي `IrLinkageError`/`Uncaught`،
+ولقطة 430×900 أظهرت شاشة «اليوم» كاملة (قوس + عدّاد + ألوان سماء ليلية) بنسبة بياض 0.9%
+فقط ⇒ الشاشة البيضاء انتهت.
+
 **الخطوة التالية:** بناء تحقق (`:shared:compileAndroidMain :shared:compileKotlinWasmJs
 :androidApp:compileDebugKotlin`) → commit + push + وسم `v1.3.25` عبر Actions →
 طلب من المستخدم Hard Refresh ومسح بيانات الموقع.
