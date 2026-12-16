@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
  * - tasbih: تفاحة مسبحة (خرزات حول حلقة + شرّابة).
  * - tasks: ورقة ملاحظة بنجمة محفورة.
  *
- * نفس المسارات مصدَّرة إلى `assets/icons/keys/*.svg` عبر `assets/scripts/export_svgs.py`.
+ * نفس المسارات مصدَّرة إلى مجلد `assets/icons/keys/` (ملفات SVG) عبر `assets/scripts/export_svgs.py`.
  */
 internal object KeyGlyphs {
     private data class GlyphPath(val data: String, val evenOdd: Boolean = false)
