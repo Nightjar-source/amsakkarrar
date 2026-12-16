@@ -191,8 +191,19 @@ private val lastDayNeedles = listOf("الاخير", "اخير", "الاخيرة"
 private fun impliedHijriDates(title: String, contextMonth: Int?): Set<Pair<Int, Int>> {
     val t = norm(title)
     val titleMonths = (1..12).filter { m -> monthNeedles(m).any { t.contains(norm(it)) } }
+    // مطابقة اليوم بالعبارة الأطول أولًا: تمنع التقاط "الخامس" من داخل
+    // "الخامس والعشرين" (وكان يُحسب يوم 5 خطأ) أو "الثاني" من "الثاني عشر".
+    val ordinalMatches = (1..30).mapNotNull { d ->
+        val matchedNeedle = dayOrdinals(d).map { norm(it) }
+            .filter { it.isNotBlank() && t.contains(it) }
+            .maxByOrNull { it.length }
+        if (matchedNeedle != null) d to matchedNeedle else null
+    }
+    val filteredOrdinalDays = ordinalMatches.filter { (_, needle) ->
+        ordinalMatches.none { (_, other) -> other.length > needle.length && other.contains(needle) }
+    }.map { it.first }.sorted()
     val days = buildList {
-        (1..30).filter { d -> dayOrdinals(d).any { t.contains(norm(it)) } }.forEach { add(it) }
+        addAll(filteredOrdinalDays)
         digitDay.findAll(t).map { it.value.toInt() }.filter { it in 1..30 }.forEach { add(it) }
         if (lastDayNeedles.any { t.contains(norm(it)) }) add(LAST_DAY)
     }.distinct()

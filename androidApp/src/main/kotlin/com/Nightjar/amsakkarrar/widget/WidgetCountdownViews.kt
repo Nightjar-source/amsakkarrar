@@ -96,7 +96,12 @@ private fun prayerCells(snapshot: PrayerSnapshot): List<PrayerCell> {
  * يملأ مربعات الصلوات الست داخل RemoteViews الهيدر — مع أيقونة كل صلاة المميزة
  * وكلمة صباحاً/مساءً بالجانب لتفادي الفراغات.
  */
-private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compact: Boolean) {
+private fun applyPrayerCells(
+    views: RemoteViews,
+    snapshot: PrayerSnapshot,
+    compact: Boolean,
+    ink: WidgetInk.Palette
+) {
     val cells = prayerCells(snapshot)
     val normalCell = if (compact) R.drawable.widget_prayer_cell_compact else R.drawable.widget_prayer_cell
     val activeCell = if (compact) R.drawable.widget_prayer_cell_active_compact else R.drawable.widget_prayer_cell_active
@@ -109,7 +114,7 @@ private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compa
         }
         views.setViewVisibility(PRAYER_CELL_IDS[i], android.view.View.VISIBLE)
         views.setImageViewResource(PRAYER_ICON_IDS[i], widgetPrayerIconRes(cell.id))
-        val iconTint = if (cell.active) 0xFFFFD700.toInt() else 0xFFB3B9C0D4.toInt()
+        val iconTint = if (cell.active) ink.accent else ink.muted
         views.setInt(PRAYER_ICON_IDS[i], "setColorFilter", iconTint)
         views.setTextViewText(PRAYER_LABEL_IDS[i], cell.label)
         views.setTextViewText(PRAYER_TIME_IDS[i], cell.time)
@@ -119,7 +124,7 @@ private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compa
         } else {
             views.setViewVisibility(PRAYER_PERIOD_IDS[i], android.view.View.VISIBLE)
             views.setTextViewText(PRAYER_PERIOD_IDS[i], cell.period)
-            views.setTextColor(PRAYER_PERIOD_IDS[i], if (cell.active) 0xFFFFD700.toInt() else 0xFF99B9C0D4.toInt())
+            views.setTextColor(PRAYER_PERIOD_IDS[i], if (cell.active) ink.accent else ink.muted)
         }
 
         views.setInt(
@@ -127,8 +132,8 @@ private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compa
             "setBackgroundResource",
             if (cell.active) activeCell else normalCell
         )
-        views.setTextColor(PRAYER_LABEL_IDS[i], if (cell.active) 0xFFFFD700.toInt() else 0xFFB3B9C0D4.toInt())
-        views.setTextColor(PRAYER_TIME_IDS[i], if (cell.active) 0xFFFAFAD2.toInt() else 0xFFF5F5F7.toInt())
+        views.setTextColor(PRAYER_LABEL_IDS[i], if (cell.active) ink.accent else ink.secondary)
+        views.setTextColor(PRAYER_TIME_IDS[i], if (cell.active) ink.accent else ink.primary)
     }
 }
 
@@ -147,12 +152,15 @@ private fun applyPrayerCells(views: RemoteViews, snapshot: PrayerSnapshot, compa
 fun countdownRemoteViews(
     context: Context,
     snapshot: PrayerSnapshot,
-    compact: Boolean = false
+    compact: Boolean = false,
+    ink: WidgetInk.Palette = WidgetInk.forWidget(context, snapshot = snapshot)
 ): RemoteViews {
     val layout = if (compact) R.layout.widget_chrono_compact else R.layout.widget_chrono_large
     val views = RemoteViews(context.packageName, layout)
 
     views.setTextViewText(R.id.widget_chrono_label, "باقي على ${snapshot.nextLabel}")
+    views.setTextColor(R.id.widget_chrono_label, if (compact) ink.secondary else ink.accent)
+    views.setTextColor(R.id.widget_chrono, ink.accent)
 
     // تصحيح الانحراف: اللقطة قد تكون من كاش عمره ثوانٍ؛ نطرح الفارق حتى يطابق
     // عدّاد الودجت الإشعار الحي وساعة الجهاز بالثانية.
@@ -173,6 +181,7 @@ fun countdownRemoteViews(
 
     if (!compact) {
         views.setTextViewText(R.id.widget_chrono_target, "موعد ${snapshot.nextTime} • ${snapshot.city}")
+        views.setTextColor(R.id.widget_chrono_target, ink.muted)
         // شريط تقدم مرسوم كصورة (تدرج المرجع + رأس مستدير) — نفس منطق النسبة
         // لدى الإشعار الحي، لكن بزوايا مضمونة على سامسونج/شاومي.
         val percent = (snapshot.periodProgress * 100f).coerceIn(0f, 100f)
@@ -180,6 +189,8 @@ fun countdownRemoteViews(
         // طرفا الشريط (widgetsnotifications.html: منتصف الليل ← الإمساك).
         views.setTextViewText(R.id.widget_progress_start, snapshot.periodStartLabel)
         views.setTextViewText(R.id.widget_progress_end, snapshot.periodEndLabel)
+        views.setTextColor(R.id.widget_progress_start, ink.muted)
+        views.setTextColor(R.id.widget_progress_end, ink.muted)
     }
 
     return views
@@ -195,7 +206,8 @@ fun countdownRemoteViews(
 fun todayHeroRemoteViews(
     context: Context,
     snapshot: PrayerSnapshot,
-    compact: Boolean = false
+    compact: Boolean = false,
+    ink: WidgetInk.Palette = WidgetInk.forWidget(context, snapshot = snapshot)
 ): RemoteViews {
     val layout = if (compact) R.layout.widget_today_hero_compact else R.layout.widget_today_hero
     val views = RemoteViews(context.packageName, layout)
@@ -203,7 +215,18 @@ fun todayHeroRemoteViews(
     views.setTextViewText(R.id.widget_kashida_pre, pre)
     views.setTextViewText(R.id.widget_kashida_day, snapshot.hijriDay.toString())
     views.setTextViewText(R.id.widget_kashida_post, post)
+    // ألوان الكشيدة متباينة حسب الخلفية: الأطراف بلون الحبر الأساسي ورقم اليوم باللون المميز.
+    views.setTextColor(R.id.widget_kashida_pre, ink.primary)
+    views.setTextColor(R.id.widget_kashida_day, ink.accent)
+    views.setTextColor(R.id.widget_kashida_post, ink.primary)
+    // تصغير ديناميكي يمنع تداخل رقم اليوم مع الكشيدة عند المساحات الصغيرة.
+    val wingSp = if (compact) 18f else 24f
+    val daySp = if (compact) 14f else 18f
+    views.setTextViewTextSize(R.id.widget_kashida_pre, android.util.TypedValue.COMPLEX_UNIT_SP, wingSp)
+    views.setTextViewTextSize(R.id.widget_kashida_day, android.util.TypedValue.COMPLEX_UNIT_SP, daySp)
+    views.setTextViewTextSize(R.id.widget_kashida_post, android.util.TypedValue.COMPLEX_UNIT_SP, wingSp)
     views.setTextViewText(R.id.widget_hero_date, "${snapshot.gregorianText} • ${snapshot.city}، ${snapshot.settings.countryName}")
+    views.setTextColor(R.id.widget_hero_date, ink.secondary)
     if (snapshot.weatherText.isNotBlank()) {
         views.setTextViewText(R.id.widget_hero_weather, snapshot.weatherText)
         views.setViewVisibility(R.id.widget_hero_weather, android.view.View.VISIBLE)
@@ -211,6 +234,11 @@ fun todayHeroRemoteViews(
         views.setViewVisibility(R.id.widget_hero_weather, android.view.View.GONE)
     }
     views.setTextViewText(R.id.widget_hero_label, "باقي على ${snapshot.nextLabel}")
+    views.setTextColor(R.id.widget_hero_label, ink.accent)
+    views.setTextColor(R.id.widget_hero_chrono, ink.primary)
+    views.setTextColor(R.id.widget_hero_weather, ink.secondary)
+    views.setTextColor(R.id.widget_hero_progress_start, ink.muted)
+    views.setTextColor(R.id.widget_hero_progress_end, ink.muted)
 
     val driftMs = if (snapshot.generatedAtElapsed > 0L) {
         (SystemClock.elapsedRealtime() - snapshot.generatedAtElapsed).coerceAtLeast(0L)
@@ -233,7 +261,7 @@ fun todayHeroRemoteViews(
     views.setTextViewText(R.id.widget_hero_progress_end, snapshot.periodEndLabel)
     // شبكة الصلوات الست داخل الـHero نفسه — نفس هوية Glance PrayerBoxCell
     // (القادمة ذهبية شفافة، والباقية زجاج أبيض شفاف) مع احترام 12/24 ساعة.
-    applyPrayerCells(views, snapshot, compact)
+    applyPrayerCells(views, snapshot, compact, ink)
     return views
 }
 
@@ -244,9 +272,14 @@ fun todayHeroRemoteViews(
 fun clockRemoteViews(
     context: Context,
     snapshot: PrayerSnapshot,
-    compact: Boolean = false
+    compact: Boolean = false,
+    ink: WidgetInk.Palette = WidgetInk.forWidget(context, snapshot = snapshot)
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_clock)
+    views.setTextColor(R.id.widget_clock_time, ink.primary)
+    views.setTextColor(R.id.widget_clock_day, ink.accent)
+    views.setTextColor(R.id.widget_clock_date, ink.muted)
+    views.setTextColor(R.id.widget_clock_city, ink.muted)
     val parts = snapshot.gregorianText.split(" ")
     val dayName = parts.firstOrNull().orEmpty()
     views.setTextViewText(R.id.widget_clock_day, dayName)
@@ -265,11 +298,13 @@ fun clockRemoteViews(
 
 /**
  * ترويسة الشهر الهجري بخط Reem Kufi الأصلي (RemoteViews لأن Glance يقيّد الخطوط لخطوط النظام فقط).
+ * الترتيب/الألوان مطابقة لـ KashidaHeader: pre/post أبيض، رقم اليوم ذهبي.
  */
 fun kashidaRemoteViews(
     context: Context,
     snapshot: PrayerSnapshot,
-    fontSizeSp: Float = 20f
+    fontSizeSp: Float = 20f,
+    ink: WidgetInk.Palette = WidgetInk.forWidget(context, snapshot = snapshot)
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_kashida)
     val (pre, post) = com.karrar.amsakiah.ui.theme.SkyTheme.getKashidaMonthParts(snapshot.hijriMonth)
@@ -277,8 +312,15 @@ fun kashidaRemoteViews(
     views.setTextViewText(R.id.widget_kashida_day, snapshot.hijriDay.toString())
     views.setTextViewText(R.id.widget_kashida_post, post)
     val wingSize = (fontSizeSp + 2f).coerceAtLeast(14f)
+    val daySize = fontSizeSp.coerceAtLeast(13f)
     views.setTextViewTextSize(R.id.widget_kashida_pre, android.util.TypedValue.COMPLEX_UNIT_SP, wingSize)
-    views.setTextViewTextSize(R.id.widget_kashida_day, android.util.TypedValue.COMPLEX_UNIT_SP, fontSizeSp.coerceAtLeast(13f))
+    views.setTextViewTextSize(R.id.widget_kashida_day, android.util.TypedValue.COMPLEX_UNIT_SP, daySize)
     views.setTextViewTextSize(R.id.widget_kashida_post, android.util.TypedValue.COMPLEX_UNIT_SP, wingSize)
+    // ألوان متباينة حسب الخلفية الفعلية (WCAG/M3).
+    val wingColor = ink.primary
+    val dayColor = ink.accent
+    views.setTextColor(R.id.widget_kashida_pre, wingColor)
+    views.setTextColor(R.id.widget_kashida_day, dayColor)
+    views.setTextColor(R.id.widget_kashida_post, wingColor)
     return views
 }

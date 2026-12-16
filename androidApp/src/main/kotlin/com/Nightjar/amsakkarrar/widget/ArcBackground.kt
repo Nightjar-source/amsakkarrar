@@ -335,7 +335,10 @@ object ArcBackground {
     }
 
     /**
-     * خلفية القوس المتدرّجة التي تُحقَن خلف محتوى الودجت مع تزامن فوري لتأثيرات الطقس والنجوم.
+     * خلفية الودجت الحيّة: طبقة سماء ساكنة (تدرّج + توهج + نجوم) + طبقة طقس متحركة
+     * عبر [android.widget.ViewFlipper] (autoStart) تتبدّل إطاراتها داخل عملية المشغّل
+     * نفسه دون إيقاظ التطبيق — نفس معايير RemoteViews المدعومة رسميًا
+     * (ViewFlipper/ImageView) وبأقل حمولة ممكنة تحت حد 1MB للمعاملة.
      */
     fun backgroundRemoteViews(
         context: Context,
@@ -343,31 +346,64 @@ object ArcBackground {
         weatherCode: Int? = null,
         sunriseHour: Double = 6.0,
         sunsetHour: Double = 18.0,
-        skyTimes: Map<String, Double>? = null
+        skyTimes: Map<String, Double>? = null,
+        blurred: Boolean = false
     ): android.widget.RemoteViews {
-        val views = android.widget.RemoteViews(context.packageName, com.Nightjar.amsakkarrar.R.layout.widget_background_arc)
-        val bitmap = renderHeroBackdrop(
+        val r = com.Nightjar.amsakkarrar.R
+        val views = android.widget.RemoteViews(context.packageName, r.layout.widget_background_arc)
+        val sky = renderSkyBase(
             nowSeconds = nowSeconds,
+            sunriseHour = sunriseHour,
+            sunsetHour = sunsetHour,
+            skyTimes = skyTimes,
+            blurred = blurred
+        )
+        views.setImageViewBitmap(r.id.arc_bg_image, sky)
+        if (blurred) {
+            // زجاج ضبابي: طبقة بيضاء شفافة فوق السماء المموّهة (بديل صادق لغياب blur خلف
+            // الـwallpaper في RemoteViews — انظر docs/widget-blur.md).
+            views.setInt(r.id.arc_frost, "setBackgroundColor", 0x33FFFFFF)
+        } else {
+            views.setInt(r.id.arc_frost, "setBackgroundColor", 0x00000000)
+        }
+        val frames = renderWeatherFrames(
             weatherCode = weatherCode,
+            nowSeconds = nowSeconds,
             sunriseHour = sunriseHour,
             sunsetHour = sunsetHour,
             skyTimes = skyTimes
         )
-        views.setImageViewBitmap(com.Nightjar.amsakkarrar.R.id.arc_bg_image, bitmap)
+        val frameIds = intArrayOf(r.id.arc_frame_0, r.id.arc_frame_1, r.id.arc_frame_2, r.id.arc_frame_3)
+        if (frames == null) {
+            views.setViewVisibility(r.id.arc_weather_flip, android.view.View.GONE)
+        } else {
+            views.setViewVisibility(r.id.arc_weather_flip, android.view.View.VISIBLE)
+            frameIds.forEachIndexed { i, id ->
+                views.setImageViewBitmap(id, frames[i % frames.size])
+            }
+            // سرعة التبديل حسب نوع الطقس (مطر 162ms / ثلج 1375ms / سحاب 21250ms)
+            // — ViewFlipper يدير المؤقّت داخل عملية المشغّل بلا إيقاظ التطبيق.
+            views.setInt(
+                r.id.arc_weather_flip,
+                "setFlipInterval",
+                weatherFlipIntervalMs(weatherCode).toInt()
+            )
+        }
         return views
     }
 
-    /**
-     * خلفية الودجت النقية المتدرّجة مع تأثيرات الطقس الحية (سحاب/مطر/ثلج/نجوم) — بدون منحنى المسار المكرّر.
-     */
-    fun renderHeroBackdrop(
+    /** عدد إطارات الطقس المتحركة في الودجت (دورة قصيرة يكرّرها ViewFlipper تلقائيًا). */
+    const val WEATHER_FRAME_COUNT = 4
+
+    /** صورة السماء الأساسية (تدرّج + توهج + نجوم) — 160×120 تمدّد بسلاسة وتخفّض الحمولة. */
+    fun renderSkyBase(
         nowSeconds: Int,
-        weatherCode: Int? = null,
         sunriseHour: Double = 6.0,
         sunsetHour: Double = 18.0,
-        widthPx: Int = 360,
-        heightPx: Int = 260,
-        skyTimes: Map<String, Double>? = null
+        widthPx: Int = 160,
+        heightPx: Int = 120,
+        skyTimes: Map<String, Double>? = null,
+        blurred: Boolean = false
     ): Bitmap {
         val (top, bottom, glow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), skyTimes)
         val out = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
@@ -375,7 +411,6 @@ object ArcBackground {
         val wF = widthPx.toFloat()
         val hF = heightPx.toFloat()
 
-        // الخلفية العمودية الأساسية للقوس
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 0f, hF,
@@ -386,9 +421,6 @@ object ArcBackground {
         }
         canvas.drawRect(0f, 0f, wF, hF, bgPaint)
 
-        // النجوم الليلية — نفس تعريف الليل في شاشة «اليوم» حرفيًا:
-        // الليل يبدأ عند مغرب اليوم لا عند الغروب، وينتهي عند الشروق،
-        // والمرجع خريطة أوقات اليوم نفسها (لا ساعات ثابتة).
         val sunriseSec = (skyTimes?.get("sunrise") ?: sunriseHour) * 3600.0
         val maghribSec = (skyTimes?.get("maghrib") ?: sunsetHour) * 3600.0
         val isNight = nowSeconds < sunriseSec || nowSeconds >= maghribSec
@@ -406,7 +438,6 @@ object ArcBackground {
             }
         }
 
-        // توهج سماوي خفيف يطابق سكاي القوس بدون خطوط مسار متكرّرة
         val glowColor = glow.toArgb()
         val skyGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
@@ -418,45 +449,240 @@ object ArcBackground {
         }
         canvas.drawRect(0f, 0f, wF, hF, skyGlowPaint)
 
-        // تأثيرات الطقس المتزامنة مع شاشة اليوم (سحب / مطر / ثلج)
-        if (weatherCode != null) {
-            val isCloudy = weatherCode in 1..48
-            val isRain = (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95
-            val isSnow = (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86
-            if (isCloudy || isRain || isSnow) {
-                val veilAlpha = if (isNight) 0x1F else 0x29
-                val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.FILL
-                    color = android.graphics.Color.argb(veilAlpha, 226, 232, 240)
-                }
-                canvas.drawOval(RectF(wF * 0.05f, hF * 0.06f, wF * 0.56f, hF * 0.28f), cloudPaint)
-                canvas.drawOval(RectF(wF * 0.42f, hF * 0.02f, wF * 0.96f, hF * 0.25f), cloudPaint)
+        if (!blurred) return out
+        // «ضبابي» الحقيقي للخلفية: تصغير مكعّب ثم تكبير ناعم (box blur فعلي على البكسلات)
+        // ينتج تدرّجًا زجاجيًا مموّهًا حقيقيًا بدل الادعاء بوجود blur خلفي غير مدعوم.
+        val small = Bitmap.createScaledBitmap(out, 16, 12, true)
+        val blurredOut = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val c2 = Canvas(blurredOut)
+        val p2 = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        c2.drawBitmap(small, null, RectF(0f, 0f, wF, hF), p2)
+        if (small !== out) small.recycle()
+        return blurredOut
+    }
+
+    /**
+     * إطارات طبقة الطقس المتحركة (شفافة الخلفية) — 4 إطارات لكل دورة، بنفس أنماط
+     * وألوان [com.karrar.amsakiah.ui.components.WeatherEffects] في شاشة القوس:
+     * - مطر: تبليط 60×90dp بخطين مائلين لكل بلاطة (الدورة 650ms ⇒ إطار كل ~162ms).
+     * - ثلج: تبليط 80×80dp بثلاث حبيبات لكل بلاطة (الدورة 5500ms ⇒ إطار كل 1375ms).
+     * - سحاب: عناقيد بيضوية تنجرف ببطء (دورة 85s ⇒ إطار كل ~21s).
+     * تُعاد `null` إذا كان الجو صحوًا (فتُخفى الطبقة تمامًا بلا أي عمل إضافي).
+     */
+    fun renderWeatherFrames(
+        weatherCode: Int?,
+        nowSeconds: Int,
+        sunriseHour: Double = 6.0,
+        sunsetHour: Double = 18.0,
+        widthPx: Int = 200,
+        heightPx: Int = 150,
+        skyTimes: Map<String, Double>? = null
+    ): List<Bitmap>? {
+        if (weatherCode == null) return null
+        val isCloudy = weatherCode in 1..48
+        val isRain = (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95
+        val isSnow = (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86
+        if (!isCloudy && !isRain && !isSnow) return null
+        val sunriseSec = (skyTimes?.get("sunrise") ?: sunriseHour) * 3600.0
+        val maghribSec = (skyTimes?.get("maghrib") ?: sunsetHour) * 3600.0
+        val isNight = nowSeconds < sunriseSec || nowSeconds >= maghribSec
+        return (0 until WEATHER_FRAME_COUNT).map { phaseIndex ->
+            renderWeatherOverlay(
+                isCloudy = isCloudy,
+                isRain = isRain,
+                isSnow = isSnow,
+                isNight = isNight,
+                phase = phaseIndex.toFloat() / WEATHER_FRAME_COUNT.toFloat(),
+                widthPx = widthPx,
+                heightPx = heightPx
+            )
+        }
+    }
+
+    /** فاصل تبديل الإطارات (ms) حسب نوع الطقس — ليطابق سرعة شاشة القوس. */
+    fun weatherFlipIntervalMs(weatherCode: Int?): Long {
+        if (weatherCode == null) return 650L
+        val isRain = (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95
+        val isSnow = (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86
+        return when {
+            isRain -> 162L
+            isSnow -> 1375L
+            weatherCode in 1..48 -> 21250L
+            else -> 650L
+        }
+    }
+
+    private fun renderWeatherOverlay(
+        isCloudy: Boolean,
+        isRain: Boolean,
+        isSnow: Boolean,
+        isNight: Boolean,
+        phase: Float,
+        widthPx: Int,
+        heightPx: Int
+    ): Bitmap {
+        // RGB_565 يخفض الحمولة إلى النصف (إطارات بلا قناة ألفا مطلوبة هنا لأن الخلفية
+        // شفافة أصلًا — نستخدم ARGB_8888 فقط لأن RGB_565 لا يدعم الشفافية).
+        val out = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val wF = widthPx.toFloat()
+        val hF = heightPx.toFloat()
+        val p = phase.coerceIn(0f, 1f)
+
+        // السحاب/الضباب — مطابق لعناقيد WeatherEffects (نفس ألوان الليل/النهار).
+        if (isCloudy || isRain || isSnow) {
+            val cloudTop = if (isNight) 0xFF94A3B8.toInt() else 0xFFFFFFFF.toInt()
+            val cloudMid = if (isNight) 0xFF64748B.toInt() else 0xFFE2E8F0.toInt()
+            val cloudAlpha = if (isRain) 0.42f else 0.55f
+            val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = android.graphics.Color.argb((cloudAlpha * 255).toInt(), 226, 232, 240)
             }
-            if (isRain) {
-                val rainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isNight) 0x55B8D4F8.toInt() else 0x48E2EEFF.toInt()
-                    strokeWidth = 1.8f
-                    strokeCap = Paint.Cap.ROUND
-                }
-                for (i in 0 until 26) {
-                    val x = wF * (((i * 37) % 100) / 100f)
-                    val y = hF * (((i * 53) % 88) / 100f)
-                    canvas.drawLine(x, y, x - 4.5f, y + 14f, rainPaint)
-                }
+            // انزياح السحب: ±6px حول المركز على امتداد الدورة (28dp على شاشة ~390dp).
+            val dx = (p - 0.5f) * 12f
+            val unit = wF
+            fun oval(cx: Float, top: Float, wFrac: Float, hFrac: Float, offset: Float) {
+                canvas.drawOval(
+                    RectF(
+                        cx - wFrac * unit * 0.5f + offset,
+                        top,
+                        cx + wFrac * unit * 0.5f + offset,
+                        top + hFrac * hF
+                    ),
+                    veilPaint
+                )
             }
-            if (isSnow) {
-                val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xAAFFFFFF.toInt()
-                    style = Paint.Style.FILL
+            oval(unit * 0.20f, hF * 0.10f, 0.38f, 0.22f, dx)
+            oval(unit * 0.76f, hF * 0.08f, 0.34f, 0.20f, -dx)
+            if (isRain || isSnow || (isCloudy && p >= 0f)) {
+                val midPaint = Paint(veilPaint).apply {
+                    color = android.graphics.Color.argb((0.38f * 255).toInt(), 0x64, 0x74, 0x8B)
                 }
-                for (i in 0 until 22) {
-                    val x = wF * (((i * 41) % 100) / 100f)
-                    val y = hF * (((i * 61) % 92) / 100f)
-                    val r = 1.6f + (i % 3) * 0.7f
-                    canvas.drawCircle(x, y, r, snowPaint)
+                fun oval2(cx: Float, top: Float, wFrac: Float, hFrac: Float, offset: Float) {
+                    canvas.drawOval(
+                        RectF(
+                            cx - wFrac * unit * 0.5f + offset,
+                            top,
+                            cx + wFrac * unit * 0.5f + offset,
+                            top + hFrac * hF
+                        ),
+                        midPaint
+                    )
+                }
+                oval2(unit * 0.50f, hF * 0.20f, 0.30f, 0.18f, dx * 0.7f)
+                oval2(unit * 0.02f, hF * 0.23f, 0.24f, 0.15f, -dx * 0.6f)
+            }
+            // لون السحاب الأعلى (ألمع) كلمسة علوية
+            canvas.drawOval(
+                RectF(wF * 0.10f + dx, hF * 0.02f, wF * 0.42f + dx, hF * 0.13f),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = withAlpha(cloudTop, (0.30f * 255).toInt())
+                }
+            )
+            canvas.drawOval(
+                RectF(wF * 0.60f - dx, hF * 0.01f, wF * 0.90f - dx, hF * 0.12f),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = withAlpha(cloudMid, (0.28f * 255).toInt())
+                }
+            )
+        }
+
+        if (isRain) {
+            // تبليط 60×90dp مطابق لخلفية المطر في شاشة القوس — إزاحة رأسية ربع بلاطة لكل إطار.
+            val tileW = wF / 5.2f
+            val tileH = tileW * 1.5f
+            val offsetY = p * tileH
+            val cols = kotlin.math.ceil(wF / tileW).toInt().coerceAtLeast(1) + 1
+            val rows = kotlin.math.ceil(hF / tileH).toInt().coerceAtLeast(1) + 2
+            val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x8CBAE6FD.toInt()
+                strokeWidth = (wF / 200f).coerceAtLeast(1f) * 1.2f
+                strokeCap = Paint.Cap.ROUND
+            }
+            val pale = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x6BE0F2FE.toInt()
+                strokeWidth = (wF / 200f).coerceAtLeast(1f) * 1.0f
+                strokeCap = Paint.Cap.ROUND
+            }
+            val s = tileW / 60f
+            for (col in 0 until cols) {
+                val x = col * tileW - tileW * 0.5f
+                for (row in -1 until rows) {
+                    val y = row * tileH + offsetY
+                    canvas.drawLine(x + 18f * s, y + 10f * s, x + 12f * s, y + 36f * s, light)
+                    canvas.drawLine(x + 48f * s, y + 42f * s, x + 42f * s, y + 68f * s, pale)
                 }
             }
         }
+
+        if (isSnow) {
+            // تبليط 80×80dp — ثلاث حبيبات لكل بلاطة مع تمايل خفيف.
+            val tile = wF / 4.6f
+            val offsetY = p * tile
+            val cols = kotlin.math.ceil(wF / tile).toInt().coerceAtLeast(1) + 1
+            val rows = kotlin.math.ceil(hF / tile).toInt().coerceAtLeast(1) + 2
+            val s = tile / 80f
+            val angleBase = p * 2f * Math.PI.toFloat()
+            val white78 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC7FFFFFF.toInt(); style = Paint.Style.FILL }
+            val pale62 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9EE2E8F0.toInt(); style = Paint.Style.FILL }
+            val white70 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3FFFFFF.toInt(); style = Paint.Style.FILL }
+            for (col in 0 until cols) {
+                val x = col * tile
+                for (row in -1 until rows) {
+                    val y = row * tile + offsetY
+                    val sway = kotlin.math.sin(angleBase + col + row) * 4f * s
+                    canvas.drawCircle(x + 20f * s + sway, y + 20f * s, 1.7f * s, white78)
+                    canvas.drawCircle(x + 58f * s - sway, y + 48f * s, 1.2f * s, pale62)
+                    canvas.drawCircle(x + 35f * s + sway * 0.5f, y + 68f * s, 1.4f * s, white70)
+                }
+            }
+        }
+        return out
+    }
+
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        android.graphics.Color.argb(
+            alpha.coerceIn(0, 255),
+            android.graphics.Color.red(color),
+            android.graphics.Color.green(color),
+            android.graphics.Color.blue(color)
+        )
+
+    /**
+     * يبني صورة السماء + الطقس في إطار واحد (للتوافق مع أي استدعاء قديم/معاينات).
+     */
+    fun renderHeroBackdrop(
+        nowSeconds: Int,
+        weatherCode: Int? = null,
+        sunriseHour: Double = 6.0,
+        sunsetHour: Double = 18.0,
+        widthPx: Int = 360,
+        heightPx: Int = 260,
+        skyTimes: Map<String, Double>? = null
+    ): Bitmap {
+        val base = renderSkyBase(
+            nowSeconds = nowSeconds,
+            sunriseHour = sunriseHour,
+            sunsetHour = sunsetHour,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            skyTimes = skyTimes
+        )
+        val frames = renderWeatherFrames(
+            weatherCode = weatherCode,
+            nowSeconds = nowSeconds,
+            sunriseHour = sunriseHour,
+            sunsetHour = sunsetHour,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            skyTimes = skyTimes
+        ) ?: return base
+        val out = base.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(out)
+        canvas.drawBitmap(frames.first(), 0f, 0f, null)
+        frames.forEach { it.recycle() }
         return out
     }
 

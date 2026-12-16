@@ -180,6 +180,24 @@ object NotificationDesign {
             .build()
     }.getOrNull()
 
+    private fun notifInk(snapshotNowSeconds: Int, skyTimes: Map<String, Double>): Triple<Int, Int, Int> {
+        val (top, bottom, _) = com.karrar.amsakiah.ui.theme.SkyTheme.getDynamicSkyColors(
+            snapshotNowSeconds.toFloat(), skyTimes
+        )
+        val mid = androidx.compose.ui.graphics.lerp(top, bottom, 0.5f)
+        val bgArgb = android.graphics.Color.argb(
+            (mid.alpha * 255).toInt().coerceIn(0, 255),
+            (mid.red * 255).toInt().coerceIn(0, 255),
+            (mid.green * 255).toInt().coerceIn(0, 255),
+            (mid.blue * 255).toInt().coerceIn(0, 255)
+        )
+        val primary = ArcBackground.contrastingTextColorArgb(bgArgb)
+        val isLightInk = primary == 0xFFFFFFFF.toInt()
+        val secondary = if (isLightInk) 0xE6F8FAFC.toInt() else 0xCC1F2937.toInt()
+        val accent = if (isLightInk) 0xFFFFD700.toInt() else 0xFF6B4700.toInt()
+        return Triple(primary, secondary, accent)
+    }
+
     private fun liveViews(
         context: Context,
         snapshot: PrayerSnapshot,
@@ -188,6 +206,7 @@ object NotificationDesign {
         val isDay = snapshot.isDaytime
         val remaining = snapshot.remainingSeconds.coerceAtLeast(0)
         val layout = if (compact) R.layout.notification_live_compact else R.layout.notification_live
+        val (primary, secondary, accent) = notifInk(snapshot.nowSeconds, snapshot.skyTimes)
 
         return RemoteViews(context.packageName, layout).apply {
             val notifBmp = if (compact) {
@@ -199,9 +218,13 @@ object NotificationDesign {
             setImageViewBitmap(R.id.notif_bg_image, notifBmp)
             if (compact) {
                 setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel} · ${snapshot.nextTime}")
+                setTextColor(R.id.live_label, primary)
             } else {
                 setTextViewText(R.id.live_label, "باقي على ${snapshot.nextLabel}")
                 setTextViewText(R.id.live_target, snapshot.nextTime)
+                setTextColor(R.id.live_label, secondary)
+                setTextColor(R.id.live_target, primary)
+                runCatching { setTextColor(R.id.live_remaining_label, secondary) }
             }
             // عدّاد تنازلي ينبض داخل النظام بلا أي تحديث من التطبيق.
             setChronometerCountDown(R.id.live_chrono, true)
@@ -211,6 +234,7 @@ object NotificationDesign {
                 null,
                 true
             )
+            setTextColor(R.id.live_chrono, accent)
             // شريط التقدم — صورة تُرسم كاملة (المسار + التعبئة + الأطراف المستديرة)
             val progressBmp = if (compact) {
                 ArcBackground.progressBitmap(isDay, snapshot.periodProgress * 100f, 330, 28)
@@ -308,12 +332,14 @@ object NotificationDesign {
         compact: Boolean
     ): RemoteViews {
         val seconds = currentDaySeconds(context)
+        val skyTimes = skyTimesOf(context)
+        val (primary, secondary, accent) = notifInk(seconds, skyTimes)
         val layout = if (compact) R.layout.notification_prayer_compact else R.layout.notification_prayer
         return RemoteViews(context.packageName, layout).apply {
             val notifBmp = if (compact) {
-                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f, skyTimes = skyTimesOf(context))
+                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 180, cornerRadiusPx = 36f, skyTimes = skyTimes)
             } else {
-                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f, skyTimes = skyTimesOf(context))
+                ArcBackground.renderNotifBackground(seconds, widthPx = 720, heightPx = 360, cornerRadiusPx = 44f, skyTimes = skyTimes)
             }
             setViewVisibility(R.id.notif_bg_image, android.view.View.VISIBLE)
             setImageViewBitmap(R.id.notif_bg_image, notifBmp)
@@ -325,6 +351,10 @@ object NotificationDesign {
                     if (nextLabel.isBlank()) "تقبل الله طاعتكم"
                     else "القادمة: $nextLabel ($nextTime) · تقبل الله طاعتكم"
                 )
+                setTextColor(R.id.prayer_compact_title, primary)
+                setTextColor(R.id.prayer_compact_time, accent)
+                setTextColor(R.id.prayer_compact_sub, secondary)
+                runCatching { setInt(R.id.prayer_compact_bell, "setColorFilter", accent) }
                 return@apply
             }
             setTextViewText(R.id.prayer_name, prayerLabel)
@@ -334,6 +364,14 @@ object NotificationDesign {
                 if (nextLabel.isBlank()) "الصلاة القادمة" else "الصلاة القادمة ($nextLabel)"
             )
             setTextViewText(R.id.prayer_next_time, nextTime)
+            runCatching { setTextColor(R.id.prayer_title_prefix, primary) }
+            runCatching { setTextColor(R.id.prayer_sub, secondary) }
+            runCatching { setTextColor(R.id.prayer_current_label, secondary) }
+            runCatching { setInt(R.id.prayer_bell, "setColorFilter", accent) }
+            setTextColor(R.id.prayer_name, accent)
+            setTextColor(R.id.prayer_current, primary)
+            setTextColor(R.id.prayer_next_label, secondary)
+            setTextColor(R.id.prayer_next_time, accent)
         }
     }
 

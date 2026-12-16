@@ -154,7 +154,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
 
-        // ==================== تنبيه خطوط العرض العليا (مرصد الكفيل 3D) ====================
+        // ==================== تنبيه خطوط العرض العليا (مرصد الكفيل) ====================
         if (times.isHighLatAnomaly) {
             item {
                 GlassCard(
@@ -706,7 +706,7 @@ private fun SettingsHero(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "مرصد الكفيل 3D",
+                        text = "مرصد الكفيل",
                         style = TextStyle(
                             brush = Brush.linearGradient(
                                 listOf(KararColors.Teal, KararColors.Violet)
@@ -775,6 +775,7 @@ private fun SettingsHero(
                         when {
                             settings.useGps -> CityDatabase.proximityLabel(state.nearby).ifBlank { "محدّد عبر GPS" }
                             settings.locationSource == "ip" -> "استشعار تلقائي عبر IP — ${settings.latitude.round1()} , ${settings.longitude.round1()}"
+                            settings.locationSource == "tz_sim" -> "افتراضي من المنطقة الزمنية — ${settings.latitude.round1()} , ${settings.longitude.round1()}"
                             else -> "اختيار يدوي — ${settings.latitude.round1()} , ${settings.longitude.round1()}"
                         },
                         color = KararColors.TextMuted,
@@ -946,7 +947,15 @@ private fun SettingsHero(
         )
         Spacer(Modifier.height(10.dp))
 
-        // فرعيات المعيار (قواعد خطوط العرض الصيفية من ملف الكفيل) — المتقدمة
+        // فرعيات المعيار (قواعد خطوط العرض الصيفية من ملف الكفيل) — المتقدمة:
+        // تظهر فقط للمدن ذات خطوط العرض العليا/حالات الشفق الخاصة وفق ملف الكفيل،
+        // ولا تُعرض افتراضيًا لبقية المدن العالمية.
+        val isHighLatRegion = remember(settings.latitude, settings.longitude, settings.methodCode) {
+            kotlin.math.abs(settings.latitude) >= 47.5 || runCatching {
+                PrayerCalculator.timesFor(settings, today).isHighLatAnomaly
+            }.getOrDefault(false)
+        }
+        if (isHighLatRegion) {
         Text(
             "المتقدمة: الزوايا وخطوط العرض العليا",
             color = KararColors.TextMuted,
@@ -1027,6 +1036,7 @@ private fun SettingsHero(
                 }
             }
         }
+        } // if (isHighLatRegion)
 
         // مذهب حساب العصر (يظهر بنعومة للمعايير غير الشيعية)
         AnimatedVisibility(

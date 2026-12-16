@@ -29,11 +29,13 @@ fun KashidaHeader(
     hijriDay: Int,
     monthName: String,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 44.sp
+    fontSize: TextUnit = 44.sp,
+    // تباين ديناميكي: يُمرَّر اللون الأكثر تباينًا مع خلفية السماء الحالية من الشاشة/الودجت.
+    inkColor: Color = OnSky.text,
+    dayColor: Color = OnSky.gold
 ) {
     val reem = KararFonts.ReemKufi
-    // الكشيدة تعيش دائمًا فوق سماء ملوّنة ⇒ حبر أبيض وذهب ساطع في الوضعين.
-    val ink = OnSky.text
+    val ink = inkColor
     val (pre, post) = SkyTheme.getKashidaMonthParts(monthName)
     val unit = fontSize.value
     val daySize = (unit * 0.72f).sp
@@ -67,7 +69,7 @@ fun KashidaHeader(
             // رقم اليوم فوقها بالذهبي
             Text(
                 text = hijriDay.toString(),
-                color = OnSky.gold,
+                color = dayColor,
                 fontSize = daySize,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = reem,

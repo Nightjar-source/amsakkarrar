@@ -71,16 +71,30 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
-// ---------- ألوان الويدجت (مطابقة لـ widgetsnotifications.html) ----------
+// ---------- ألوان الويدجت ----------
 private val WidgetCard = Color(0x33000000)
 private val WidgetActive = Color(0x26FFB432)
-private val Gold = Color(0xFFFFD700)
-private val GoldSoft = Color(0xFFFAFAD2)
-private val TextPrimary = Color(0xFFFFFFFF)
-private val TextSecondary = Color(0xFFE2E8F0)
-private val TextMuted = Color(0xFFCBD5E1)
 private val DayGradient = Color(0xFFFF9F1C)
 private val NightGradient = Color(0xFF80A1D4)
+
+/**
+ * حبر الودجت المتباين مع خلفيته الفعلية (سماء ARC أو خلفية النمط) — يوفّره
+ * [WidgetFrame] عبر [androidx.compose.runtime.CompositionLocalProvider] لكل عناصر المحتوى،
+ * فيختار أبيض أو داكنًا وفق WCAG / Material 3 عبر [WidgetInk].
+ */
+private val LocalWidgetInk = androidx.compose.runtime.staticCompositionLocalOf<WidgetInk.Palette?> { null }
+
+@Composable
+private fun inkPrimary(): Color = LocalWidgetInk.current?.primaryColor ?: Color(0xFFFFFFFF)
+
+@Composable
+private fun inkSecondary(): Color = LocalWidgetInk.current?.secondaryColor ?: Color(0xFFE2E8F0)
+
+@Composable
+private fun inkMuted(): Color = LocalWidgetInk.current?.mutedColor ?: Color(0xFFCBD5E1)
+
+@Composable
+private fun inkAccent(): Color = LocalWidgetInk.current?.accentColor ?: Color(0xFFFFD700)
 
 /**
  * ثلاث درجات تكيّف، تُحسب من حجم الودجت الفعلي على الشاشة:
@@ -160,6 +174,10 @@ private fun WidgetFrame(
     val widgetColors = WidgetColors.snapshot(context, appWidgetId)
     val background = widgetColors.composeBackground
     val isArc = widgetColors.isArc
+    val isBlur = WidgetStyleStore.current(context, appWidgetId) == WidgetStyleStore.BLUR
+    val ink = remember(appWidgetId, widgetColors, snapshot.nowSeconds) {
+        WidgetInk.forWidget(context, appWidgetId, snapshot)
+    }
     val skyColors = remember(snapshot.nowSeconds, snapshot.skyTimes) {
         SkyTheme.getDynamicSkyColors(snapshot.nowSeconds.toFloat(), snapshot.skyTimes)
     }
@@ -197,13 +215,29 @@ private fun WidgetFrame(
                 ),
                 modifier = GlanceModifier.fillMaxSize()
             )
+        } else if (isBlur) {
+            // «ضبابي» حقيقي بصريًا: نفس سماء اليوم لكنها مموّهة بضباب بكسل فعلي
+            // (تصغير ثم تكبير ناعم + طبقة زجاج بيضاء) بدل لون مسطّح — انظر docs/widget-blur.md.
+            AndroidRemoteViews(
+                remoteViews = ArcBackground.backgroundRemoteViews(
+                    context = context,
+                    nowSeconds = snapshot.nowSeconds,
+                    weatherCode = null,
+                    sunriseHour = snapshot.sunriseHour,
+                    sunsetHour = snapshot.sunsetHour,
+                    skyTimes = snapshot.skyTimes,
+                    blurred = true
+                ),
+                modifier = GlanceModifier.fillMaxSize()
+            )
         }
+        androidx.compose.runtime.CompositionLocalProvider(LocalWidgetInk provides ink) {
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .padding(1.dp)
                 .then(
-                    if (isArc) {
+                    if (isArc || isBlur) {
                         GlanceModifier
                     } else {
                         GlanceModifier.background(background)
@@ -218,6 +252,7 @@ private fun WidgetFrame(
             horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
             content = content
         )
+        }
     }
 }
 
@@ -248,7 +283,7 @@ private fun oemCornerRadius(): Int =
 @Composable
 private fun WidgetKashida(context: Context, snapshot: PrayerSnapshot, fontSize: Int = 26) {
     AndroidRemoteViews(
-        remoteViews = kashidaRemoteViews(context, snapshot, fontSizeSp = fontSize.toFloat()),
+        remoteViews = kashidaRemoteViews(context, snapshot, fontSizeSp = fontSize.toFloat(), ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
         modifier = GlanceModifier.fillMaxWidth()
     )
 }
@@ -292,7 +327,7 @@ internal fun widgetPrayerIconRes(id: String): Int = when (id) {
 private fun PrayerBoxCell(entry: PrayerEntry, active: Boolean, modifier: GlanceModifier, compact: Boolean) {
     val timeOnly = entry.time.substringBefore(" ")
     val periodOnly = entry.time.substringAfter(" ", "").trim()
-    val tintColor = if (active) Gold else TextSecondary
+    val tintColor = if (active) inkAccent() else inkSecondary()
     Column(
         modifier = modifier
             .background(if (active) WidgetActive else WidgetCard)
@@ -323,7 +358,7 @@ private fun PrayerBoxCell(entry: PrayerEntry, active: Boolean, modifier: GlanceM
             Text(
                 text = timeOnly,
                 style = TextStyle(
-                    color = color(if (active) GoldSoft else TextPrimary),
+                    color = color(if (active) inkAccent() else inkPrimary()),
                     fontSize = if (compact) 9.sp else 11.sp,
                     fontWeight = FontWeight.Bold
                 ),
@@ -334,7 +369,7 @@ private fun PrayerBoxCell(entry: PrayerEntry, active: Boolean, modifier: GlanceM
                 Text(
                     text = periodOnly,
                     style = TextStyle(
-                        color = color(if (active) Gold else TextMuted),
+                        color = color(if (active) inkAccent() else inkMuted()),
                         fontSize = if (compact) 5.5.sp else 6.5.sp,
                         fontWeight = FontWeight.Bold
                     ),
@@ -410,13 +445,13 @@ private fun TodayWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
                 // هيدر RemoteViews بخط Reem Kufi + شريط بيضوي سميك + العدّاد بوحدات
                 // + شبكة الصلوات الست داخل الـHero نفسه (وليست صف Glance مكرر).
                 AndroidRemoteViews(
-                    remoteViews = todayHeroRemoteViews(context, snapshot),
+                    remoteViews = todayHeroRemoteViews(context, snapshot, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
                     modifier = GlanceModifier.fillMaxSize()
                 )
             }
             WidgetTier.MEDIUM -> {
                 AndroidRemoteViews(
-                    remoteViews = todayHeroRemoteViews(context, snapshot, compact = true),
+                    remoteViews = todayHeroRemoteViews(context, snapshot, compact = true, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
                     modifier = GlanceModifier.fillMaxSize()
                 )
             }
@@ -424,7 +459,7 @@ private fun TodayWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
                 WidgetKashida(context, snapshot, fontSize = 17)
                 Spacer(GlanceModifier.defaultWeight())
                 AndroidRemoteViews(
-                    remoteViews = countdownRemoteViews(context, snapshot, compact = true),
+                    remoteViews = countdownRemoteViews(context, snapshot, compact = true, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
                     modifier = GlanceModifier.fillMaxWidth()
                 )
                 Spacer(GlanceModifier.height(4.dp))
@@ -476,7 +511,7 @@ private fun TimesWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
         Text(
             text = if (tier == WidgetTier.COMPACT) snapshot.city else "${snapshot.city} • ${snapshot.gregorianText}",
             style = TextStyle(
-                color = color(if (tier == WidgetTier.COMPACT) Gold else TextMuted),
+                color = color(if (tier == WidgetTier.COMPACT) inkAccent() else inkMuted()),
                 fontSize = if (tier == WidgetTier.COMPACT) 9.sp else 8.sp,
                 fontWeight = if (tier == WidgetTier.COMPACT) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.Center
@@ -489,7 +524,7 @@ private fun TimesWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
         }
         Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 6.dp))
         AndroidRemoteViews(
-            remoteViews = countdownRemoteViews(context, snapshot, compact = tier != WidgetTier.LARGE),
+            remoteViews = countdownRemoteViews(context, snapshot, compact = tier != WidgetTier.LARGE, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
             modifier = GlanceModifier.fillMaxWidth()
         )
     }
@@ -537,15 +572,15 @@ private fun CountdownWidgetContent(context: Context, snapshot: PrayerSnapshot, a
                 Column(modifier = GlanceModifier.defaultWeight()) {
                     Text(
                         text = "باقي على ${snapshot.nextLabel}",
-                        style = TextStyle(color = color(Gold), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        style = TextStyle(color = color(inkAccent()), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     )
                     Text(
                         text = "${snapshot.city} • ${snapshot.nextTime}",
-                        style = TextStyle(color = color(TextMuted), fontSize = 8.sp)
+                        style = TextStyle(color = color(inkMuted()), fontSize = 8.sp)
                     )
                 }
                 AndroidRemoteViews(
-                    remoteViews = countdownRemoteViews(context, snapshot, compact = true),
+                    remoteViews = countdownRemoteViews(context, snapshot, compact = true, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
                     modifier = GlanceModifier.width(150.dp)
                 )
             }
@@ -557,7 +592,7 @@ private fun CountdownWidgetContent(context: Context, snapshot: PrayerSnapshot, a
                 Spacer(GlanceModifier.height(4.dp))
             }
             AndroidRemoteViews(
-                remoteViews = countdownRemoteViews(context, snapshot, compact = tier == WidgetTier.COMPACT),
+                remoteViews = countdownRemoteViews(context, snapshot, compact = tier == WidgetTier.COMPACT, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
                 modifier = GlanceModifier.fillMaxWidth()
             )
             if (tier == WidgetTier.COMPACT) {
@@ -568,7 +603,7 @@ private fun CountdownWidgetContent(context: Context, snapshot: PrayerSnapshot, a
             Text(
                 text = snapshot.city,
                 style = TextStyle(
-                    color = color(TextMuted),
+                    color = color(inkMuted()),
                     fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 7.sp,
                     textAlign = TextAlign.Center
                 )
@@ -612,7 +647,7 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
         Text(
             text = "${snapshot.hijriMonth} ${snapshot.hijriYear} هـ",
             style = TextStyle(
-                color = color(TextPrimary),
+                color = color(inkPrimary()),
                 fontSize = if (tier == WidgetTier.COMPACT) 9.sp else 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -621,7 +656,7 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
         Text(
             text = snapshot.gregorianText,
             style = TextStyle(
-                color = color(TextMuted),
+                color = color(inkMuted()),
                 fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 8.sp,
                 textAlign = TextAlign.Center
             )
@@ -630,7 +665,7 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
             Spacer(GlanceModifier.height(5.dp))
             Text(
                 text = "${snapshot.city} • ${snapshot.dayProgressPercent()}٪ من النهار",
-                style = TextStyle(color = color(TextSecondary), fontSize = 8.sp)
+                style = TextStyle(color = color(inkSecondary()), fontSize = 8.sp)
             )
             Spacer(GlanceModifier.height(5.dp))
             PillProgress(snapshot.dayProgress, snapshot.isDaytime, inset = 4.dp, height = 15.dp)
@@ -638,7 +673,7 @@ private fun HijriWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
             Spacer(GlanceModifier.height(3.dp))
             Text(
                 text = snapshot.city,
-                style = TextStyle(color = color(TextSecondary), fontSize = 6.5.sp)
+                style = TextStyle(color = color(inkSecondary()), fontSize = 6.5.sp)
             )
         }
     }
@@ -678,14 +713,14 @@ private fun ClockWidgetContent(context: Context, snapshot: PrayerSnapshot, appWi
     val tier = rememberWidgetTier()
     WidgetFrame(context, appWidgetId, tier, center = true, snapshot = snapshot) {
         AndroidRemoteViews(
-            remoteViews = clockRemoteViews(context, snapshot, compact = tier == WidgetTier.COMPACT),
+            remoteViews = clockRemoteViews(context, snapshot, compact = tier == WidgetTier.COMPACT, ink = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)),
             modifier = GlanceModifier.fillMaxWidth()
         )
         Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 5.dp))
         Text(
             text = "باقي على ${snapshot.nextLabel} • ${snapshot.nextTime}",
             style = TextStyle(
-                color = color(Gold),
+                color = color(inkAccent()),
                 fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 8.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -734,7 +769,7 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
             Text(
                 text = "مسار الصلوات",
                 style = TextStyle(
-                    color = color(Color(0xFFFDE047)),
+                    color = color(inkAccent()),
                     fontSize = if (tier == WidgetTier.COMPACT) 9.5.sp else 11.5.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -742,7 +777,7 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
             Spacer(GlanceModifier.defaultWeight())
             Text(
                 text = "باقي على ${snapshot.nextLabel}",
-                style = TextStyle(color = color(Gold), fontSize = if (tier == WidgetTier.COMPACT) 8.5.sp else 10.sp, fontWeight = FontWeight.Bold)
+                style = TextStyle(color = color(inkAccent()), fontSize = if (tier == WidgetTier.COMPACT) 8.5.sp else 10.sp, fontWeight = FontWeight.Bold)
             )
         }
         Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 5.dp))
@@ -772,7 +807,7 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
             ) {
                 rowEntries.forEachIndexed { idx, entry ->
                     val active = entry.isNext
-                    val labelColor = if (active) Color(0xFFFDE047) else Color(0xFFE2E8F0)
+                    val labelColor = if (active) inkAccent() else inkSecondary()
                     val timePart = entry.time.substringBefore(" ")
                     val periodPart = entry.time.substringAfter(" ", "").trim()
                     Column(
@@ -805,7 +840,7 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
                             Text(
                                 text = timePart,
                                 style = TextStyle(
-                                    color = color(if (active) Color(0xFFFFFFFF) else TextMuted),
+                                    color = color(if (active) inkPrimary() else inkMuted()),
                                     fontSize = if (tier == WidgetTier.COMPACT) 8.5.sp else 9.8.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
                                 ),
@@ -816,7 +851,7 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
                                 Text(
                                     text = periodPart,
                                     style = TextStyle(
-                                        color = color(if (active) Color(0xFFFDE047) else TextMuted),
+                                        color = color(if (active) inkAccent() else inkMuted()),
                                         fontSize = if (tier == WidgetTier.COMPACT) 5.5.sp else 6.5.sp,
                                         fontWeight = FontWeight.Bold
                                     ),
@@ -897,7 +932,7 @@ private fun DailyDeedsWidgetContent(
             Text(
                 if (night > 0) "أعمال اليوم والليلة" else "أعمال اليوم",
                 style = TextStyle(
-                    color = color(Gold),
+                    color = color(inkAccent()),
                     fontSize = if (tier == WidgetTier.COMPACT) 9.sp else 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -906,7 +941,7 @@ private fun DailyDeedsWidgetContent(
             Text(
                 "${snapshot.hijriText} • ${snapshot.gregorianText.split(' ').firstOrNull().orEmpty()}",
                 style = TextStyle(
-                    color = color(TextMuted),
+                    color = color(inkMuted()),
                     fontSize = if (tier == WidgetTier.COMPACT) 6.5.sp else 8.sp
                 )
             )
@@ -920,7 +955,7 @@ private fun DailyDeedsWidgetContent(
         ) {
             DeedStatCell("الليلة", night, Color(0xFFF59E0B), GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(4.dp))
-            DeedStatCell("اليوم", day, Gold, GlanceModifier.defaultWeight())
+            DeedStatCell("اليوم", day, inkAccent(), GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(4.dp))
             DeedStatCell(weekdayName, week, Color(0xFF38BDF8), GlanceModifier.defaultWeight())
         }
@@ -931,7 +966,7 @@ private fun DailyDeedsWidgetContent(
             if (deeds.isEmpty()) {
                 Text(
                     "لا توجد أعمال موقوتة لهذا اليوم",
-                    style = TextStyle(color = color(TextMuted), fontSize = 8.5.sp)
+                    style = TextStyle(color = color(inkMuted()), fontSize = 8.5.sp)
                 )
             } else if (tier == WidgetTier.COMPACT) {
                 val maxCompact = 4
@@ -981,7 +1016,7 @@ private fun DailyDeedsMoreRow(context: Context, remaining: Int, compact: Boolean
         Text(
             text = "المزيد (+$remaining) ‹",
             style = TextStyle(
-                color = color(Gold),
+                color = color(inkAccent()),
                 fontSize = if (compact) 7.sp else 8.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -993,7 +1028,7 @@ private fun DailyDeedsMoreRow(context: Context, remaining: Int, compact: Boolean
 private fun DailyDeedWidgetRow(deed: DailyDeed, compact: Boolean, dense: Boolean = false) {
     val barColor = when (deed.source) {
         DailyDeedSource.MONTH_NIGHT -> Color(0xFFF59E0B)
-        DailyDeedSource.MONTH_DAY -> Gold
+        DailyDeedSource.MONTH_DAY -> inkAccent()
         DailyDeedSource.WEEKDAY -> Color(0xFF38BDF8)
     }
     Row(
@@ -1013,7 +1048,7 @@ private fun DailyDeedWidgetRow(deed: DailyDeed, compact: Boolean, dense: Boolean
             maxLines = if (dense) 1 else 2,
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
-                color = color(TextPrimary),
+                color = color(inkPrimary()),
                 fontSize = when {
                     compact -> 6.8.sp
                     dense -> 7.2.sp
@@ -1045,7 +1080,7 @@ private fun DeedStatCell(
         )
         Text(
             label,
-            style = TextStyle(color = color(TextMuted), fontSize = 6.sp)
+            style = TextStyle(color = color(inkMuted()), fontSize = 6.sp)
         )
     }
 }

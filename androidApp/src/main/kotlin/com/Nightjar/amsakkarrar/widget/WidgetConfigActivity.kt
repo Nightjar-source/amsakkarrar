@@ -6,6 +6,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,13 +35,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,6 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTheme
+import com.karrar.amsakiah.ui.theme.SkyTheme
+import kotlinx.coroutines.delay
+import java.util.Calendar
 
 /**
  * شاشة إعدادات خلفية الودجتات.
@@ -51,6 +65,9 @@ import com.karrar.amsakiah.ui.theme.KararTheme
  * - زر «⚙ الخلفية» داخل كل ودجت.
  * - الضغط المطوّل على الودجت ثم «تعديل/إعادة ضبط» (widgetFeatures=reconfigurable).
  * - زر «الخلفية» في شاشة الودجتات داخل التطبيق.
+ *
+ * Edge-to-edge حقيقي: الخلفية تمتد تحت شريط الحالة وشريط التنقل، والمحتوى وحده
+ * يُزاح بـsafeDrawing. كل خيار يعرض معاينة حية حقيقية بنفس خلفية الودجت الفعلية.
  */
 class WidgetConfigActivity : ComponentActivity() {
 
@@ -96,9 +113,7 @@ class WidgetConfigActivity : ComponentActivity() {
 private data class StyleOption(
     val key: String,
     val title: String,
-    val description: String,
-    val background: Color,
-    val card: Color
+    val description: String
 )
 
 @Composable
@@ -110,53 +125,54 @@ private fun WidgetConfigScreen(
     var selected by remember { mutableStateOf(initialStyle) }
     val options = listOf(
         StyleOption(
+            WidgetStyleStore.ARC,
+            "قوس السماء (الافتراضي)",
+            "تدرّج السماء الحي بنجومه وشمسه — نفس خلفية شاشة اليوم والودجت"
+        ),
+        StyleOption(
             WidgetStyleStore.MATERIAL,
             "مادة صمّاء",
-            "خلفية داكنة صلبة — أوضح قراءة وأقل شفافية",
-            Color(0xFF101828),
-            Color(0xFF1B2438)
+            "خلفية داكنة صلبة — أوضح قراءة وأقل شفافية"
         ),
         StyleOption(
             WidgetStyleStore.GLASS,
             "زجاجي",
-            "زجاج داكن شبه شفاف بحدود لامعة — أنيق ومقروء",
-            Color(0xCC141C2E),
-            Color(0x33FFFFFF)
+            "زجاج داكن شبه شفاف بحدود لامعة — أنيق ومقروء"
         ),
         StyleOption(
             WidgetStyleStore.BLUR,
             "ضبابي (Blur)",
-            "محاكاة زجاج ضبابي شبه شفاف (RemoteViews لا يدعم Blur الحقيقي)",
-            Color(0xD91B2438),
-            Color(0x66FFFFFF)
+            "سماء اليوم مموّهة بضباب بكسل حقيقي + طبقة زجاج مصنفر عمليًا على كل الأجهزة"
         ),
         StyleOption(
             WidgetStyleStore.TRANSPARENT,
             "شفاف",
-            "شفافية عالية تُظهر خلفية الشاشة الرئيسية",
-            Color(0x33000000),
-            Color(0x1FFFFFFF)
+            "شفافية عالية تُظهر خلفية الشاشة الرئيسية"
         ),
         StyleOption(
             WidgetStyleStore.DEEP,
             "ليلي متدرّج",
-            "خلفية كرار الليلية الأصلية (الافتراضي)",
-            Color(0xF2050A15),
-            Color(0xE60F1524)
+            "خلفية كرار الليلية الأصلية"
         )
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(KararColors.BackgroundTop, KararColors.BackgroundBottom)))
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        // الخلفية full-bleed تحت شريط الحالة وشريط التنقل (edge-to-edge).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(KararColors.BackgroundTop, KararColors.BackgroundBottom)
+                    )
+                )
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
-                .padding(18.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -271,35 +287,199 @@ private fun StyleOptionCard(option: StyleOption, selected: Boolean, onClick: () 
             }
         }
         Spacer(Modifier.height(8.dp))
-        // معاينة مصغّرة للودجت بالنمط المختار
+        StylePreview(style = option.key)
+    }
+}
+
+/** ساعة/دقيقة حية للمعاينة — تُحدَّث كل ثانية مثل الودجت الحقيقي. */
+@Composable
+private fun rememberLiveClock(): Triple<String, String, Int> {
+    val state by produceState(initialValue = currentClockSnapshot()) {
+        while (true) {
+            value = currentClockSnapshot()
+            delay(1000L)
+        }
+    }
+    return state
+}
+
+private fun currentClockSnapshot(): Triple<String, String, Int> {
+    val cal = Calendar.getInstance()
+    val countdown = String.format(
+        "%02d:%02d:%02d",
+        3 - (cal.get(Calendar.HOUR_OF_DAY) % 4).coerceAtLeast(0).coerceAtMost(3),
+        59 - cal.get(Calendar.MINUTE),
+        59 - cal.get(Calendar.SECOND)
+    )
+    val h = cal.get(Calendar.HOUR_OF_DAY)
+    val m = cal.get(Calendar.MINUTE)
+    val s = cal.get(Calendar.SECOND)
+    val now = String.format("%02d:%02d:%02d", h, m, s)
+    val secondsOfDay = h * 3600 + m * 60 + s
+    return Triple(countdown, now, secondsOfDay)
+}
+
+/**
+ * معاينة حية حقيقية لكل نمط خلفية — بنفس ألوان/تدرجات الودجت الفعلي:
+ * خلفية «شاشة رئيسية» مصغّرة خلف اللوحة كي يظهر الفرق بين الشفاف والزجاجي والضبابي،
+ * وARC يرسم سماء اليوم الحقيقية (SkyTheme) بقوس وشمس/هلال حيّين.
+ */
+@Composable
+private fun StylePreview(style: String) {
+    val (countdown, clock, secondsOfDay) = rememberLiveClock()
+    val pulse by rememberInfiniteTransition(label = "preview-pulse").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "preview-glow"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0A1220))
+    ) {
+        // «شاشة رئيسية» ملوّنة خلف المعاينة تُظهر مدى شفافية كل نمط فعليًا.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(102.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF2A3F7A),
+                            Color(0xFF3D5A9E),
+                            Color(0xFF6B4E9B),
+                            Color(0xFF22325F)
+                        )
+                    )
+                )
+        )
+
+        val (skyTop, skyBottom, glow) = SkyTheme.getDynamicSkyColors(
+            secondsOfDay.toFloat(),
+            null
+        )
+        val isNight = secondsOfDay < 5 * 3600 || secondsOfDay >= 18 * 3600 + 1800
+
+        // لوحة الودجت حسب النمط
+        val cardModifier = when (style) {
+            WidgetStyleStore.ARC -> Modifier.drawBehind {
+                drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+                if (isNight) {
+                    SkyTheme.celestialStars.take(26).forEach { star ->
+                        drawCircle(
+                            color = Color.White.copy(alpha = star.maxAlpha),
+                            radius = star.radius * 0.7f,
+                            center = Offset(
+                                star.xPercent / 100f * size.width,
+                                star.yPercent / 100f * size.height
+                            )
+                        )
+                    }
+                }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(glow.copy(alpha = glow.alpha * pulse), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.85f),
+                        radius = size.width * 0.65f
+                    ),
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.5f, size.height * 0.85f)
+                )
+                // قوس الصلوات
+                val arcRectSize = size.width * 0.78f
+                val topLeft = Offset((size.width - arcRectSize) / 2f, size.height * 0.16f)
+                drawArc(
+                    color = Color(0x55FFFFFF),
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = androidx.compose.ui.geometry.Size(arcRectSize, arcRectSize),
+                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = Color(0xFFFFD700),
+                    startAngle = 200f,
+                    sweepAngle = 95f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = androidx.compose.ui.geometry.Size(arcRectSize, arcRectSize),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            WidgetStyleStore.MATERIAL -> Modifier.background(Color(0xFF0E1626))
+            WidgetStyleStore.GLASS -> Modifier.background(
+                Brush.verticalGradient(listOf(Color(0xCC141C2E), Color(0xB30D1525)))
+            )
+            WidgetStyleStore.BLUR -> Modifier.background(
+                Brush.verticalGradient(listOf(Color(0xD91B2438), Color(0xC0141D30)))
+            )
+            WidgetStyleStore.TRANSPARENT -> Modifier.background(Color(0x26000000))
+            else -> Modifier.drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xF2050A15), Color(0xE60F1524))))
+                for (i in 0 until 14) {
+                    val x = ((i * 37) % 100) / 100f * size.width
+                    val y = ((i * 53) % 70) / 100f * size.height
+                    drawCircle(Color(0x88FFFFFF), radius = 0.9.dp.toPx(), center = Offset(x, y))
+                }
+            }
+        }
+
+        val borderColor = when (style) {
+            WidgetStyleStore.ARC -> Color(0x88FFD700)
+            WidgetStyleStore.GLASS -> Color(0x66FFFFFF)
+            WidgetStyleStore.BLUR -> Color(0x40FFFFFF)
+            WidgetStyleStore.TRANSPARENT -> Color(0x22FFFFFF)
+            else -> Color(0x1AFFD700)
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(option.background)
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp))
-                .padding(10.dp)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .then(cardModifier)
+                .border(1.dp, borderColor, RoundedCornerShape(13.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("الإمساكية", color = KararColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(" 16 ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("رمضـ", color = if (style == WidgetStyleStore.ARC) Color.White else KararColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(" 16 ", color = if (style == WidgetStyleStore.ARC) Color(0xFFFFD700) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("ـان", color = if (style == WidgetStyleStore.ARC) Color.White else KararColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("12:45", color = KararColors.TextSecondary, fontSize = 8.sp)
+                Text(clock, color = Color(0xCCFFFFFF), fontSize = 8.sp)
             }
-            Spacer(Modifier.height(4.dp))
-            Text("باقي على الفجر 04:32:11", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "باقي على الفجر $countdown",
+                    color = if (style == WidgetStyleStore.ARC) Color(0xFFFFD700) else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.weight(1f))
+                if (style != WidgetStyleStore.ARC) {
+                    Text("بغداد", color = Color(0xB3E2E8F0), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(5.dp))
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
+                    .height(4.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0x66000000))
+                    .background(Color(0x55000000))
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(0.62f)
-                        .height(5.dp)
+                        .height(4.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Brush.horizontalGradient(listOf(KararColors.Gold, Color(0xFFFF9F1C))))
                 )

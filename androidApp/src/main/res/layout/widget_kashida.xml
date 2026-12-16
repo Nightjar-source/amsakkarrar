@@ -12,8 +12,9 @@
         android:layout_height="wrap_content"
         android:fontFamily="@font/reem_kufi"
         android:includeFontPadding="false"
+        android:maxLines="1"
         android:text="رمضـ"
-        android:textColor="#FFFFD700"
+        android:textColor="#FFFFFFFF"
         android:textSize="22sp"
         android:textStyle="bold" />
 
@@ -24,12 +25,13 @@
         android:fontFamily="@font/reem_kufi"
         android:gravity="center"
         android:includeFontPadding="false"
-        android:minWidth="26dp"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp"
+        android:minWidth="20dp"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp"
+        android:maxLines="1"
         android:text="16"
-        android:textColor="#FFFFFFFF"
-        android:textSize="18sp"
+        android:textColor="#FFFFD700"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <TextView
@@ -38,8 +40,9 @@
         android:layout_height="wrap_content"
         android:fontFamily="@font/reem_kufi"
         android:includeFontPadding="false"
+        android:maxLines="1"
         android:text="ـان"
-        android:textColor="#FFFFD700"
+        android:textColor="#FFFFFFFF"
         android:textSize="22sp"
         android:textStyle="bold" />
 </LinearLayout>

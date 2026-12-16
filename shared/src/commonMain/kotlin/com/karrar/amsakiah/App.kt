@@ -66,20 +66,9 @@ fun App(onReady: () -> Unit = {}) {
         runCatching { state.prepareCities() }
         onReady()
 
-        // GPS أولًا بلا إنترنت (طلب المالك): إن لم يكن الإذن ممنوحًا نطلبه مرة واحدة
-        // في أول تشغيل فقط، وننتظر منحه (حتى 20 ثانية) قبل الاكتشاف حتى يبدأ GPS
-        // فورًا بدل السقوط إلى IP الذي يحتاج إنترنت. الرفض لا يُلزم بشيء:
-        // ننتقل للاحتياطي بهدوء.
-        if (!state.settings.locationResolved && !permissions.status.location) {
-            val asked = runCatching { permissions.requestLocationIfNeverAsked() }.getOrDefault(false)
-            if (asked) {
-                var waited = 0
-                while (!permissions.status.location && waited < 20_000) {
-                    delay(500)
-                    waited += 500
-                }
-            }
-        }
+        // الاكتشاف التلقائي للمرة الأولى فقط — بلا صلاحيات ولا انتظار:
+        // تلميح المنطقة الزمنية/البلد أوفلاين أولًا (بغداد، العراق افتراضيًا)،
+        // ثم IP كخيار تلقائي ثانٍ إن توفر الإنترنت. GPS يُطلب فقط باختيار المستخدم.
         runCatching { state.autoDetectLocationOnStartup() }
     }
 

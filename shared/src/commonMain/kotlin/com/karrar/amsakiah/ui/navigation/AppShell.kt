@@ -1,4 +1,4 @@
-﻿package com.karrar.amsakiah.ui.navigation
+package com.karrar.amsakiah.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -431,9 +431,19 @@ fun AppShell(
         LocalAppState provides state
     ) {
     Box(modifier = modifier.fillMaxSize()) {
-        // خلفية أمان أساسية خلف NavDisplay (لا كتل لونية عند الارتداد المرن)،
-        // وكل شاشة داخل NavDisplay ترسم خلفيتها المعتمة المستقلة لمنع تداخل النصوص أثناء الانزلاق.
-        AppBackdrop()
+        // خلفية واحدة full-bleed لكل الشل (خلف الشريط الجانبي وأشرطة النظام والشاشات):
+        // سماء «اليوم» الحية خلف القوس والشريط الجانبي معًا، أو خلفية اللوحة لبقية
+        // الشاشات — والشاشات نفسها شفافة فتنتقل بالسلايد بلا كتل أو تداخل لوني.
+        androidx.compose.animation.Crossfade(
+            targetState = isToday,
+            label = "shell-backdrop"
+        ) { todayBackdrop ->
+            if (todayBackdrop) {
+                TodaySkyBackdrop(state = state, weather = weather)
+            } else {
+                AppBackdrop()
+            }
+        }
 
         Row(Modifier.fillMaxSize()) {
             // التنقل الجانبي: يظهر/يختفي بانزلاق نابض وتلاشٍ — لا يُعاد تركيب
@@ -490,13 +500,20 @@ fun AppShell(
                     // الخفة: بلا SizeTransform — لا يُعاد قياس/قصّ المشهد بين الشاشات،
                     // والشاشات هنا كلها بعرض واحد أصلًا، فإلغاؤه يوفّر طبقة قصّ لكل إطار.
                     sizeTransform = null,
-                    transitionSpec = { sceneTransition(navDirection, reduceMotion) },
-                    popTransitionSpec = { sceneTransition(-navDirection, reduceMotion) },
+                    // فتح قارئ الجنان: ظهور ناعم بتلاشٍ وتكبير طفيف بدل «كتلة لونية
+                    // تنزلق من الجانب ثم تملأ الشاشة»؛ وبقية التنقل سلايد فوق نفس الخلفية.
+                    transitionSpec = {
+                        if (currentRoute is AppRoute.JinanReader) readerReveal(reduceMotion)
+                        else sceneTransition(navDirection, reduceMotion)
+                    },
+                    popTransitionSpec = {
+                        if (currentRoute is AppRoute.JinanReader) readerReveal(reduceMotion)
+                        else sceneTransition(-navDirection, reduceMotion)
+                    },
                     predictivePopTransitionSpec = { sceneTransition(-1, reduceMotion) },
                     entryProvider = entryProvider {
                         entry(AppRoute.Today) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                TodaySkyBackdrop(state = state, weather = weather)
                                 TodayScreen(
                                     state = state,
                                     weather = weather,
@@ -511,19 +528,16 @@ fun AppShell(
                         }
                         entry(AppRoute.Calendar) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 CalendarScreen(state = state, contentPadding = contentPadding)
                             }
                         }
                         entry(AppRoute.ArcCalendar) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 ArcCalendarScreen(state = state, onBack = ::back, contentPadding = contentPadding)
                             }
                         }
                         entry(AppRoute.Keys) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 KeysScreen(
                                     contentPadding = contentPadding,
                                     onOpenDuas = { openKeysChild(AppRoute.Duas) },
@@ -539,7 +553,6 @@ fun AppShell(
                         entry(AppRoute.Duas) {
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 DuasScreen(
                                     contentPadding = contentPadding,
                                     player = player,
@@ -554,7 +567,6 @@ fun AppShell(
                         }
                         entry(AppRoute.Quran) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 QuranScreen(
                                     state = state,
                                     contentPadding = contentPadding,
@@ -564,13 +576,11 @@ fun AppShell(
                         }
                         entry(AppRoute.Tasbih) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 TasbihScreen(state = state, contentPadding = contentPadding)
                             }
                         }
                         entry(AppRoute.Qibla) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 ShrinesQiblaScreen(state = state, contentPadding = contentPadding)
                             }
                         }
@@ -583,7 +593,6 @@ fun AppShell(
                                 }
                             }
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 TasksScreen(
                                     state = state,
                                     contentPadding = contentPadding,
@@ -593,13 +602,11 @@ fun AppShell(
                         }
                         entry(AppRoute.Fiqh) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 FiqhScreen(state = state, contentPadding = contentPadding)
                             }
                         }
                         entry(AppRoute.Settings) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 SettingsScreen(
                                     state = state,
                                     contentPadding = contentPadding,
@@ -609,7 +616,6 @@ fun AppShell(
                         }
                         entry(AppRoute.Widgets) {
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 WidgetsScreen(state = state, contentPadding = contentPadding)
                             }
                         }
@@ -621,7 +627,6 @@ fun AppShell(
                         ) {
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 JinanScreen(
                                     contentPadding = contentPadding,
                                     onOpenReader = { item ->
@@ -663,7 +668,6 @@ fun AppShell(
                         entry(AppRoute.DailyDeeds) {
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
                             Box(Modifier.fillMaxSize().clipToBounds()) {
-                                AppBackdrop()
                                 DailyDeedsScreen(
                                     state = state,
                                     contentPadding = contentPadding,
@@ -812,6 +816,20 @@ fun AppShell(
  * الداخلة تنزلق كاملة من جهة الاتجاه فوق الخارجة، والخارجة تتراجع ثلث الشاشة
  * بلطف (لا تلاشٍ مفاجئ ولا قطع). الرجوع معكوس حرفيًا للدفع بنفس المنحنى.
  */
+private fun readerReveal(reduceMotion: Boolean): ContentTransform {
+    if (reduceMotion) {
+        val fade = tween<Float>(durationMillis = KararTokens.Motion.fastMs)
+        return fadeIn(animationSpec = fade).togetherWith(fadeOut(animationSpec = fade))
+    }
+    return (
+        fadeIn(animationSpec = effectsSpec(reduceMotion)) +
+            scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion))
+        ).togetherWith(
+        fadeOut(animationSpec = effectsSpec(reduceMotion)) +
+            scaleOut(targetScale = 1.03f, animationSpec = spatialFluidSpec(reduceMotion))
+    )
+}
+
 private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTransform {
     if (reduceMotion) {
         val fade = tween<Float>(durationMillis = KararTokens.Motion.fastMs)
@@ -1397,6 +1415,7 @@ private fun ToastPill(
             }
             Text(
                 text = message.text,
+                modifier = Modifier.weight(1f, fill = false),
                 color = onPill,
                 fontSize = 11.5.sp,
                 lineHeight = 15.sp,
@@ -1407,16 +1426,20 @@ private fun ToastPill(
             if (!message.actionLabel.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
+                        .wrapContentWidth()
                         .clip(CircleShape)
                         .background(tint.copy(alpha = 0.18f))
                         .clickable(onClick = onAction)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = message.actionLabel,
                         color = tint,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

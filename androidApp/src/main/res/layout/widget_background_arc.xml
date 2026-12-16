@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- خلفية القوس الديناميكية — ImageView بحجم كامل، يُحقن بـ setImageBitmap في كل تحديث -->
+<!-- خلفية الودجت الحيّة (قوس السماء):
+     1) طبقة سماء ساكنة تُحدَّث عند كل تحديث/تحوّل لوني (تدرّج + توهج + نجوم).
+     2) طبقة طقس متحركة: ViewFlipper بـautoStart يبدّل 4 إطارات مطر/ثلج/سحب
+        داخل عملية المشغّل نفسه (بدون إيقاظ التطبيق أو استهلاك بطارية).
+        فاصل التبديل يُضبط برمجيًا حسب نوع الطقس ليطابق سرعة شاشة القوس.
+     3) طبقة زجاج اختيارية (arc_frost) تُلوَّن فقط في نمط «ضبابي».
+     كل الأنواع هنا مدعومة رسميًا في RemoteViews (FrameLayout/ViewFlipper/ImageView). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -8,6 +14,45 @@
         android:id="@+id/arc_bg_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:background="@drawable/notif_bg" />
+        android:background="@drawable/notif_bg"
+        android:scaleType="fitXY" />
+
+    <ViewFlipper
+        android:id="@+id/arc_weather_flip"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:animateFirstView="false"
+        android:autoStart="true"
+        android:flipInterval="650"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/arc_frame_0"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY" />
+
+        <ImageView
+            android:id="@+id/arc_frame_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY" />
+
+        <ImageView
+            android:id="@+id/arc_frame_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY" />
+
+        <ImageView
+            android:id="@+id/arc_frame_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY" />
+    </ViewFlipper>
+
+    <View
+        android:id="@+id/arc_frost"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </FrameLayout>

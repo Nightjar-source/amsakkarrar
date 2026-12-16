@@ -29,8 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +54,9 @@ import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.components.SectionTitle
 import com.karrar.amsakiah.ui.theme.KararColors
+import com.karrar.amsakiah.ui.theme.SkyTheme
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -116,7 +123,7 @@ private val widgetDefs = listOf(
 )
 
 private val styleDefs = listOf(
-    Triple(WidgetPinBridge.STYLE_ARC, "ألوان اليوم", Color(0xFF274070)),
+    Triple(WidgetPinBridge.STYLE_ARC, "قوس السماء (الافتراضي)", Color(0xFF274070)),
     Triple(WidgetPinBridge.STYLE_DEEP, "ليلي", Color(0xF2050A15)),
     Triple(WidgetPinBridge.STYLE_MATERIAL, "مادة", Color(0xFF0E1626)),
     Triple(WidgetPinBridge.STYLE_GLASS, "زجاجي", Color(0xCC1B2438)),
@@ -440,13 +447,32 @@ private fun StyleChip(
 // ============================================================================
 //  إطار المعاينة + الأشكال السبعة
 // ============================================================================
+private fun currentSecondsOfDay(): Int {
+    val ldt = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    return ldt.hour * 3600 + ldt.minute * 60 + ldt.second
+}
+
 @Composable
 private fun WidgetPreviewFrame(
     style: String,
     accent: Color,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val background = when (style) {
+    // معاينة حيّة حقيقية: الوقت يتقدّم كل ثانية والسماء تُشتق من اللحظة الفعلية
+    // (نفس مصدر ألوان شاشة اليوم وSkyTheme) بدل لون ثابت.
+    val secondsOfDay by produceState(initialValue = currentSecondsOfDay()) {
+        while (true) {
+            value = currentSecondsOfDay()
+            delay(1000L)
+        }
+    }
+    val (skyTop, skyBottom, glow) = remember(secondsOfDay) {
+        SkyTheme.getDynamicSkyColors(secondsOfDay.toFloat(), null)
+    }
+    val isNight = remember(secondsOfDay) {
+        secondsOfDay < 5 * 3600 || secondsOfDay >= 18 * 3600 + 1800
+    }
+    val panelColor = when (style) {
         WidgetPinBridge.STYLE_MATERIAL -> Color(0xFF0E1626)
         WidgetPinBridge.STYLE_GLASS -> Color(0xCC1B2438)
         WidgetPinBridge.STYLE_BLUR -> Color(0xD91B2438)
@@ -457,22 +483,88 @@ private fun WidgetPreviewFrame(
     val borderColor = when (style) {
         WidgetPinBridge.STYLE_GLASS -> Color(0x66FFFFFF)
         WidgetPinBridge.STYLE_TRANSPARENT -> Color(0x1FFFFFFF)
+        WidgetPinBridge.STYLE_BLUR -> Color(0x40FFFFFF)
         else -> accent.copy(alpha = 0.22f)
     }
-    Column(
+    // خلفية «شاشة رئيسية» خلف المعاينة تُظهر الشفافية/الزجاج/الضباب فعليًا.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(
-                Brush.verticalGradient(
-                    listOf(background, background.copy(alpha = (background.alpha * 0.88f).coerceAtLeast(0.12f)))
+                Brush.linearGradient(
+                    listOf(Color(0xFF2A3F7A), Color(0xFF3D5A9E), Color(0xFF6B4E9B), Color(0xFF22325F))
                 )
             )
-            .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-            .padding(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        content = content
-    )
+            .padding(6.dp)
+    ) {
+        val panelModifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .then(
+                when (style) {
+                    WidgetPinBridge.STYLE_ARC -> Modifier.drawBehind {
+                        drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+                        if (isNight) {
+                            SkyTheme.celestialStars.take(28).forEach { star ->
+                                drawCircle(
+                                    color = Color.White.copy(alpha = star.maxAlpha),
+                                    radius = star.radius * 0.7f,
+                                    center = Offset(
+                                        star.xPercent / 100f * size.width,
+                                        star.yPercent / 100f * size.height
+                                    )
+                                )
+                            }
+                        }
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(glow.copy(alpha = glow.alpha * 0.8f), Color.Transparent),
+                                center = Offset(size.width * 0.5f, size.height * 0.9f),
+                                radius = size.width * 0.7f
+                            ),
+                            radius = size.width * 0.7f,
+                            center = Offset(size.width * 0.5f, size.height * 0.9f)
+                        )
+                    }
+                    WidgetPinBridge.STYLE_BLUR -> Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    skyTop.copy(alpha = 0.42f),
+                                    skyBottom.copy(alpha = 0.42f)
+                                )
+                            )
+                        )
+                        .drawBehind {
+                            // زجاج ضبابي: توهّج ناعم + طبقة فاتحة شفافة (بديل بصري صادق
+                            // لضباب السماء في الودجت — نفس ما ينفّذه الويدجت الحقيقي).
+                            drawRect(Color(0x33FFFFFF))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    listOf(Color(0x40FFFFFF), Color.Transparent),
+                                    center = Offset(size.width * 0.5f, size.height * 0.3f),
+                                    radius = size.width * 0.55f
+                                ),
+                                radius = size.width * 0.55f,
+                                center = Offset(size.width * 0.5f, size.height * 0.3f)
+                            )
+                        }
+                    else -> Modifier.background(
+                        Brush.verticalGradient(
+                            listOf(panelColor, panelColor.copy(alpha = (panelColor.alpha * 0.88f).coerceAtLeast(0.12f)))
+                        )
+                    )
+                }
+            )
+            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+            .padding(14.dp)
+        Column(
+            modifier = panelModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content
+        )
+    }
 }
 
 @Composable

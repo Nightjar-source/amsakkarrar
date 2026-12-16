@@ -193,13 +193,19 @@ object AppDataStore {
 
     fun writeWidgetStyle(key: String, value: String) {
         val prefKey = if (key == "style") KEY_WIDGET_STYLE else stringPreferencesKey(key)
+        val changed = (cache[prefKey.name] as? String) != value
         cache[prefKey.name] = value
         cache[key] = value
+        val ctx = AndroidAppContext.optional()
         runCatching {
-            AndroidAppContext.optional()?.getSharedPreferences("karar_widget_style", Context.MODE_PRIVATE)
+            ctx?.getSharedPreferences("karar_widget_style", Context.MODE_PRIVATE)
                 ?.edit()?.putString(key, value)?.apply()
         }
         writeString(prefKey, value)
+        // تزامن فوري: تغيير نمط الودجت يُحدّث الودجتات والإشعار لحظيًا.
+        // المفاتيح الداخلية (__live_was_enabled) لا تُطلق البث حتى لا تتكرر الدورة مع
+        // مستقبل تغيير الإعدادات الذي يستدعي الإشعار الحي بدوره.
+        if (changed && !key.startsWith("__")) notifySettingsChanged(ctx)
     }
 
     // ---- حالة إخفاء الإشعار ----

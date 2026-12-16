@@ -115,6 +115,7 @@ import com.karrar.amsakiah.ui.theme.KararIcons
 import com.karrar.amsakiah.ui.theme.KararTokens
 import com.karrar.amsakiah.ui.theme.OnSky
 import com.karrar.amsakiah.ui.theme.SkyTheme
+import com.karrar.amsakiah.ui.theme.contrastingTextColor
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -134,6 +135,27 @@ import kotlin.math.roundToInt
  * زر التقويم يفتح **شاشة «تقويم القوس» المستقلة** كما في `amsak3d.tsx`
  * (`arcShowCalendarModal`) — بطاقات الأيام بأوقاتها الحقيقية، لا نافذة سفلية.
  */
+// ألوان الحبر فوق السماء — تُشتق من تباين لون السماء الحالي وفق WCAG/Material 3
+// (أبيض فوق السماء الداكنة، داكن فوق السماء الفاتحة) بدل الأبيض الثابت.
+private data class SkyInk(
+    val primary: Color,
+    val secondary: Color,
+    val muted: Color,
+    val accent: Color
+)
+
+private fun skyInkFor(top: Color, bottom: Color): SkyInk {
+    val mid = androidx.compose.ui.graphics.lerp(top, bottom, 0.5f)
+    val primary = contrastingTextColor(mid)
+    val isLightInk = primary == Color.White
+    return SkyInk(
+        primary = primary,
+        secondary = primary.copy(alpha = 0.82f),
+        muted = primary.copy(alpha = 0.62f),
+        accent = if (isLightInk) OnSky.gold else Color(0xFF6B4700)
+    )
+}
+
 @Composable
 fun TodayScreen(
     state: AppState,
@@ -175,6 +197,7 @@ fun TodayScreen(
     }
 
     val (skyTop, skyBottom, skyGlow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), todayTimes)
+    val skyInk = remember(skyTop, skyBottom) { skyInkFor(skyTop, skyBottom) }
     val clock = PrayerCalculator.formatHour(nowLdt.hour + nowLdt.minute / 60.0, state.settings.use24Hour)
 
     // ---- العدّاد: الصلاة التالية تلقائيًا، مع إمكانية اختيار صلاة أخرى باللمس ----
@@ -296,7 +319,8 @@ fun TodayScreen(
                         weather = weather,
                         hijri = hijri,
                         date = date,
-                        onOpenSettings = onOpenSettings
+                        onOpenSettings = onOpenSettings,
+                        ink = skyInk
                     )
                     val availableW = minOf(screenWidth - 32.dp, KararTokens.Size.todayStageMaxWidth - 32.dp).coerceAtLeast(1.dp)
                     val targetArcHeight = minOf(
@@ -333,7 +357,8 @@ fun TodayScreen(
                             compact = true,
                             onDotClick = { manualIndex = it },
                             onSwipeNext = { manualIndex = (activeIndex + 1).mod(countdownIds.size) },
-                            onSwipePrevious = { manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size) }
+                            onSwipePrevious = { manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size) },
+                            ink = skyInk
                         )
                     }
                 }
@@ -368,7 +393,8 @@ fun TodayScreen(
                                 val index = countdownIds.indexOf(id)
                                 if (index >= 0) manualIndex = index
                             }
-                        }
+                        },
+                        ink = skyInk
                     )
                     Spacer(Modifier.height(bottomInset + 12.dp))
                 }
@@ -400,7 +426,8 @@ fun TodayScreen(
                     weather = weather,
                     hijri = hijri,
                     date = date,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    ink = skyInk
                 )
 
                 // ---- القوس السماوي التفاعلي (توسع وتقلص مائي سلس عند تغير الحجم والدوران والطيّ) ----
@@ -452,7 +479,8 @@ fun TodayScreen(
                         },
                         onSwipePrevious = {
                             manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size)
-                        }
+                        },
+                        ink = skyInk
                     )
                 }
 
@@ -473,7 +501,8 @@ fun TodayScreen(
                             val index = countdownIds.indexOf(id)
                             if (index >= 0) manualIndex = index
                         }
-                    }
+                    },
+                    ink = skyInk
                 )
             }
 
@@ -493,7 +522,8 @@ private fun TodayHeader(
     weather: WeatherInfo?,
     hijri: com.karrar.amsakiah.core.astronomy.HijriDate,
     date: LocalDate,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    ink: SkyInk
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val tiny = maxWidth < 360.dp
@@ -546,12 +576,12 @@ private fun TodayHeader(
                     Icon(
                         imageVector = Icons.Filled.LocationOn,
                         contentDescription = null,
-                        tint = OnSky.gold,
+                        tint = ink.accent,
                         modifier = Modifier.size(if (tiny) 10.dp else 12.dp)
                     )
                     Text(
                         text = "${settings.cityName.substringBefore(" (")}، ${settings.countryName}",
-                        color = OnSky.text,
+                        color = ink.primary,
                         fontSize = chipTextSize,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -582,7 +612,7 @@ private fun TodayHeader(
                             )
                             Text(
                                 text = "${weather.temperatureC}°C",
-                                color = OnSky.text,
+                                color = ink.primary,
                                 fontSize = chipTextSize,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -591,7 +621,7 @@ private fun TodayHeader(
                             if (showWeatherCondition) {
                                 Text(
                                     text = "• ${weatherConditionLabel(weather.code)}",
-                                    color = OnSky.textSecondary,
+                                    color = ink.secondary,
                                     fontSize = if (tiny) 8.5.sp else 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -601,7 +631,7 @@ private fun TodayHeader(
                         } else {
                             Text(
                                 text = seasonBadge(date, settings.latitude),
-                                color = OnSky.textSecondary,
+                                color = ink.secondary,
                                 fontSize = if (tiny) 8.5.sp else 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -620,7 +650,9 @@ private fun TodayHeader(
                 KashidaHeader(
                     hijriDay = hijri.day,
                     monthName = hijri.monthName,
-                    fontSize = kashidaSize
+                    fontSize = kashidaSize,
+                    inkColor = ink.primary,
+                    dayColor = ink.accent
                 )
                 Spacer(Modifier.height(if (tiny) 5.dp else 7.dp))
                 Row(
@@ -629,7 +661,7 @@ private fun TodayHeader(
                 ) {
                     Text(
                         text = PrayerCalculator.formattedGregorian(date),
-                        color = OnSky.text,
+                        color = ink.primary,
                         fontSize = dateSize,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -637,7 +669,7 @@ private fun TodayHeader(
                     )
                     Text(
                         text = " (${hijri.year} هـ)",
-                        color = OnSky.text.copy(alpha = 0.65f),
+                        color = ink.muted,
                         fontSize = dateSize,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -697,7 +729,8 @@ private fun CountdownSection(
     compact: Boolean,
     onDotClick: (Int) -> Unit,
     onSwipeNext: () -> Unit,
-    onSwipePrevious: () -> Unit
+    onSwipePrevious: () -> Unit,
+    ink: SkyInk
 ) {
     val currentActive by rememberUpdatedState(activeDot)
     val currentNext by rememberUpdatedState(onSwipeNext)
@@ -763,8 +796,8 @@ private fun CountdownSection(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.05f))
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                        .background(ink.primary.copy(alpha = 0.06f))
+                        .border(1.dp, ink.primary.copy(alpha = 0.12f), CircleShape)
                         .padding(
                             horizontal = if (compact) 16.dp else 24.dp,
                             vertical = 4.dp
@@ -772,7 +805,7 @@ private fun CountdownSection(
                 ) {
                     Text(
                         text = label,
-                        color = KararColors.Gold,
+                        color = ink.accent,
                         fontSize = if (compact) 10.sp else 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp,
@@ -792,11 +825,11 @@ private fun CountdownSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
                     ) {
-                        CountdownDigit(hours, compact)
-                        CountdownColon(compact)
-                        CountdownDigit(minutes, compact)
-                        CountdownColon(compact)
-                        CountdownDigit(seconds, compact)
+                        CountdownDigit(hours, compact, ink.primary)
+                        CountdownColon(compact, ink.muted)
+                        CountdownDigit(minutes, compact, ink.primary)
+                        CountdownColon(compact, ink.muted)
+                        CountdownDigit(seconds, compact, ink.primary)
                     }
                 }
             }
@@ -816,7 +849,7 @@ private fun CountdownSection(
                     label = "countdown-dot-width"
                 )
                 val color by animateColorAsState(
-                    targetValue = if (active) KararColors.Gold else Color.White.copy(alpha = 0.20f),
+                    targetValue = if (active) ink.accent else ink.primary.copy(alpha = 0.22f),
                     animationSpec = motionEffects(),
                     label = "countdown-dot-color"
                 )
@@ -834,33 +867,42 @@ private fun CountdownSection(
 }
 
 @Composable
-private fun CountdownDigit(value: String, compact: Boolean) {
+private fun CountdownDigit(value: String, compact: Boolean, color: Color) {
+    // كل خانة رقمان مستقلان: يتغيّر الرقم المتغيّر وحده (الآحاد مثلًا 59→58)
+    // بينما يبقى العشرات ثابتًا بلا حركة — تسلسل سلس لكل رقم كما في الودجت.
+    val padded = value.padStart(2, '0').takeLast(2)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CountdownSingleDigit(padded[0], compact, color)
+        CountdownSingleDigit(padded[1], compact, color)
+    }
+}
+
+@Composable
+private fun CountdownSingleDigit(digit: Char, compact: Boolean, color: Color) {
     val reduceMotion = rememberReduceMotion()
     Box(
         modifier = Modifier
             .size(
-                width = if (compact) 54.dp else 68.dp,
+                width = if (compact) 23.dp else 29.dp,
                 height = if (compact) 46.dp else 56.dp
             )
             .clipToBounds(),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
-            targetState = value,
+            targetState = digit,
             transitionSpec = {
-                // سلايد طباقات ناعم: القادم يطلع من ربع الارتفاع بتلاشٍ تدريجي،
-                // والخارج يتراجع ربعًا فقط — بلا انزلاق كامل ولا «وميض» أرقام صلب.
-                val incoming = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it / 4 } +
+                val incoming = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it / 3 } +
                     fadeIn(animationSpec = effectsSpec(reduceMotion))
-                val outgoing = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it / 4 } +
+                val outgoing = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it / 3 } +
                     fadeOut(animationSpec = effectsSpec(reduceMotion))
                 incoming.togetherWith(outgoing) using SizeTransform(clip = false)
             },
-            label = "countdown-digit"
+            label = "countdown-single-digit"
         ) { text ->
             Text(
-                text = text,
-                color = Color.White,
+                text = text.toString(),
+                color = color,
                 fontSize = if (compact) 40.sp else 54.sp,
                 fontWeight = FontWeight.Light,
                 maxLines = 1
@@ -870,10 +912,10 @@ private fun CountdownDigit(value: String, compact: Boolean) {
 }
 
 @Composable
-private fun CountdownColon(compact: Boolean) {
+private fun CountdownColon(compact: Boolean, color: Color = Color.White.copy(alpha = 0.30f)) {
     Text(
         text = ":",
-        color = Color.White.copy(alpha = 0.30f),
+        color = color,
         fontSize = if (compact) 24.sp else 30.sp,
         fontWeight = FontWeight.Light,
         modifier = Modifier.padding(bottom = 4.dp)
@@ -897,7 +939,8 @@ private fun BottomArea(
     compact: Boolean,
     use24Hour: Boolean,
     onOpenCalendar: () -> Unit,
-    onPrayerClick: (String) -> Unit
+    onPrayerClick: (String) -> Unit,
+    ink: SkyInk
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -910,15 +953,15 @@ private fun BottomArea(
                 modifier = Modifier
                     .size(if (compact) 42.dp else 48.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                    .background(ink.primary.copy(alpha = 0.06f))
+                    .border(1.dp, ink.primary.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
                     .clickable(onClick = onOpenCalendar),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.CalendarMonth,
                     contentDescription = "أوقات الصلاة شهر — قائمة أوقات الصلاة طوال الشهر الهجري",
-                    tint = Color.White,
+                    tint = ink.primary,
                     modifier = Modifier.size(if (compact) 16.dp else 17.dp)
                 )
             }
@@ -936,7 +979,8 @@ private fun BottomArea(
             isNightTime = isNightTime,
             compact = compact,
             use24Hour = use24Hour,
-            onPrayerClick = onPrayerClick
+            onPrayerClick = onPrayerClick,
+            ink = ink
         )
     }
 }
@@ -952,7 +996,8 @@ private fun PrayerStrip(
     isNightTime: Boolean,
     compact: Boolean,
     use24Hour: Boolean,
-    onPrayerClick: (String) -> Unit
+    onPrayerClick: (String) -> Unit,
+    ink: SkyInk
 ) {
     val listState = rememberLazyListState()
     val targetIndex = visibleIds.indexOf(targetId)
@@ -1019,7 +1064,8 @@ private fun PrayerStrip(
                         active = id == targetId,
                         tomorrow = displayTomorrowLabel,
                         compact = compact,
-                        onClick = { onPrayerClick(id) }
+                        onClick = { onPrayerClick(id) },
+                        ink = ink
                     )
                 }
             }
@@ -1036,7 +1082,8 @@ private fun PrayerCard(
     active: Boolean,
     tomorrow: Boolean,
     compact: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    ink: SkyInk
 ) {
     val shape = RoundedCornerShape(if (compact) 20.dp else 24.dp)
     val scale by animateFloatAsState(
@@ -1055,12 +1102,12 @@ private fun PrayerCard(
         listOf(Color(0xFF4A3410), Color(0xFF241A08))
     )
     val borderColor by animateColorAsState(
-        targetValue = if (active) Color(0xFFFFC832) else OnSky.borderStrong,
+        targetValue = if (active) Color(0xFFFFC832) else ink.primary.copy(alpha = 0.18f),
         animationSpec = motionEffects(),
         label = "prayer-card-border"
     )
     val captionColor by animateColorAsState(
-        targetValue = if (active) OnSky.gold else OnSky.textMuted,
+        targetValue = if (active) OnSky.gold else ink.muted,
         animationSpec = motionEffects(),
         label = "prayer-card-caption"
     )
@@ -1107,7 +1154,7 @@ private fun PrayerCard(
         ) {
             Text(
                 text = time12,
-                color = OnSky.text,
+                color = if (active) OnSky.text else ink.primary,
                 fontSize = if (compact) 12.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1116,7 +1163,7 @@ private fun PrayerCard(
             )
             Text(
                 text = amPm,
-                color = OnSky.textSecondary,
+                color = if (active) OnSky.textSecondary else ink.secondary,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1126,7 +1173,7 @@ private fun PrayerCard(
         if (tomorrow) {
             Text(
                 text = "(غداً)",
-                color = OnSky.gold,
+                color = if (active) OnSky.gold else ink.accent,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 2.dp)

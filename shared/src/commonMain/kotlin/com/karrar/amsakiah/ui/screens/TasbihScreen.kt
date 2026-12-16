@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -405,7 +406,7 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
 // ============================================================================
 @Composable
 private fun TasbihTabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("المسبحة", "التسبيحات", "الإحصاءات", "الإعدادات")
+    val labels = listOf("الرئيسية", "التسبيحات", "الإحصاءات", "الإعدادات")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -473,98 +474,121 @@ private fun TasbihCounterTab(
         fontSize = 26.sp,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
-        lineHeight = 36.sp
+        lineHeight = 36.sp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
     )
     Spacer(Modifier.height(4.dp))
-    Text(dhikr.group, color = KararColors.TextMuted, fontSize = 11.sp)
+    Text(
+        dhikr.group,
+        color = KararColors.TextMuted,
+        fontSize = 11.sp,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+    )
     Spacer(Modifier.height(18.dp))
 
-    Box(
-        modifier = Modifier
-            .size(296.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable(interactionSource = interaction, indication = null) { onTick() },
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val strokeWidth = 15.dp.toPx()
-            val radius = size.minDimension / 2f - strokeWidth
-            val topLeft = Offset(center.x - radius, center.y - radius)
-            val arcSize = Size(radius * 2, radius * 2)
+        val ringSize = maxWidth.coerceAtMost(320.dp).coerceAtLeast(220.dp)
+        val innerSize = ringSize * 0.80f
+        Box(
+            modifier = Modifier
+                .size(ringSize)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clickable(interactionSource = interaction, indication = null) { onTick() },
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val strokeWidth = 15.dp.toPx()
+                val radius = size.minDimension / 2f - strokeWidth
+                val topLeft = Offset(center.x - radius, center.y - radius)
+                val arcSize = Size(radius * 2, radius * 2)
 
-            // هالة خارجية
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(sky.copy(alpha = 0.16f), Color.Transparent),
-                    center = center,
-                    radius = size.minDimension / 2f
-                ),
-                radius = size.minDimension / 2f
-            )
-            // المسار الخلفي
-            drawArc(
-                color = sky.copy(alpha = 0.14f),
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-            // التقدم
-            if (progress > 0f) {
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        listOf(sky, violet, progressGold, sky),
-                        center = center
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(sky.copy(alpha = 0.16f), Color.Transparent),
+                        center = center,
+                        radius = size.minDimension / 2f
                     ),
+                    radius = size.minDimension / 2f
+                )
+                drawArc(
+                    color = sky.copy(alpha = 0.14f),
                     startAngle = -90f,
-                    sweepAngle = 360f * progress,
+                    sweepAngle = 360f,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
-            }
-        }
-
-        // القرص الداخلي — مثل الدائرة ذات الحد الأزرق في HTML
-        Box(
-            modifier = Modifier
-                .size(238.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(KararColors.SurfaceHigh, KararColors.Card)
+                if (progress > 0f) {
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            listOf(sky, violet, progressGold, sky),
+                            center = center
+                        ),
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                     )
-                )
-                .border(8.dp, Sky, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = count.toString(),
-                    // الرقم على سطح من اللوحة ⇒ نص اللوحة لا أبيض ثابت.
-                    color = KararColors.TextPrimary,
-                    fontSize = 78.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (isUnlimited) "بدون تحديد عدد" else "من $target",
-                    color = KararColors.TextMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(innerSize)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(KararColors.SurfaceHigh, KararColors.Card)
+                        )
+                    )
+                    .border(8.dp, Sky, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = count.toString(),
+                        color = KararColors.TextPrimary,
+                        fontSize = 72.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
 
-    Spacer(Modifier.height(8.dp))
-    Text("اضغط في أي مكان داخل الدائرة للتسبيح", color = KararColors.TextMuted, fontSize = 10.sp)
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(10.dp))
+    // «الهدف: » أسفل الدائرة مثل الملف المرجعي (مسبحة.html) — ∞ عند عدم التحديد.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("الهدف:", color = KararColors.TextMuted, fontSize = 15.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = if (isUnlimited) "∞" else target.toString(),
+            color = Sky,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+    Spacer(Modifier.height(12.dp))
 
     // شريط التقدم والهدف
     Row(
@@ -572,8 +596,7 @@ private fun TasbihCounterTab(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("الهدف:", color = KararColors.TextMuted, fontSize = 12.sp)
-        Text(if (isUnlimited) "بدون تحديد عدد" else "$target", color = Sky, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(if (isUnlimited) "بلا هدف محدد — عدّ مفتوح" else "التقدّم نحو الهدف", color = KararColors.TextMuted, fontSize = 12.sp)
         Spacer(Modifier.weight(1f))
         if (rounds > 0) InfoPill("الدورات: $rounds", Violet)
         if (dayCount > 0) InfoPill("اليوم: $dayCount", KararColors.Gold)

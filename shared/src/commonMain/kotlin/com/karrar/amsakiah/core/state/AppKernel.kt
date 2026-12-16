@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 // مواءمة 2026-12: typealias `kotlinx.datetime.Clock/Instant` في datetime 0.7.1 لا تُحلّ
 // أعضاء `Clock.System` (يُثبت خطأ `Unresolved reference 'System'`) — نستورد من stdlib مباشرة.
 import kotlin.time.Clock
@@ -291,37 +290,58 @@ class AppKernel {
     }
 
     /**
-     * الاكتشاف الذكي التلقائي للمدينة عند التشغيل — **GPS أولًا وبلا إنترنت**.
+     * الاكتشاف التلقائي للمدينة — **للمرة الأولى فقط وبلا صلاحيات**.
      *
-     * الترتيب (طلب المالك 2026-12: «GPS الجهاز فورًا بدون أي إنترنت»):
-     * 1) موقع الجهاز نفسه (آخر موقع معروف أو تحديث واحد) — يعمل في وضع الطيران تماماً.
-     * 2) IP — احتياطي لا يعمل إلا عند توفر الإنترنت.
-     * 3) تلميحات الجهاز الأوفلاين (المنطقة الزمنية/رمز الدولة) — بلا أي صلاحيات.
+     * الترتيب (قرار المالك 2026-12):
+     * 1) تلميح الجهاز الأوفلاين (المنطقة الزمنية/رمز الدولة) — فوري بلا إنترنت
+     *    وبلا أي صلاحيات: أول تثبيت بلا شبكة = بغداد، العراق افتراضيًا.
+     * 2) IP — خيار تلقائي ثانٍ إن توفر الإنترنت (يُحسّن التحديد التقريبي).
+     * GPS لا يُطلب هنا إطلاقًا؛ يبقى اختيارًا صريحًا من الضبط.
      *
      * القواعد:
-     * - الاختيار اليدوي الصريح (`manual`) لا يُعاد فحصه أبداً.
-     * - لا قفل دائم عند الفشل: إن لم يتحدد شيء يبقى `locationResolved = false`
-     *   فيُعاد الاختبار في الإقلاع القادم (كما في الوصف أدناه)، لا تثبيت
-     *   القيمة الافتراضية للأبد كما كان سابقاً.
+     * - `locationResolved = true` (بأي مصدر) يعني أن الاختيار حُسم ولم يعد
+     *   يُعاد الكشف التلقائي أبدًا حتى يغيّره المستخدم.
+     * - لا قفل دائم عند الفشل الكامل: يبقى `locationResolved = false`
+     *   فيُعاد الاختبار في الإقلاع القادم تلقائياً.
      * - لا كبسولات إنذار في هذا المسار؛ الفشل الصامت لا يزعج المستخدم.
      */
     suspend fun autoDetectLocationOnStartup() {
-        // المدينة اليدوية مقدَّسة — لا نعيد الفحص أبداً.
-        if (settings.locationResolved && settings.locationSource == "manual") return
+        // التلقائي للمرة الأولى فقط — أي اختيار محفوظ (يدوي/GPS/IP/تلميح) لا يُمسّ.
+        if (settings.locationResolved) return
 
-        // (1) GPS أولًا — فوري وبلا أي إنترنت.
-        // يُجرَّب حتى لو كانت هناك مدينة IP سابقة، لأن طلب المالك «GPS الجهاز
-        // فورًا» يعني ترقية التحديد التقريبي إلى موقع فعلي عند توفره.
-        if (tryGpsSilently()) return
+        // (1) تلميح المنطقة الزمنية/البلد أوفلاين أولًا — بلا صلاحيات وبلا إنترنت.
+        var tzSimCity: String? = null
+        val hints = runCatching {
+            com.karrar.amsakiah.core.location.readOfflineLocationHints()
+        }.getOrNull()
+        if (hints != null && (hints.timeZoneId.isNotBlank() || hints.countryIso.isNotBlank())) {
+            val matchedCity = CityDatabase.findDefaultByTimeZoneOrCountry(hints.countryIso, hints.timeZoneId)
+            val recMethod = CityDatabase.recommendedMethodForCountry(hints.countryIso, hints.timeZoneId)
+            if (matchedCity != null) {
+                update {
+                    it.copy(
+                        cityName = matchedCity.name,
+                        countryName = matchedCity.country,
+                        latitude = matchedCity.lat,
+                        longitude = matchedCity.lon,
+                        timeZoneId = matchedCity.timeZoneId,
+                        methodCode = recMethod,
+                        highLatRule = PrayerCalculator.autoHighLatForMethod(recMethod),
+                        useGps = false,
+                        locationSource = "tz_sim",
+                        locationResolved = true
+                    )
+                }
+                // لا نعرض توست التلميح الآن — قد يحسّنه IP بعد قليل فنمنع توستين متتاليين.
+                tzSimCity = "${matchedCity.name}، ${matchedCity.country}"
+            }
+        }
 
-        // GPS غير متاح (إذن مرفوض/خدمة مغلقة/لا إشارة): نحترم المدينة المحفوظة
-        // (IP أو تلميح الجهاز) ولا نكرّر طلب IP في كل إقلاع. الاستثناء tz_sim
-        // لأنه تخمين خام يستحق الترقية عبر IP عند توفر الشبكة.
+        // (2) IP — خيار تلقائي ثانٍ إن توفر الإنترنت (يحسّن التحديد التقريبي).
+        // يُجرَّب فقط إن لم يُحسم الموقع بعد أو كان الحسم من تلميح الجهاز الخام.
         if (settings.locationResolved && settings.locationSource != "tz_sim") return
-
-        // (2) احتياطي: IP عند توفر الإنترنت.
         val ip = runCatching { fetchIpLocation() }.getOrNull()
-        if (ip != null && (!settings.locationResolved || settings.locationSource == "tz_sim")) {
+        if (ip != null) {
             val nearest = CityDatabase.nearest(ip.latitude, ip.longitude)
             nearby = nearest
             val close = nearest?.takeIf { it.distanceKm <= 80.0 }
@@ -341,102 +361,16 @@ class AppKernel {
                 )
             }
             showToast("تم تحديد مدينتك تلقائياً عبر IP: $cityName، $countryName", ToastKind.LOCATION, section = ToastSection.LOCATION_IP)
-            return
-        }
-
-        val hints = runCatching {
-            com.karrar.amsakiah.core.location.readOfflineLocationHints()
-        }.getOrNull()
-        if (hints != null && (hints.countryIso.isNotBlank() || hints.timeZoneId.isNotBlank()) && !settings.locationResolved) {
-            val matchedCity = CityDatabase.findDefaultByTimeZoneOrCountry(hints.countryIso, hints.timeZoneId)
-            val recMethod = CityDatabase.recommendedMethodForCountry(hints.countryIso, hints.timeZoneId)
-            if (matchedCity != null) {
-                update {
-                    it.copy(
-                        cityName = matchedCity.name,
-                        countryName = matchedCity.country,
-                        latitude = matchedCity.lat,
-                        longitude = matchedCity.lon,
-                        timeZoneId = matchedCity.timeZoneId,
-                        methodCode = recMethod,
-                        highLatRule = PrayerCalculator.autoHighLatForMethod(recMethod),
-                        useGps = false,
-                        locationSource = "tz_sim",
-                        locationResolved = true
-                    )
-                }
-                showToast(
-                    "توقيت افتراضي (${matchedCity.name}، ${matchedCity.country}) — يمكنك اختيار محافظتك لاحقاً",
-                    ToastKind.INFO,
-                    section = ToastSection.SETTINGS
-                )
-                return
-            }
+        } else if (tzSimCity != null) {
+            // IP فشل (بلا إنترنت) ⇒ نُبقي التلميح المحلي ونعرض توسته مرة واحدة.
+            showToast(
+                "توقيت افتراضي ($tzSimCity) — يمكنك اختيار محافظتك لاحقاً",
+                ToastKind.INFO,
+                section = ToastSection.SETTINGS
+            )
         }
         // إن تعذّر كلاهما: لا نثبّت أي شيء — يبقى `locationResolved = false`
-        // فيُعاد اختبار GPS ثم IP في الإقلاع القادم تلقائياً (لا قفل دائم).
-    }
-
-    /**
-     * محاولة GPS **صامتة** عند الإقلاع — بلا إنترنت وبلا كبسولات إنذار.
-     *
-     * لماذا صامتة؟ عند الإقلاع قد لا يكون إذن الموقع ممنوحًا بعد أو تكون
-     * خدمة الموقع معطّلة؛ رسالة خطأ في هذه اللحظة إزعاج بلا فائدة، والاحتياطي
-     * (IP ثم تلميحات الجهاز) يتكفّل بالمتابعة.
-     *
-     * تُعيد true فقط عند نجاح مطابقة مدينة فعلية؛ والمهلة 10 ثوانٍ تمنع
-     * تعليق الإقلاع إن لم يصل تحديث الموقع (آخر موقع معروف يعود فوراً عادةً).
-     */
-    private suspend fun tryGpsSilently(): Boolean {
-        if (locatingGps) return false
-        locatingGps = true
-        try {
-            // لا نبتلع `CancellationException` — إلغاء الجلسة يجب أن يمرّ كما هو.
-            val maybePoint = try {
-                val provider = createLocationProvider()
-                if (!provider.isAvailable() || !provider.isLocationEnabled() || !provider.hasPermission()) {
-                    null
-                } else {
-                    withTimeoutOrNull(10_000L) { provider.currentLocation() }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            val point = maybePoint ?: return false
-
-            val maybeNearest = try {
-                CityDatabase.nearest(point.lat, point.lon)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            val nearest = maybeNearest ?: return false
-
-            nearby = nearest
-            update {
-                it.copy(
-                    cityName = nearest.city.name,
-                    countryName = nearest.city.country,
-                    latitude = point.lat,
-                    longitude = point.lon,
-                    timeZoneId = nearest.city.timeZoneId,
-                    useGps = true,
-                    locationSource = "gps",
-                    locationResolved = true
-                )
-            }
-            showToast(
-                "تم تحديد الموقع: ${nearest.city.name}",
-                ToastKind.LOCATION,
-                section = ToastSection.LOCATION_GPS
-            )
-            return true
-        } finally {
-            locatingGps = false
-        }
+        // فيُعاد اختبار التلميح ثم IP في الإقلاع القادم تلقائياً (لا قفل دائم).
     }
 
     /** يُسجّل الخطأ في الحالة ويُظهره ككبسولة عائمة — لا إغلاق للتطبيق أبدًا. */

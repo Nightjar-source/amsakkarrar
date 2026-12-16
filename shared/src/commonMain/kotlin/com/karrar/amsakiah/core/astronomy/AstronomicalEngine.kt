@@ -320,8 +320,9 @@ object AstronomicalEngine {
 
     fun calculateHijriDate(year: Int, month: Int, day: Int, isShiaMode: Boolean = true, adjustmentDays: Int = 0): HijriDate {
         val julianDay = calculateJulianDay(year, month, day)
-        val shiaOffset = if (isShiaMode) -1 else 0
-        val julianDayHijri = julianDay - 1948439.5 + 0.5 + shiaOffset + adjustmentDays
+        // لا تقليص/تنقيص يوم افتراضي لشيعة أو سنة: الحساب الرسمي موحّد،
+        // والإزاحة اليدوية الصريحة `adjustmentDays = settings.hijriOffset` (افتراضي 0) وحدها تُطبَّق.
+        val julianDayHijri = julianDay - 1948439.5 + 0.5 + adjustmentDays
 
         val cycles = floor(julianDayHijri / 10631.0).toInt()
         val rem = floor(julianDayHijri % 10631.0).toInt()

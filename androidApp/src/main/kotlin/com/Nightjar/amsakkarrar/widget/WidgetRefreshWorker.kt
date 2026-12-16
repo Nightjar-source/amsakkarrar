@@ -72,10 +72,13 @@ class WidgetRefreshWorker(
                 runCatching { SettingsLoader.load(appContext).liveNotification }.getOrDefault(false)
             if (needed) {
                 ensurePeriodic(appContext)
+                // تحديث الطقس دوريًا في الخلفية حتى لا تبقى الودجت على طقس قديم.
+                WeatherRefreshWorker.ensurePeriodic(appContext)
             } else {
                 runCatching {
                     WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_PERIODIC)
                 }
+                WeatherRefreshWorker.cancel(appContext)
             }
         }
 
