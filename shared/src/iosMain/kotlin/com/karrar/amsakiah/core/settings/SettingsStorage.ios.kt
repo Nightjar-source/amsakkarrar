@@ -12,4 +12,5 @@ actual object SettingsStorage {
     }
 
     actual fun writeWeather(summary: String, code: Int) = Unit
+    actual fun readWeatherCode(): Int? = null
 }

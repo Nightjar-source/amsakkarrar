@@ -8,4 +8,5 @@ actual object SettingsStorage {
     actual fun read(): String? = AppDataStore.readSettings()
     actual fun write(value: String) = AppDataStore.writeSettings(value)
     actual fun writeWeather(summary: String, code: Int) = AppDataStore.writeWeather(summary, code)
+    actual fun readWeatherCode(): Int? = AppDataStore.readWeatherCode()
 }

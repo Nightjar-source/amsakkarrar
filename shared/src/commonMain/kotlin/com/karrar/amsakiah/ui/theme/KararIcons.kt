@@ -1,22 +1,13 @@
 package com.karrar.amsakiah.ui.theme
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.BlurCircular
-import androidx.compose.material.icons.filled.Brightness3
-import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Flare
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -31,8 +22,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * - المسبحة: حلقة خرزات (BlurCircular).
  * - فقه المواقيت: ميزان العدل (Balance).
  *
- * ملاحظة: تُستبدل لاحقًا بأيقونات مرسومة مخصّصة إن لزم، مع الحفاظ على نفس
- * الأسماء حتى لا تتغير بقية الشاشات.
+ * أما أوقات الصلاة فلها مشاهد فلكية مرسومة خصيصًا في [PrayerGlyphs]
+ * (أفق/شمس/هلال/نجوم) بدل أيقونات Material العامة.
  */
 object KararIcons {
     val Today: ImageVector = Icons.Filled.NightsStay
@@ -44,22 +35,11 @@ object KararIcons {
     val Fiqh: ImageVector = Icons.Filled.Balance
 
     /**
-     * أيقونة وقت الصلاة الموحّدة — أيقونة مميزة لكل وقت دون أي تكرار بين الصلوات:
-     * الإمساك (DarkMode)، الفجر (WbTwilight)، الإسفار (Flare)، الشروق (LightMode)،
-     * الظهر (WbSunny)، العصر (BrightnessMedium)، الغروب (Brightness4)،
-     * المغرب (Brightness3)، العشاء (NightsStay)، منتصف الليل (AutoAwesome).
+     * أيقونة وقت الصلاة الموحّدة — مشهد واقعي مميز لكل وقت:
+     * الإمساك (هلال ونجوم وأفق)، الفجر (نصف شمس بأشعة صاعدة)، الإسفار (شمس مرتفعة)،
+     * الشروق (نصف شمس + سهم صعود)، الظهر (شمس في كبد السماء)، العصر (شمس مائلة + ظل طويل)،
+     * الغروب (نصف شمس + سهم هبوط)، المغرب (شمس تلامس الأفق + هلال)، العشاء (هلال ونجوم)،
+     * منتصف الليل (ساعة 12:00 ونجوم).
      */
-    fun prayer(id: String): ImageVector = when (id) {
-        "imsak" -> Icons.Filled.DarkMode
-        "fajr" -> Icons.Filled.WbTwilight
-        "isfar" -> Icons.Filled.Flare
-        "sunrise" -> Icons.Filled.LightMode
-        "dhuhr" -> Icons.Filled.WbSunny
-        "asr" -> Icons.Filled.BrightnessMedium
-        "sunset" -> Icons.Filled.Brightness4
-        "maghrib" -> Icons.Filled.Brightness3
-        "isha" -> Icons.Filled.NightsStay
-        "midnight" -> Icons.Filled.AutoAwesome
-        else -> Icons.Filled.WbSunny
-    }
+    fun prayer(id: String): ImageVector = PrayerGlyphs.icon(id)
 }

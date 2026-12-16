@@ -3,6 +3,8 @@
     <color name="ic_launcher_background">#F7F5FA</color>
     <color name="widget_bg_color">#F3EDF7</color>
     <color name="widget_stroke_color">#CAC4D0</color>
+    <!-- خلفية سبلاش النظام: لون صلب واحد وفق متطلبات أندرويد 12+ -->
+    <color name="splash_bg">#080514</color>
 
     <!-- ألوان الإشعار المتكيّف مع بطاقة النظام (الوضع الفاتح) -->
     <color name="notif_text_primary">#FF0F172A</color>

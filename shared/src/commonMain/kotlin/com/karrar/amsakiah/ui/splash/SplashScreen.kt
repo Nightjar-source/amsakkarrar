@@ -44,14 +44,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.core.settings.SettingsStorage
 import com.karrar.amsakiah.resources.Res
 import com.karrar.amsakiah.resources.app_icon
+import com.karrar.amsakiah.ui.components.WeatherEffects
 import com.karrar.amsakiah.ui.motion.ambientMotionEnabled
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.startup.StartupGate
 import com.karrar.amsakiah.ui.theme.KararFonts
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
+import kotlin.time.Clock
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -140,6 +145,25 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    // حالة الطقس الحقيقية في السبلاش الثانوي: آخر رمز WMO محفوظ من التطبيق/العامل الدوري
+    // (مطر/ثلج/سحاب) + ليل أو نهار من ساعة الجهاز — نفس تأثيرات شاشة اليوم وقوس السماء.
+    val weatherCode = remember { runCatching { SettingsStorage.readWeatherCode() }.getOrNull() }
+    val isNightNow = remember {
+        val hour = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
+        hour < 6 || hour >= 18
+    }
+    val weatherTint = remember(weatherCode, isNightNow) {
+        when {
+            weatherCode == null -> Color.Transparent
+            (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95 ->
+                Color(0xFF0B1A2E).copy(alpha = 0.55f)
+            (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86 ->
+                Color(0xFF16243A).copy(alpha = 0.45f)
+            weatherCode in 1..48 -> Color(0xFF1A2233).copy(alpha = 0.35f)
+            else -> Color.Transparent
+        }
+    }
+
     val transition = rememberInfiniteTransition(label = "splash")
     // «تقليل الحركة»: مشهد ساكن تمامًا — لا وميض نجوم ولا دوران حلقات،
     // والعناصر تظهر في مكانها النهائي فورًا.
@@ -220,8 +244,10 @@ fun SplashScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            // #080514 — خلفية المرجع حرفيًا
+            // #080514 — خلفية المرجع حرفيًا (مطابقة لسبلاش النظام)
             .background(Color(0xFF080514))
+            // مسحة لونية خفيفة تعكس حالة الطقس الحالية قبل طبقة التأثيرات
+            .background(weatherTint)
     ) {
         // ---------- النجوم (twinkle في المرجع: 0.2→1 opacity، 0.8→1.2 scale) ----------
         Canvas(Modifier.fillMaxSize()) {
@@ -265,6 +291,13 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        // ---------- حالة الطقس الحقيقية (مطر/ثلج/سحاب) فوق النجوم ----------
+        WeatherEffects(
+            code = weatherCode,
+            isNight = isNightNow,
+            modifier = Modifier.fillMaxSize()
+        )
 
         // ---------- المحتوى ----------
         BoxWithConstraints(Modifier.fillMaxSize()) {

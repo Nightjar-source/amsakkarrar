@@ -1,3 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونة صلاة واقعية مرسومة خصيصًا: مشهد فلكي (أفق/شمس/هلال/نجوم) بدل أيقونة Material عامة. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -5,5 +7,14 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M17.22,12.22L19.34,10.1l-1.41,-1.41L15.81,10.8L17.22,12.22zM11,4v3h2V4H11zM20,16H4v2h16V16zM17,15c0,-2.76 -2.24,-5 -5,-5s-5,2.24 -5,5H17zM6.07,8.69L4.66,10.1l2.12,2.12l1.41,-1.41L6.07,8.69zM2,19v2h20v-2H2z" />
+        android:pathData="M6.80,17.40A5.20,5.20 0 0,1 17.20,17.40Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.36,13.57L5.86,14.43L3.75,12.89L3.97,12.51ZM9.03,11.26L8.17,11.76L7.11,9.37L7.49,9.15ZM12.50,10.60L11.50,10.60L11.78,8.00L12.22,8.00ZM15.83,11.76L14.97,11.26L16.51,9.15L16.89,9.37ZM18.14,14.43L17.64,13.57L20.03,12.51L20.25,12.89Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.40,3.60L4.74,4.46L5.60,4.80L4.74,5.14L4.40,6.00L4.06,5.14L3.20,4.80L4.06,4.46Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.00,17.40h20.00v1.20h-20.00Z" />
 </vector>
