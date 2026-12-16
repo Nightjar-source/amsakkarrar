@@ -43,10 +43,12 @@ fun WeatherEffects(
     isNight: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val isCloudy = code != null && code in 1..48
-    val isRain = code != null && ((code in 51..67) || (code in 80..82) || code >= 95)
-    val isSnow = code != null && ((code in 71..77) || code == 85 || code == 86)
-    val active = isCloudy || isRain || isSnow
+    // قاعدة القواعد الوحيدة: نفس الحالة ونفس السرعة في القوس والودجت والإشعار والسبلاش.
+    val spec = com.karrar.amsakiah.ui.sky.WeatherRules.specFor(code)
+    val isCloudy = spec.hasClouds
+    val isRain = spec.hasRain
+    val isSnow = spec.hasSnow
+    val active = spec.isActive
 
     AnimatedVisibility(
         visible = active,
@@ -65,7 +67,7 @@ fun WeatherEffects(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 85_000, easing = LinearEasing),
+                animation = tween(durationMillis = spec.cloudCycleMs.coerceAtLeast(1), easing = LinearEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "cloud-drift"
@@ -76,7 +78,7 @@ fun WeatherEffects(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 650, easing = LinearEasing),
+                animation = tween(durationMillis = spec.cycleMs.coerceAtLeast(1), easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "rain-fall"
@@ -87,7 +89,7 @@ fun WeatherEffects(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 5_500, easing = LinearEasing),
+                animation = tween(durationMillis = spec.cycleMs.coerceAtLeast(1), easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "snow-fall"
@@ -177,7 +179,7 @@ fun WeatherEffects(
 
             cloudCluster(width * 0.20f, height * 0.12f, 1f, driftPx, cloudBrush)
             cloudCluster(width * 0.76f, height * 0.10f, 0.9f, -driftPx, cloudBrush)
-            if (code >= 2 || isRain || isSnow) {
+            if ((code ?: 0) >= 2 || isRain || isSnow) {
                 cloudCluster(width * 0.50f, height * 0.21f, 0.78f, driftPx * 0.7f, hazeBrush)
                 cloudCluster(width * 0.02f, height * 0.24f, 0.62f, -driftPx * 0.6f, hazeBrush)
             }

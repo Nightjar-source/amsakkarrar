@@ -316,7 +316,7 @@ private fun DuaCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                    imageVector = com.karrar.amsakiah.ui.theme.DuaGlyphs.iconFor(item),
                     contentDescription = null,
                     tint = if (isCurrent) KararColors.Gold else KararColors.TextPrimary.copy(alpha = 0.9f),
                     modifier = Modifier.size(32.dp)

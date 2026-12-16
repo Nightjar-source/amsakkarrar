@@ -72,7 +72,7 @@ fun KeysScreen(
             id = "quran",
             title = "القرآن الكريم",
             subtitle = "المصحف الشريف — فهرس سورة آية آية",
-            icon = Icons.AutoMirrored.Filled.MenuBook,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("quran"),
             accent = KararColors.Mint,
             onClick = onOpenQuran
         ),
@@ -80,7 +80,7 @@ fun KeysScreen(
             id = "jinan",
             title = "مفاتيح الجنان",
             subtitle = "مصباح المتهجّد — أدعية وأعمال أيام وأشهر وزيارات أوفلاين",
-            icon = Icons.Filled.Key,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("jinan"),
             accent = KararColors.Gold,
             onClick = onOpenJinan
         ),
@@ -88,7 +88,7 @@ fun KeysScreen(
             id = "dailydeeds",
             title = "أعمال اليوم",
             subtitle = "الليلة واليوم ويوم الأسبوع من «مفاتيح الجنان» — تُحدَّث تلقائيًا",
-            icon = Icons.Filled.CalendarToday,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("dailydeeds"),
             accent = KararColors.Amber,
             onClick = onOpenDailyDeeds
         ),
@@ -96,7 +96,7 @@ fun KeysScreen(
             id = "duas",
             title = "الأدعية والمناجاة",
             subtitle = "أدعية الحجة وكربلاء وقم والبقيع · تعقيبات الصباح والمساء",
-            icon = Icons.AutoMirrored.Filled.MenuBook,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("duas"),
             accent = KararColors.Purple,
             onClick = onOpenDuas
         ),
@@ -104,7 +104,7 @@ fun KeysScreen(
             id = "qibla",
             title = "البوصلة والمراقد",
             subtitle = "القبلة الحية · المراقد من مكة إلى سامراء",
-            icon = Icons.Filled.Mosque,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("qibla"),
             accent = KararColors.Sky,
             onClick = onOpenQibla
         ),
@@ -112,7 +112,7 @@ fun KeysScreen(
             id = "tasbih",
             title = "المسبحة",
             subtitle = "مسبحة الزهراء (ع) · أذكارك المفضلة · تتبّع الجولات",
-            icon = Icons.Filled.CheckCircle,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("tasbih"),
             accent = KararColors.Violet,
             onClick = onOpenTasbih
         ),
@@ -120,7 +120,7 @@ fun KeysScreen(
             id = "tasks",
             title = "المهام والملاحظات",
             subtitle = "⭐ محفوظاتي من «مفاتيح الجنان» + ملاحظاتي بين إيديك",
-            icon = Icons.AutoMirrored.Filled.EventNote,
+            icon = com.karrar.amsakiah.ui.theme.KararIcons.key("tasks"),
             accent = KararColors.Amber,
             onClick = onOpenTasks
         )

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+  <path d="M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z"/>
+  <path d="M11.20,21.60h1.60v2.20h-1.60Z"/>
+  <path d="M10.40,23.00h3.20l-0.70,1.00h-1.80Z"/>
+</svg>

@@ -216,6 +216,16 @@ fun UnifiedReaderScreen(
         }
     }
 
+    // رقم السورة إن كان القارئ يعرض مصحفًا (1001..1114 أو الترقيم القديم 901..1014).
+    // يُستخدم لترقيم الصفحات بترقيم مصحف المدينة الحقيقي عبر QuranPages.
+    val quranSurah = remember(contentId) {
+        when (contentId) {
+            in 1001..1114 -> contentId - 1000
+            in 901..1014 -> contentId - 900
+            else -> 0
+        }
+    }
+
     val theme = readerTheme(themeId)
     val readerFonts = listOf(
         KararFonts.Amiri to "أميري",
@@ -262,7 +272,20 @@ fun UnifiedReaderScreen(
             // Medium/Expanded (>= 600dp) أو أفقي (Landscape): ورقتان متقابلتان كالكتاب الحقيقي.
             val isLandscapeOrWide = maxWidth >= 600.dp || (maxHeight < 500.dp && maxWidth >= 540.dp)
             val showTwoPages = isLandscapeOrWide && readingLayoutMode == 0
-            val targetPageChars = if (showTwoPages) 760 else 920
+
+            // سعة الصفحة تتبع مساحة القراءة الفعلية وحجم الخط معًا:
+            // تدوير الجهاز/تغيير حجم النافذة (هاتف ← لوحي ← سطح مكتب) أو الضغط على A−/A+
+            // يعيد حساب عدد الأحرف لكل صفحة فيعيد القارئ تدفّق النص تلقائيًا بدل قصّه.
+            val pageWidthDp = if (showTwoPages) {
+                (maxWidth.value - safeStart.value - safeEnd.value) / 2f
+            } else {
+                maxWidth.value - safeStart.value - safeEnd.value
+            }
+            val availWidthDp = (pageWidthDp - 32f).coerceAtLeast(140f)
+            val availHeightDp = (maxHeight.value - topContentPad.value - bottomContentPad.value).coerceAtLeast(180f)
+            val charsPerLine = (availWidthDp / (fontSize * 0.53f)).coerceAtLeast(10f)
+            val linesPerPage = (availHeightDp / (fontSize * 1.75f)).coerceAtLeast(4f)
+            val targetPageChars = (charsPerLine * linesPerPage * 0.88f).toInt().coerceIn(240, 2600)
 
             // تقسيم النصوص + بناء AnnotatedString بالكامل على Dispatchers.Default مع كاش LRU (صفر Regex على الخيط الرئيسي = 120Hz سلس)
             val cacheKey = ReaderCacheKey(contentId, body.length, withDiacritics, targetPageChars, themeId, fontSize)
@@ -272,7 +295,7 @@ fun UnifiedReaderScreen(
                         emptyList()
                     } else {
                         ReaderPageCache.get(cacheKey) ?: if (body.length <= 1600) {
-                            buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize).also {
+                            buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize, quranSurah).also {
                                 ReaderPageCache.put(cacheKey, it)
                             }
                         } else {
@@ -284,7 +307,7 @@ fun UnifiedReaderScreen(
             LaunchedEffect(cacheKey, body) {
                 if (body.isNotBlank() && pages.isEmpty()) {
                     pages = withContext(Dispatchers.Default) {
-                        buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize).also {
+                        buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize, quranSurah).also {
                             ReaderPageCache.put(cacheKey, it)
                         }
                     }
@@ -371,6 +394,7 @@ fun UnifiedReaderScreen(
                             ReaderBookPage(
                                 pageNumber = pageIdx + 1,
                                 totalPages = pages.size,
+                                mushafPage = pageContent.mushafPage,
                                 content = pageContent,
                                 theme = theme,
                                 activeFont = activeFont.first,
@@ -414,6 +438,7 @@ fun UnifiedReaderScreen(
                             ReaderBookPage(
                                 pageNumber = rightIdx + 1,
                                 totalPages = pages.size,
+                                mushafPage = pages[rightIdx].mushafPage,
                                 content = pages[rightIdx],
                                 theme = theme,
                                 activeFont = activeFont.first,
@@ -440,6 +465,7 @@ fun UnifiedReaderScreen(
                                 ReaderBookPage(
                                     pageNumber = leftIdx + 1,
                                     totalPages = pages.size,
+                                    mushafPage = pages[leftIdx].mushafPage,
                                     content = pages[leftIdx],
                                     theme = theme,
                                     activeFont = activeFont.first,
@@ -467,6 +493,7 @@ fun UnifiedReaderScreen(
                         ReaderBookPage(
                             pageNumber = pageIdx + 1,
                             totalPages = pages.size,
+                            mushafPage = pages[pageIdx].mushafPage,
                             content = pages[pageIdx],
                             theme = theme,
                             activeFont = activeFont.first,
@@ -1190,7 +1217,9 @@ private fun splitIntoBookPages(text: String, targetPageChars: Int = 850): List<S
 
 private data class PreparedReaderPage(
     val raw: String,
-    val annotated: androidx.compose.ui.text.AnnotatedString
+    val annotated: androidx.compose.ui.text.AnnotatedString,
+    /** رقم الصفحة في مصحف المدينة (1..604) عند عرض سورة من القرآن؛ null لبقية النصوص. */
+    val mushafPage: Int? = null
 )
 
 private data class ReaderCacheKey(
@@ -1252,9 +1281,14 @@ private fun buildPreparedPages(
     withDiacritics: Boolean,
     targetPageChars: Int,
     theme: ReaderThemeResolved,
-    fontSize: Float
+    fontSize: Float,
+    surah: Int = 0
 ): List<PreparedReaderPage> {
     val rendered = if (withDiacritics) body else body.replace(diacriticsRegex, "")
+    // القرآن الكريم: صفحات حقيقية بترقيم مصحف المدينة (1..604) حسب موضع الآية، لا تقسيم تخميني.
+    if (surah in 1..114) {
+        buildQuranMushafPages(rendered, surah, theme, fontSize)?.let { return it }
+    }
     val rawPages = splitIntoBookPages(rendered, targetPageChars = targetPageChars)
     return rawPages.map { page ->
         PreparedReaderPage(
@@ -1262,6 +1296,58 @@ private fun buildPreparedPages(
             annotated = buildReaderAnnotatedString(page, theme, fontSize)
         )
     }
+}
+
+/**
+ * يقسّم نص سورة (الموسوم بـ ﴿رقم الآية﴾) إلى صفحات مطابقة تمامًا لترقيم مصحف المدينة:
+ * كل آية تُنسب إلى صفحتها عبر [QuranPages.pageFor]، وتُجمَّع الآيات المتتالية ذات الصفحة نفسها
+ * في ورقة واحدة تحمل رقم صفحتها الحقيقي (1..604). يعيد null إذا لم يحتوِ النص على وسوم آيات.
+ */
+private fun buildQuranMushafPages(
+    text: String,
+    surah: Int,
+    theme: ReaderThemeResolved,
+    fontSize: Float
+): List<PreparedReaderPage>? {
+    val matches = ayahPattern.findAll(text).toList()
+    if (matches.isEmpty()) return null
+    val pages = mutableListOf<PreparedReaderPage>()
+    val current = StringBuilder()
+    var currentPage = -1
+    var cursor = 0
+
+    fun flush() {
+        if (currentPage > 0 && current.isNotBlank()) {
+            val raw = current.toString().trim()
+            pages.add(
+                PreparedReaderPage(
+                    raw = raw,
+                    annotated = buildReaderAnnotatedString(raw, theme, fontSize),
+                    mushafPage = currentPage
+                )
+            )
+        }
+        current.clear()
+    }
+
+    for (m in matches) {
+        val ayah = m.groupValues[1].toIntOrNull() ?: continue
+        val end = m.range.last + 1
+        val page = com.karrar.amsakiah.core.quran.QuranPages.pageFor(surah, ayah)
+        if (page != currentPage) {
+            // إغلاق الصفحة السابقة قبل بدء الصفحة الجديدة (النص المتراكم كله ينتمي للصفحة السابقة).
+            flush()
+            currentPage = page
+        }
+        current.append(text, cursor, end)
+        cursor = end
+    }
+    // أي ذيل بعد آخر علامة آية يبقى مع الصفحة الأخيرة.
+    if (cursor < text.length) {
+        current.append(text, cursor, text.length)
+    }
+    flush()
+    return if (pages.isEmpty()) null else pages
 }
 
 /**
@@ -1339,6 +1425,7 @@ private fun buildReaderAnnotatedString(
 private fun ReaderBookPage(
     pageNumber: Int,
     totalPages: Int,
+    mushafPage: Int? = null,
     content: PreparedReaderPage,
     theme: ReaderThemeResolved,
     activeFont: androidx.compose.ui.text.font.FontFamily,
@@ -1370,7 +1457,10 @@ private fun ReaderBookPage(
             textAlign = TextAlign.Justify,
             modifier = Modifier.fillMaxWidth()
         )
-        if (totalPages > 1) {
+        if (totalPages > 1 || mushafPage != null) {
+            // للقرآن: رقم صفحة المصحف الحقيقي (1..604) كما في مصحف المدينة؛ لبقية النصوص: ترتيب الصفحة.
+            val shownNumber = mushafPage ?: pageNumber
+            val label = "— ${formatReaderNumber(shownNumber, easternDigits)} —"
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1378,7 +1468,7 @@ private fun ReaderBookPage(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "— ${formatReaderNumber(pageNumber, easternDigits)} —",
+                    text = label,
                     color = theme.icon.copy(alpha = 0.50f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

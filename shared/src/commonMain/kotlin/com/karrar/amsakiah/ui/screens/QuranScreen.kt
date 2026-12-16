@@ -226,8 +226,11 @@ private fun RowSurah(surah: SurahInfo, onOpen: (SurahInfo) -> Unit) {
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
+                val startPage = com.karrar.amsakiah.core.quran.QuranPages.surahStartPage(surah.number)
+                val endPage = com.karrar.amsakiah.core.quran.QuranPages.surahEndPage(surah.number)
+                val pageLabel = if (startPage == endPage) "صفحة $startPage" else "صفحات $startPage–$endPage"
                 Text(
-                    text = "${surah.revelation} · ${surah.verses} آية",
+                    text = "${surah.revelation} · ${surah.verses} آية · $pageLabel",
                     color = KararColors.TextMuted,
                     fontSize = 10.sp
                 )

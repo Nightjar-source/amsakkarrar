@@ -130,6 +130,16 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             )
         }
     }
+    // شهب واقعية: 3 شهب تعبر السماء كل 7–11 ثانية بمسارات مختلفة (فوق النجوم مباشرة).
+    val shootingStars = remember {
+        List(3) { index ->
+            Triple(
+                /* startX */ 0.15f + 0.30f * index + random.nextFloat() * 0.15f,
+                /* startY */ 0.10f + 0.16f * index,
+                /* period */ 7f + 4f * random.nextFloat() + index
+            )
+        }
+    }
     val floating = remember {
         val kinds = FloatingKind.entries
         List(15) { index ->
@@ -152,15 +162,13 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         val hour = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
         hour < 6 || hour >= 18
     }
+    // المسحة اللونية من قاعدة القواعد الوحيدة (نفس لون الطقس في القوس والودجت).
     val weatherTint = remember(weatherCode, isNightNow) {
-        when {
-            weatherCode == null -> Color.Transparent
-            (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95 ->
-                Color(0xFF0B1A2E).copy(alpha = 0.55f)
-            (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86 ->
-                Color(0xFF16243A).copy(alpha = 0.45f)
-            weatherCode in 1..48 -> Color(0xFF1A2233).copy(alpha = 0.35f)
-            else -> Color.Transparent
+        val spec = com.karrar.amsakiah.ui.sky.WeatherRules.specFor(weatherCode)
+        if (!spec.isActive || spec.tintAlpha <= 0f) {
+            Color.Transparent
+        } else {
+            Color(spec.tintArgb).copy(alpha = spec.tintAlpha)
         }
     }
 
@@ -249,28 +257,111 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             // مسحة لونية خفيفة تعكس حالة الطقس الحالية قبل طبقة التأثيرات
             .background(weatherTint)
     ) {
-        // ---------- النجوم (twinkle في المرجع: 0.2→1 opacity، 0.8→1.2 scale) ----------
+        // ---------- النجوم (twinkle: 0.2→1 opacity، 0.8→1.2 scale) + درب التبانة + شهب ----------
         Canvas(Modifier.fillMaxSize()) {
+            // 1) سديم درب التبانة: شريطان ضبابيان قُطريان خفيفان (بنفسجي/أزرق نجمي) يعطيان عمقًا واقعيًا.
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0x338B5CF6),
+                        Color(0x2200F2FE),
+                        Color.Transparent
+                    ),
+                    start = Offset(size.width * 0.05f, size.height * 0.10f),
+                    end = Offset(size.width * 0.95f, size.height * 0.60f)
+                ),
+                alpha = 0.55f
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x1FFBC2EB), Color.Transparent),
+                    center = Offset(size.width * 0.78f, size.height * 0.16f),
+                    radius = size.minDimension * 0.42f
+                )
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x1A60A5FA), Color.Transparent),
+                    center = Offset(size.width * 0.18f, size.height * 0.72f),
+                    radius = size.minDimension * 0.46f
+                )
+            )
+
+            // 2) النجوم بتلوين واقعي: معظمها أبيض، وبعضها مزرق أو ذهبي دافئ حسب الموضع.
             val clock = clockState.value
-            stars.forEach { star ->
+            stars.forEachIndexed { index, star ->
                 val t = (clock - star.delay).coerceAtLeast(0f)
                 val wave = (1f - cos(TWO_PI * (t / star.period) + star.phase)) / 2f
                 val alpha = (0.2f + 0.8f * wave).coerceIn(0.12f, 1f)
                 val radius = star.radius * (0.8f + 0.4f * wave)
                 val center = Offset(star.x * size.width, star.y * size.height)
+                val tint = when (index % 9) {
+                    0 -> Color(0xFFBFDBFE) // نجم أزرق ساخن
+                    4 -> Color(0xFFFDE68A) // نجم ذهبي دافئ
+                    7 -> Color(0xFFE9D5FF) // نجم بنفسجي خافت
+                    else -> Color.White
+                }
                 // توهّج الذروة للنجوم الكبيرة — ما يقابل box-shadow: 0 0 10px rgba(255,255,255,0.8)
                 if (star.radius > 2.0f) {
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.35f * wave),
+                        color = tint.copy(alpha = 0.35f * wave),
                         radius = radius.dp.toPx() * 3.4f,
                         center = center
                     )
+                    // صليب بريق خفيف لألمع النجوم فقط
+                    val cross = radius.dp.toPx() * (3.0f + 2.5f * wave)
+                    val crossAlpha = 0.28f * wave
+                    drawLine(
+                        color = tint.copy(alpha = crossAlpha),
+                        start = Offset(center.x - cross, center.y),
+                        end = Offset(center.x + cross, center.y),
+                        strokeWidth = 1.0f.dp.toPx()
+                    )
+                    drawLine(
+                        color = tint.copy(alpha = crossAlpha),
+                        start = Offset(center.x, center.y - cross),
+                        end = Offset(center.x, center.y + cross),
+                        strokeWidth = 1.0f.dp.toPx()
+                    )
                 }
                 drawCircle(
-                    color = Color.White.copy(alpha = alpha),
+                    color = tint.copy(alpha = alpha),
                     radius = radius.dp.toPx(),
                     center = center
                 )
+            }
+
+            // 3) الشهب: ذيل متلاشي يعبر الشاشة قُطرًا كل بضع ثوانٍ (ساكن عند «تقليل الحركة»).
+            if (ambient) {
+                shootingStars.forEach { (sx, sy, period) ->
+                    val cycle = (clock % period) / period
+                    // أول 0.18 من الدورة فقط = ومضة الشهاب، والباقي انتظار.
+                    if (cycle < 0.18f) {
+                        val progress = cycle / 0.18f
+                        val tail = 0.16f
+                        val headX = size.width * (sx + progress * 0.42f)
+                        val headY = size.height * (sy + progress * 0.26f)
+                        val tailX = headX - size.width * tail * 0.84f
+                        val tailY = headY - size.height * tail
+                        drawLine(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.85f)),
+                                start = Offset(tailX, tailY),
+                                end = Offset(headX, headY)
+                            ),
+                            start = Offset(tailX, tailY),
+                            end = Offset(headX, headY),
+                            strokeWidth = 1.6f.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.9f),
+                            radius = 1.5f.dp.toPx(),
+                            center = Offset(headX, headY)
+                        )
+                    }
+                }
             }
         }
 

@@ -62,7 +62,41 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // نُبقي سبلاش النظام حتى ترسم شاشة البداية الثانية أول إطار لها،
         // فيحدث الوصل بينهما على نفس الخلفية بلا وميض ولا قفزة أيقونة.
-        installSplashScreen().setKeepOnScreenCondition { !StartupGate.contentReady }
+        val splash = installSplashScreen()
+        splash.setKeepOnScreenCondition { !StartupGate.contentReady }
+        // Handoff سائل: بعد جهوزية شاشة Compose تحتها، تتلاشى أيقونة سبلاش النظام
+        // مع تكبير بسيط (نابض إبطاء) بدل الاختفاء المفاجئ — نفس الخلفية #080514.
+        splash.setOnExitAnimationListener { provider ->
+            val icon = provider.iconView
+            if (icon != null) {
+                val handoff = android.view.animation.AnimationSet(true)
+                handoff.addAnimation(
+                    android.view.animation.AlphaAnimation(1f, 0f).apply {
+                        duration = 240
+                    }
+                )
+                handoff.addAnimation(
+                    android.view.animation.ScaleAnimation(
+                        1f, 1.12f, 1f, 1.12f,
+                        android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f,
+                        android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f
+                    ).apply { duration = 240 }
+                )
+                handoff.duration = 240
+                handoff.interpolator = android.view.animation.DecelerateInterpolator()
+                handoff.fillAfter = true
+                handoff.setAnimationListener(object : android.view.animation.Animation.AnimationListener {
+                    override fun onAnimationStart(animation: android.view.animation.Animation?) = Unit
+                    override fun onAnimationRepeat(animation: android.view.animation.Animation?) = Unit
+                    override fun onAnimationEnd(animation: android.view.animation.Animation?) {
+                        provider.remove()
+                    }
+                })
+                icon.startAnimation(handoff)
+            } else {
+                provider.remove()
+            }
+        }
         // EE2E: الشرائط شفافة تمامًا بلا scrim — الخلفية المتدرجة للتطبيق هي التي
         // تظهر خلف أيقونات النظام، لا كتلة داكنة يفرضها Android (تباين افتراضي).
         enableEdgeToEdge(

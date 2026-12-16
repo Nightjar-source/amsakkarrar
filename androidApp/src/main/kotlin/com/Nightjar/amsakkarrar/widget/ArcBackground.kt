@@ -479,10 +479,12 @@ object ArcBackground {
         skyTimes: Map<String, Double>? = null
     ): List<Bitmap>? {
         if (weatherCode == null) return null
-        val isCloudy = weatherCode in 1..48
-        val isRain = (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95
-        val isSnow = (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86
-        if (!isCloudy && !isRain && !isSnow) return null
+        // قاعدة القواعد الوحيدة في shared: نفس التصنيف والدورة اللذين يستخدمهما القوس والسبلاش.
+        val spec = com.karrar.amsakiah.ui.sky.WeatherRules.specFor(weatherCode)
+        val isCloudy = spec.hasClouds
+        val isRain = spec.hasRain
+        val isSnow = spec.hasSnow
+        if (!spec.isActive) return null
         val sunriseSec = (skyTimes?.get("sunrise") ?: sunriseHour) * 3600.0
         val maghribSec = (skyTimes?.get("maghrib") ?: sunsetHour) * 3600.0
         val isNight = nowSeconds < sunriseSec || nowSeconds >= maghribSec
@@ -501,15 +503,8 @@ object ArcBackground {
 
     /** فاصل تبديل الإطارات (ms) حسب نوع الطقس — ليطابق سرعة شاشة القوس. */
     fun weatherFlipIntervalMs(weatherCode: Int?): Long {
-        if (weatherCode == null) return 650L
-        val isRain = (weatherCode in 51..67) || (weatherCode in 80..82) || weatherCode >= 95
-        val isSnow = (weatherCode in 71..77) || weatherCode == 85 || weatherCode == 86
-        return when {
-            isRain -> 162L
-            isSnow -> 1375L
-            weatherCode in 1..48 -> 21250L
-            else -> 650L
-        }
+        // مصدر واحد للفاصل الزمني: يطابق دورة WeatherEffects تمامًا (مطر 650ms/4، ثلج 5500ms/4، سحاب 85s/4).
+        return com.karrar.amsakiah.ui.sky.WeatherRules.widgetFrameIntervalMs(weatherCode)
     }
 
     private fun renderWeatherOverlay(

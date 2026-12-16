@@ -3,6 +3,7 @@ package com.karrar.amsakiah.core.jinan
 import com.karrar.amsakiah.core.astronomy.HijriDate
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -143,6 +144,75 @@ class DailyDeedsMatchTest {
         (1..11).forEach { month ->
             assertFalse(titlesOn(month, 1).any { it.contains("ذي الحجة") }, "ذي الحجة تسرب إلى $month/1")
         }
+    }
+
+    // ── العبارات الترتيبية: لا تُختزل الأعداد المركبة إلى مفردها ────────────────
+
+    @Test
+    fun `الخامس والعشرون ليس الخامس والثاني عشر ليس الثاني`() {
+        // الأكثر خطرًا: "الخامس والعشرون" كان يُحسب 25 و5 معًا؛ و"الثاني عشر" 12 و2.
+        assertEquals(setOf(7 to 25), impliedHijriDates("اليوم الخامس والعشرون من شهر رجب", null))
+        assertEquals(setOf(7 to 25), impliedHijriDates("الليلة الخامسة والعشرين من رجب", null))
+        assertEquals(setOf(7 to 12), impliedHijriDates("اليوم الثاني عشر من رجب", null))
+        assertEquals(setOf(7 to 12), impliedHijriDates("الليلة الثانية عشرة من رجب", null))
+        assertEquals(setOf(7 to 15), impliedHijriDates("اليوم الخامس عشر من رجب", null))
+        assertEquals(setOf(7 to 15), impliedHijriDates("ليلة النصف من رجب", null))
+    }
+
+    @Test
+    fun `المفردات والأرقام الهندية والأخير تُطابق صحيحًا`() {
+        assertEquals(setOf(7 to 5), impliedHijriDates("اليوم الخامس من رجب", null))
+        assertEquals(setOf(7 to 10), impliedHijriDates("اليوم العاشر من رجب", null))
+        assertEquals(setOf(7 to 21), impliedHijriDates("اليوم الحادي والعشرين من رجب", null))
+        assertEquals(setOf(7 to 23), impliedHijriDates("اليوم الثالث والعشرون من رجب", null))
+        assertEquals(setOf(7 to 25), impliedHijriDates("اليوم ٢٥ من رجب", null))
+        assertEquals(setOf(7 to 99), impliedHijriDates("اليوم الأخير من شهر رجب", null))
+        assertEquals(setOf(7 to 99), impliedHijriDates("الليلة الأخيرة من رجب", null))
+    }
+
+    @Test
+    fun `مسح كل عناوين مفاتيح الجنان — لا عدد مركب يُختزل إلى مفرده`() {
+        // كل عنوان فيه عبارة عدد مركّب يجب أن يحتوي يومها الصحيح ولا يحتوي مفردها.
+        data class Phrase(val text: String, val day: Int, val single: Int?)
+        val phrases = listOf(
+            Phrase("الخامس والعشرون", 25, 5), Phrase("الخامسة والعشرون", 25, 5),
+            Phrase("الخامس والعشرين", 25, 5), Phrase("الخامسة والعشرين", 25, 5),
+            Phrase("السادس والعشرون", 26, 6), Phrase("السابعة والعشرون", 27, 7),
+            Phrase("الثامن والعشرون", 28, 8), Phrase("التاسع والعشرون", 29, 9),
+            Phrase("الحادي والعشرون", 21, 1), Phrase("الحادية والعشرون", 21, 1),
+            Phrase("الثاني والعشرون", 22, 2), Phrase("الثالث والعشرون", 23, 3),
+            Phrase("الرابع والعشرون", 24, 4),
+            Phrase("الثاني عشر", 12, 2), Phrase("الثانية عشر", 12, 2),
+            Phrase("الثالث عشر", 13, 3), Phrase("الثالثة عشر", 13, 3),
+            Phrase("الثاني عشرة", 12, 2), Phrase("الثالثة عشرة", 13, 3),
+            Phrase("الرابع عشر", 14, 4), Phrase("الرابعة عشر", 14, 4),
+            Phrase("الخامس عشر", 15, 5), Phrase("الخامسة عشر", 15, 5),
+            Phrase("السادس عشر", 16, 6), Phrase("السابعة عشر", 17, 7),
+            Phrase("الثامن عشر", 18, 8), Phrase("التاسع عشر", 19, 9)
+        )
+        var scanned = 0
+        for (indexed in jinanIndexed) {
+            val title = indexed.item.title
+            for (p in phrases) {
+                if (!title.contains(p.text)) continue
+                scanned++
+                val days = impliedHijriDates(title, indexed.contextMonth).map { it.second }.toSet()
+                val expected = if (p.day == 99) 99 else p.day
+                assertTrue(
+                    days.contains(expected),
+                    "«$title» يحوي «${p.text}» لكن تاريخه المستنتج $days لا يحتوي $expected"
+                )
+                val single = p.single
+                if (single != null && single != p.day) {
+                    assertFalse(
+                        days.contains(single),
+                        "«$title» يحوي «${p.text}» فاختُزل خطأً إلى اليوم $single: $days"
+                    )
+                }
+            }
+        }
+        // sanity: العناوين الحقيقية تحتوي عشرات العبارات المركبة — ليس مسحًا فارغًا.
+        assertTrue(scanned > 20, "المسح لم يجد عناوين حقيقية كافية ($scanned)")
     }
 
     @Test

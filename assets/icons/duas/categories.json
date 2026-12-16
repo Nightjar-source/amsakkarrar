@@ -1,0 +1,15 @@
+{
+  "description": "الأيقونات الأساسية للأدعية والزيارات والمناجاة — كل عنصر يحصل على أيقونة مشتقة من فئته + لمعات زخرفية بموضع مشتق من معرّفه (DuaGlyphs.kt).",
+  "style": "filled 24x24, rounded silhouettes, unified with PrayerGlyphs/KeyGlyphs",
+  "categories": [
+    { "match": "category contains زيار or title contains زيار", "glyph": "shrine", "meaning": "مرقد/قبة مع باب — الزيارات" },
+    { "match": "category contains الصحيفة", "glyph": "book", "meaning": "مصحف مفتوح — الصحيفة السجادية" },
+    { "match": "category contains تعقيبات or title contains الصباح/العهد", "glyph": "sun", "meaning": "شمس بازغة — تعقيبات وأدعية الصباح" },
+    { "match": "category contains أذكار/عوذة or title contains عوذة/حرز", "glyph": "shield", "meaning": "درع بأطر مزدوج — الأحراز والعوذ" },
+    { "match": "title contains شهر/رمضان or category contains الأشهر", "glyph": "lantern", "meaning": "فانوس — أدعية الأشهر ورمضان" },
+    { "match": "category contains المهدي or title contains الحجة/الغيبة", "glyph": "crescent-star", "meaning": "هلال ونجمة — الأدعية المهدوية" },
+    { "match": "title contains مناجاة or category contains مناجاة", "glyph": "crescent-stars", "meaning": "هلال ونجوم — المناجاة" },
+    { "match": "default", "glyph": "heart", "meaning": "قلب بأشعة — الدعاء العام" }
+  ],
+  "uniqueVariant": "1..3 نقاط زخرفية بمواضع محسوبة من hash(id) — تميّز كل بطاقة حتى مع تشابه العناوين"
+}

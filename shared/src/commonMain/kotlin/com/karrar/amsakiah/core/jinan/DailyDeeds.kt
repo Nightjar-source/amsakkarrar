@@ -188,7 +188,7 @@ private val lastDayNeedles = listOf("الاخير", "اخير", "الاخيرة"
  * - علم مسمّى (عرفة/عاشوراء/الغدير…) ⇒ يومه الثابت في الشهر الثابت؛
  *   ولو ذُكر معه شهر في العنوان يُطبَّق اليوم المسّمى في ذلك الشهر.
  */
-private fun impliedHijriDates(title: String, contextMonth: Int?): Set<Pair<Int, Int>> {
+internal fun impliedHijriDates(title: String, contextMonth: Int?): Set<Pair<Int, Int>> {
     val t = norm(title)
     val titleMonths = (1..12).filter { m -> monthNeedles(m).any { t.contains(norm(it)) } }
     // مطابقة اليوم بالعبارة الأطول أولًا: تمنع التقاط "الخامس" من داخل

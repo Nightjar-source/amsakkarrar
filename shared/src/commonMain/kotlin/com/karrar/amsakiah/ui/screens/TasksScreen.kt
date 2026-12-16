@@ -1,5 +1,13 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +45,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,11 +55,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import com.karrar.amsakiah.ui.motion.motionEffects
+import com.karrar.amsakiah.ui.motion.motionSpatial
+import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.pressScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.karrar.amsakiah.core.jinan.JinanContentData
 import com.karrar.amsakiah.core.jinan.JinanItem
 import com.karrar.amsakiah.ui.state.AppState
@@ -76,6 +93,25 @@ fun TasksScreen(
 ) {
     val settings = state.settings
     var noteText by rememberSaveable { mutableStateOf("") }
+    // الملاحظة المضافة لتوّها (تظهر بحركة سائلة) + الفهرس الذي يُحذف بعد انكماشه.
+    var justAddedNote by remember { mutableStateOf<String?>(null) }
+    var leavingNoteIndex by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(justAddedNote) {
+        if (justAddedNote != null) {
+            delay(320)
+            justAddedNote = null
+        }
+    }
+    LaunchedEffect(leavingNoteIndex) {
+        val idx = leavingNoteIndex ?: return@LaunchedEffect
+        delay(260)
+        leavingNoteIndex = null
+        state.update { s ->
+            if (idx in s.notes.indices) {
+                s.copy(notes = s.notes.toMutableList().apply { removeAt(idx) })
+            } else s
+        }
+    }
     // مساحة تمرير إضافية بمقدار عمق لوحة المفاتيح — الحقل المركّز يبقى ظاهرًا
     // أثناء الكتابة، وبلا قفزة عند إغلاقها (اللقطة لا تتقلص، فقط التمرير يتقدم).
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -129,13 +165,18 @@ fun TasksScreen(
                             "لا توجد عناصر محفوظة بعد",
                             color = KararColors.TextPrimary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             "اضبط ⭐ داخل القرآن الكريم أو مفاتيح الجنان، ثم شاهدها هنا.",
                             color = KararColors.TextMuted,
                             fontSize = 11.sp,
-                            lineHeight = 17.sp
+                            lineHeight = 17.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -208,20 +249,31 @@ fun TasksScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("اكتب ملاحظة سريعة…", fontSize = 12.sp) },
-                    shape = RoundedCornerShape(24.dp),
-                    singleLine = true
-                )
+                // اتجاه الحقل يتبع أول حرف ذي اتجاه: عربي ⇒ RTL، إنجليزي ⇒ LTR.
+                val fieldDir = if (isLatinFirst(noteText)) LayoutDirection.Ltr else LayoutDirection.Rtl
+                CompositionLocalProvider(LocalLayoutDirection provides fieldDir) {
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("اكتب ملاحظة سريعة…", fontSize = 12.sp) },
+                        shape = RoundedCornerShape(24.dp),
+                        singleLine = true
+                    )
+                }
+                // زر + متحوّل الشكل (M3 Expressive): دائرة عند الفراغ ⇒ مربّع مستدير عند وجود نص،
+                // والزوايا تُقصّ بنفس الشكل المتحرك فلا يظهر مربع خلف الدائرة أثناء الضغط.
                 val addSource = remember { MutableInteractionSource() }
+                val addCorner by animateDpAsState(
+                    targetValue = if (noteText.isNotBlank()) 16.dp else 26.dp,
+                    animationSpec = motionSpatialFluid(),
+                    label = "note-add-morph"
+                )
                 Box(
                     modifier = Modifier
                         .size(52.dp)
-                        .clip(CircleShape)
                         .pressScale(addSource, 0.90f)
+                        .clip(RoundedCornerShape(addCorner))
                         .background(KararColors.Gold)
                         .clickable(
                             interactionSource = addSource,
@@ -230,6 +282,7 @@ fun TasksScreen(
                             val text = noteText.trim()
                             if (text.isNotEmpty()) {
                                 state.update { s -> s.copy(notes = listOf(text) + s.notes) }
+                                justAddedNote = text
                                 noteText = ""
                             }
                         },
@@ -246,50 +299,77 @@ fun TasksScreen(
         }
         items(settings.notes.size) { index ->
             val note = settings.notes[index]
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                corner = 16.dp,
-                color = KararColors.CardSoft,
-                borderColor = KararColors.Border,
-                contentPadding = PaddingValues(12.dp)
+            val isNew = note == justAddedNote && index == 0
+            var shown by remember(note, index) { mutableStateOf(!isNew) }
+            LaunchedEffect(isNew) {
+                if (isNew) shown = true
+            }
+            AnimatedVisibility(
+                visible = shown && leavingNoteIndex != index,
+                enter = fadeIn(animationSpec = motionEffects()) +
+                    slideInVertically(animationSpec = motionSpatial()) { -it / 3 } +
+                    expandVertically(animationSpec = motionSpatial()),
+                exit = fadeOut(animationSpec = motionEffects()) +
+                    slideOutVertically(animationSpec = motionSpatial()) { -it / 3 } +
+                    shrinkVertically(animationSpec = motionSpatial()),
+                label = "note-item-$index"
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    corner = 16.dp,
+                    color = KararColors.CardSoft,
+                    borderColor = KararColors.Border,
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Text(
-                        note,
-                        color = KararColors.TextPrimary,
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    val delSource = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .pressScale(delSource, 0.88f)
-                            .background(KararColors.Danger.copy(alpha = 0.12f))
-                            .clickable(
-                                interactionSource = delSource,
-                                indication = LocalIndication.current
-                            ) {
-                                state.update { s ->
-                                    s.copy(notes = s.notes.toMutableList().apply { removeAt(index) })
-                                }
-                            },
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            Icons.Filled.DeleteOutline,
-                            contentDescription = "حذف الملاحظة",
-                            tint = KararColors.Danger,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        val noteDir = if (isLatinFirst(note)) LayoutDirection.Ltr else LayoutDirection.Rtl
+                        CompositionLocalProvider(LocalLayoutDirection provides noteDir) {
+                            Text(
+                                note,
+                                color = KararColors.TextPrimary,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        val delSource = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .pressScale(delSource, 0.88f)
+                                .clip(CircleShape)
+                                .background(KararColors.Danger.copy(alpha = 0.12f))
+                                .clickable(
+                                    interactionSource = delSource,
+                                    indication = LocalIndication.current
+                                ) {
+                                    if (leavingNoteIndex == null) leavingNoteIndex = index
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.DeleteOutline,
+                                contentDescription = "حذف الملاحظة",
+                                tint = KararColors.Danger,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** هل أول حرف ذي اتجاه في النص لاتيني؟ (لتوجيه الملاحظات العربية/الإنجليزية تلقائيًا). */
+private fun isLatinFirst(text: String): Boolean {
+    for (ch in text) {
+        if (ch.isLetter()) {
+            return ch in 'A'..'Z' || ch in 'a'..'z' || ch.code in 0x00C0..0x024F || ch.code in 0x1E00..0x1EFF
+        }
+    }
+    return false
 }

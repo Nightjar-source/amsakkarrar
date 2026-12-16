@@ -126,8 +126,8 @@ private fun WidgetConfigScreen(
     val options = listOf(
         StyleOption(
             WidgetStyleStore.ARC,
-            "قوس السماء (الافتراضي)",
-            "تدرّج السماء الحي بنجومه وشمسه — نفس خلفية شاشة اليوم والودجت"
+            "الافتراضي — قوس السماء الحيّ",
+            "السماء الحية حسب الوقت (فجر/نهار/غروب/ليل) مع نجومها وطقسها المتحرك المتزامن مع القوس — نفس خلفية شاشة اليوم"
         ),
         StyleOption(
             WidgetStyleStore.MATERIAL,

@@ -42,4 +42,10 @@ object KararIcons {
      * منتصف الليل (ساعة 12:00 ونجوم).
      */
     fun prayer(id: String): ImageVector = PrayerGlyphs.icon(id)
+
+    /**
+     * أيقونة بطاقات شاشة «المفاتيح» حسب وظيفتها (quran/jinan/dailydeeds/duas/qibla/tasbih/tasks).
+     * كلها بأسلوب موحّد (تعبئة 24×24) لكن مرسومة خصيصًا لكل ميزة.
+     */
+    fun key(id: String): ImageVector = KeyGlyphs.icon(id)
 }

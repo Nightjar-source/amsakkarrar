@@ -1,0 +1,16 @@
+{
+  "description": "حالات الطقس والسماء — قاعدة القواعد الوحيدة المستهلكة في WeatherEffects وArcBackground والسبلاش والإشعار الحي.",
+  "weather": [
+    { "id": "clear", "family": "CLEAR", "wmo": "0", "clouds": false, "rain": false, "snow": false, "cycleMs": 0, "frameIntervalMs": 0, "tint": "#00000000", "tintAlpha": 0 },
+    { "id": "cloudy", "family": "CLOUDY", "wmo": "1-3,4-48", "clouds": true, "rain": false, "snow": false, "cycleMs": 85000, "frameIntervalMs": 21250, "tint": "#FF1A2233", "tintAlpha": 0.35 },
+    { "id": "fog", "family": "FOG", "wmo": "45,48", "clouds": true, "rain": false, "snow": false, "cycleMs": 85000, "frameIntervalMs": 21250, "tint": "#FF1C2530", "tintAlpha": 0.40 },
+    { "id": "drizzle", "family": "DRIZZLE", "wmo": "51-57", "clouds": true, "rain": true, "snow": false, "cycleMs": 650, "frameIntervalMs": 162, "tint": "#FF0B1A2E", "tintAlpha": 0.45 },
+    { "id": "rain", "family": "RAIN", "wmo": "58-67", "clouds": true, "rain": true, "snow": false, "cycleMs": 650, "frameIntervalMs": 162, "tint": "#FF0B1A2E", "tintAlpha": 0.55 },
+    { "id": "heavy_rain", "family": "HEAVY_RAIN", "wmo": "80-84,87-94", "clouds": true, "rain": true, "snow": false, "cycleMs": 650, "frameIntervalMs": 162, "tint": "#FF081320", "tintAlpha": 0.60 },
+    { "id": "thunder", "family": "THUNDER", "wmo": "95+", "clouds": true, "rain": true, "snow": false, "cycleMs": 650, "frameIntervalMs": 162, "tint": "#FF070F1C", "tintAlpha": 0.65 },
+    { "id": "snow", "family": "SNOW", "wmo": "71-77,85,86", "clouds": true, "rain": false, "snow": true, "cycleMs": 5500, "frameIntervalMs": 1375, "tint": "#FF16243A", "tintAlpha": 0.45 }
+  ],
+  "sky": [
+    "night", "dawn", "sunrise", "morning", "noon", "afternoon", "sunset", "dusk"
+  ]
+}
