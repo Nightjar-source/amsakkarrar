@@ -1,6 +1,6 @@
-// v6 (2026-12-15): إصدار 1.3.25 يشيل منصة الـwasm المعطوبة من الكاش —
+// v8 (2026-12-16): إصدار 1.3.26 — كاش جديد بالكامل حتى لا تبقى موارد v7 القديمة.
 // الكاش-الأول على `.wasm` كان يُبقي الملف القديم (شاشة بيضاء) للأبد.
-const CACHE = 'amsakiah-karar-v7';
+const CACHE = 'amsakiah-karar-v8';
 const APP_VERSION = '1.3.26';
 const CORE = ['./', 'manifest.webmanifest'];
 
