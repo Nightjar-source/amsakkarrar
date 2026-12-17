@@ -27,14 +27,15 @@ fun Modifier.pressScale(
     val hovered by source.collectIsHoveredAsState()
     val animatedScale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (pressed) scaleTo else 1f,
-        animationSpec = motionSpatialFluid(stiffness = 700f, dampingRatio = 0.72f),
+        // M3 Expressive: نابض مطاطي حيّ (ارتداد خفيف) بدل التخميد الجاف.
+        animationSpec = motionSpatialFluid(stiffness = 520f, dampingRatio = 0.58f),
         label = "press-scale"
     )
     val animatedAlpha by androidx.compose.animation.core.animateFloatAsState(
         targetValue = when {
-            pressed -> 0.86f
+            pressed -> 0.88f
             hovered -> 1f
-            else -> 0.97f
+            else -> 0.98f
         },
         animationSpec = motionEffects(),
         label = "press-light"

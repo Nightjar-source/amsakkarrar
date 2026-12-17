@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -140,14 +142,19 @@ fun LiquidFloatingBottomBar(
                 animationSpec = motionSpatial(),
                 label = "bar-offset"
             )
-            // المؤشر النشط — كبسولة ذهبية صلبة (تباين مضمون فوق أي خلفية).
+            // المؤشر النشط — كبسولة ذهبية صلبة (تباين مضمون فوق أي خلفية) بشكل M3 Expressive.
+            val indicatorCorner by animateDpAsState(
+                targetValue = 18.dp,
+                animationSpec = motionSpatialFluid(),
+                label = "nav-indicator-corner"
+            )
             Box(
                 modifier = Modifier
                     .graphicsLayer { translationX = offsetX * density }
                     .fillMaxHeight()
                     .width(slotWidth)
                     .padding(horizontal = 4.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(indicatorCorner))
                     .background(palette.gold)
             )
             Row(Modifier.fillMaxSize()) {
@@ -192,9 +199,15 @@ private fun NavItem(
         label = "nav-icon-scale"
     )
     val itemSource = remember { MutableInteractionSource() }
+    val pressed by itemSource.collectIsPressedAsState()
+    val itemCorner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else 24.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "nav-item-corner"
+    )
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(itemCorner))
             .pressScale(itemSource, 0.93f)
             .clickable(
                 interactionSource = itemSource,
@@ -325,9 +338,15 @@ private fun RailItem(
         label = "rail-icon-scale"
     )
     val railSource = remember { MutableInteractionSource() }
+    val pressed by railSource.collectIsPressedAsState()
+    val railCorner by animateDpAsState(
+        targetValue = if (pressed) 12.dp else 20.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "rail-item-corner"
+    )
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(railCorner))
             .pressScale(railSource, 0.93f)
             .clickable(
                 interactionSource = railSource,

@@ -61,6 +61,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -934,9 +935,9 @@ private fun AppBackdrop() {
 }
 
 /**
- * شريط العنوان الموحّد: زر رجوع دائري + كبسولة عنوان واحدة + زر إجراء.
- * العنوان وحده يتبدّل داخل نفس الكبسولة بحركة انزلاق نابضة؛
- * وإذا كانت الشاشة تدعم البحث تظهر **دائرة بحث** بجانب الاسم تتحول الكبسولة معها لحقل بحث.
+ * شريط عنوان M3 Expressive: حاويات منفصلة (رجوع / عنوان / إجراء) بدل كبسولة واحدة ممتدة.
+ * حاوية العنوان تلتف حول النص (لا فراغ عملاق) وتتحول لحقل بحث ممتد عند التفعيل.
+ * الأزرار تتغيّر أشكالها (دائرة ↔ مربّع مستدير) بنابض مطاطي حسب حالة اللمس.
  */
 @Composable
 private fun UnifiedTopBar(
@@ -954,18 +955,15 @@ private fun UnifiedTopBar(
     onSearchChange: (String) -> Unit = {},
     onSearchToggle: () -> Unit = {}
 ) {
-    // «تقليل الحركة»: عنوان الشريط يظهر/يختفي بتلاشٍ بلا انزلاق.
     val reduceMotion = rememberReduceMotion()
-    // تركيز تلقائي على حقل البحث عند تفعيله — تظهر لوحة المفاتيح فورًا بلا نقرة إضافية.
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(searchMode) {
         if (searchMode) focusRequester.requestFocus()
     }
-    // عزل تعديلات حقل البحث في modifier مستقل — لا يتعارض مع تخطيط الكبسولة
-    // ولا يُسبّب إعادة قياس الشريط عند كل حرف (Compose-first, 1.12.2).
     val searchOverlayModifier = Modifier
         .fillMaxHeight()
         .focusRequester(focusRequester)
+
     Row(
         modifier = modifier
             .widthIn(max = KararTokens.Size.topBarMaxWidth)
@@ -975,7 +973,7 @@ private fun UnifiedTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // زر الرجوع: ظهور واختفاء وتمدد أفقي سائل بنابض M3 Expressive بلا اختفاء فجائي
+        // زر الرجوع: حاوية منفصلة تظهر/تختفي بنابض مائع.
         androidx.compose.animation.AnimatedVisibility(
             visible = canGoBack && !searchMode,
             enter = androidx.compose.animation.expandHorizontally(
@@ -989,10 +987,11 @@ private fun UnifiedTopBar(
             ) + scaleOut(targetScale = 0.78f, animationSpec = spatialFluidSpec(reduceMotion)) +
                 fadeOut(animationSpec = effectsSpec(reduceMotion))
         ) {
-            CircleGlassButton(
+            ExpressiveIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 label = "رجوع",
-                onClick = onBack
+                onClick = onBack,
+                role = ExpressiveButtonRole.Tonal
             )
         }
 
@@ -1002,26 +1001,26 @@ private fun UnifiedTopBar(
                 .weight(1f)
                 .fillMaxHeight(),
             transitionSpec = {
-                (scaleIn(initialScale = 0.94f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                (scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion)) +
                     fadeIn(animationSpec = effectsSpec(reduceMotion)))
                     .togetherWith(
-                        scaleOut(targetScale = 0.94f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion)) +
                             fadeOut(animationSpec = effectsSpec(reduceMotion))
                     )
             },
             label = "topbar-search-mode"
         ) { isSearch ->
             if (isSearch) {
-                // وضع البحث: الكبسولة كلها تتحول لحقل بحث أنيق بجانب الاسم.
+                // وضع البحث: الحقل يتمدد ليملأ المساحة المتاحة (حاوية منفصلة).
                 GlassSurface(
                     modifier = searchOverlayModifier.fillMaxSize(),
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(18.dp),
                     elevation = 14.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1029,7 +1028,7 @@ private fun UnifiedTopBar(
                             Icons.Filled.Search,
                             contentDescription = null,
                             tint = KararColors.Gold,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         androidx.compose.foundation.text.BasicTextField(
                             value = searchQuery,
@@ -1045,11 +1044,7 @@ private fun UnifiedTopBar(
                             modifier = Modifier.weight(1f),
                             decorationBox = { inner ->
                                 if (searchQuery.isEmpty()) {
-                                    Text(
-                                        "ابحث…",
-                                        color = KararColors.TextMuted,
-                                        fontSize = 14.sp
-                                    )
+                                    Text("ابحث…", color = KararColors.TextMuted, fontSize = 14.sp)
                                 }
                                 inner()
                             }
@@ -1057,18 +1052,24 @@ private fun UnifiedTopBar(
                     }
                 }
             } else {
-                GlassSurface(
+                // وضع العنوان: حاوية منفصلة تلتف حول النص — لا تمتد فتبدو فارغة.
+                Row(
                     modifier = Modifier.fillMaxSize(),
-                    shape = CircleShape,
-                    elevation = 14.dp
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
+                    GlassSurface(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .widthIn(max = 420.dp)
+                            .fillMaxHeight(),
+                        shape = RoundedCornerShape(18.dp),
+                        elevation = 10.dp
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 18.dp)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
                             AnimatedContent(
                                 targetState = title,
                                 transitionSpec = {
@@ -1081,14 +1082,14 @@ private fun UnifiedTopBar(
                                     )
                                 },
                                 label = "topbar-title",
-                                contentAlignment = Alignment.Center
+                                contentAlignment = Alignment.CenterStart
                             ) { current ->
                                 val adaptiveSize = when {
-                                    current.length <= 12 -> 15.sp
-                                    current.length <= 20 -> 13.5.sp
-                                    current.length <= 30 -> 11.5.sp
-                                    current.length <= 40 -> 9.5.sp
-                                    else -> 8.5.sp
+                                    current.length <= 12 -> 17.sp
+                                    current.length <= 20 -> 15.sp
+                                    current.length <= 30 -> 13.sp
+                                    current.length <= 40 -> 11.sp
+                                    else -> 10.sp
                                 }
                                 Text(
                                     text = current,
@@ -1097,11 +1098,12 @@ private fun UnifiedTopBar(
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Start
                                 )
                             }
                         }
                     }
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1124,45 +1126,75 @@ private fun UnifiedTopBar(
             label = "topbar-trailing-action"
         ) { stateKey ->
             when (stateKey) {
-                "close" -> CircleGlassButton(
+                "close" -> ExpressiveIconButton(
                     icon = Icons.Filled.Close,
                     label = "إغلاق البحث",
-                    onClick = onSearchToggle
+                    onClick = onSearchToggle,
+                    role = ExpressiveButtonRole.Tonal
                 )
-                "search" -> CircleGlassButton(
+                "search" -> ExpressiveIconButton(
                     icon = Icons.Filled.Search,
                     label = "بحث",
-                    onClick = onSearchToggle
+                    onClick = onSearchToggle,
+                    role = ExpressiveButtonRole.Primary
                 )
-                else -> CircleGlassButton(
+                else -> ExpressiveIconButton(
                     icon = actionIcon,
                     label = actionLabel,
-                    onClick = onAction
+                    onClick = onAction,
+                    role = ExpressiveButtonRole.Primary
                 )
             }
         }
     }
 }
 
-/** زر دائري زجاجي منفصل. */
+private enum class ExpressiveButtonRole { Primary, Tonal, Standard }
+
+/**
+ * زر أيقونة M3 Expressive: يتغيّر شكله بين دائرة ومربّع مستدير عند اللمس (shape morph)
+ * مع انكماش مطاطي بنابض (bouncy spring) — الحاوية والأيقونة منفصلتان بصريًا.
+ */
 @Composable
-private fun CircleGlassButton(
+private fun ExpressiveIconButton(
     icon: ImageVector,
     label: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    role: ExpressiveButtonRole = ExpressiveButtonRole.Standard,
+    size: Dp = KararTokens.Size.circleButton
 ) {
-    val interactionSource = androidx.compose.runtime.remember {
-        androidx.compose.foundation.interaction.MutableInteractionSource()
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else size / 2,
+        animationSpec = motionSpatialFluid(),
+        label = "btn-morph"
+    )
+    val shape = RoundedCornerShape(corner)
+    val containerColor = when (role) {
+        ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.18f)
+        ExpressiveButtonRole.Tonal -> KararColors.CardSoft
+        ExpressiveButtonRole.Standard -> KararColors.CardSoft
+    }
+    val borderColor = when (role) {
+        ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.45f)
+        else -> KararColors.Border
+    }
+    val iconTint = when (role) {
+        ExpressiveButtonRole.Primary -> KararColors.Gold
+        else -> KararColors.TextPrimary.copy(alpha = 0.92f)
     }
     GlassSurface(
-        modifier = Modifier.size(KararTokens.Size.circleButton).pressScale(interactionSource, 0.92f),
-        shape = CircleShape,
-        elevation = 12.dp
+        modifier = Modifier.size(size).pressScale(interactionSource, 0.90f),
+        shape = shape,
+        elevation = 10.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(CircleShape)
+                .clip(shape)
+                .background(containerColor)
+                .border(1.dp, borderColor, shape)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -1173,12 +1205,20 @@ private fun CircleGlassButton(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = KararColors.TextPrimary.copy(alpha = 0.92f),
+                tint = iconTint,
                 modifier = Modifier.size(21.dp)
             )
         }
     }
 }
+
+/** توافق خلفي لأسماء قديمة. */
+@Composable
+private fun CircleGlassButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) = ExpressiveIconButton(icon = icon, label = label, onClick = onClick)
 
 /**
  * الشريط السفلي — «Liquid Floating Glass» (تصميم شريط_تنقل_مائي_عائم_مع_دليل_المطور.html):
