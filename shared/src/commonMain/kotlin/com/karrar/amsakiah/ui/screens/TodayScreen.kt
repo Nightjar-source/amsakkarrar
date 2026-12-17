@@ -47,20 +47,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.pressScale
 import androidx.compose.runtime.Composable
@@ -84,7 +78,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -191,9 +184,11 @@ fun TodayScreen(
         computeArcPhase(nowSeconds, todayTimes, tomorrowTimes, isShia, state.settings.use24Hour)
     }
     val isNight = remember(todayTimes, nowSeconds) {
-        val sunrise = secondsOf(todayTimes["sunrise"] ?: 6.0)
-        val maghrib = secondsOf(todayTimes["maghrib"] ?: 18.25)
-        !(nowSeconds >= sunrise && nowSeconds < maghrib)
+        com.karrar.amsakiah.ui.sky.WeatherVisuals.isNight(
+            nowSeconds = nowSeconds,
+            sunriseHour = todayTimes["sunrise"] ?: 6.0,
+            sunsetHour = todayTimes["maghrib"] ?: 18.25
+        )
     }
 
     val (skyTop, skyBottom, skyGlow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), todayTimes)
@@ -319,6 +314,7 @@ fun TodayScreen(
                         weather = weather,
                         hijri = hijri,
                         date = date,
+                        isNight = isNight,
                         onOpenSettings = onOpenSettings,
                         ink = skyInk
                     )
@@ -426,6 +422,7 @@ fun TodayScreen(
                     weather = weather,
                     hijri = hijri,
                     date = date,
+                    isNight = isNight,
                     onOpenSettings = onOpenSettings,
                     ink = skyInk
                 )
@@ -522,6 +519,7 @@ private fun TodayHeader(
     weather: WeatherInfo?,
     hijri: com.karrar.amsakiah.core.astronomy.HijriDate,
     date: LocalDate,
+    isNight: Boolean,
     onOpenSettings: () -> Unit,
     ink: SkyInk
 ) {
@@ -603,12 +601,10 @@ private fun TodayHeader(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (weather != null) {
-                            val (icon, tint) = weatherIcon(weather.code)
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = tint,
-                                modifier = Modifier.size(if (tiny) 10.dp else 12.dp)
+                            com.karrar.amsakiah.ui.components.WeatherGlyphIcon(
+                                code = weather.code,
+                                isNight = isNight,
+                                modifier = Modifier.size(if (tiny) 12.dp else 15.dp)
                             )
                             Text(
                                 text = "${weather.temperatureC}°C",
@@ -620,7 +616,7 @@ private fun TodayHeader(
                             )
                             if (showWeatherCondition) {
                                 Text(
-                                    text = "• ${weatherConditionLabel(weather.code)}",
+                                    text = "• ${com.karrar.amsakiah.ui.sky.WeatherVisuals.label(weather.code, isNight)}",
                                     color = ink.secondary,
                                     fontSize = if (tiny) 8.5.sp else 9.5.sp,
                                     fontWeight = FontWeight.Bold,
@@ -679,29 +675,6 @@ private fun TodayHeader(
             }
         }
     }
-}
-
-private fun weatherIcon(code: Int): Pair<ImageVector, Color> = when {
-    code <= 1 -> Icons.Filled.WbSunny to Color(0xFFFFD700)
-    code <= 3 -> Icons.Filled.Cloud to Color(0xFFFDE68A)
-    code <= 48 -> Icons.Filled.Cloud to Color(0xFFCBD5E1)
-    code <= 67 || code in 80..82 -> Icons.Filled.WaterDrop to Color(0xFF7DD3FC)
-    code <= 79 -> Icons.Filled.AcUnit to Color.White
-    else -> Icons.Filled.Bolt to Color(0xFFFDE047)
-}
-
-private fun weatherConditionLabel(code: Int): String = when {
-    code <= 0 -> "سماء صافية"
-    code == 1 -> "صافي غالباً"
-    code == 2 -> "غائم جزئياً"
-    code == 3 -> "غائم كلياً"
-    code in 45..48 -> "ضباب"
-    code in 51..57 -> "رذاذ مطر"
-    code in 61..67 -> "ممطر"
-    code in 71..77 -> "ثلوج"
-    code in 80..82 -> "زخات مطر"
-    code >= 95 -> "عاصفة رعدية"
-    else -> "معتدل"
 }
 
 private fun seasonBadge(date: LocalDate, latitude: Double): String {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/androidx.appfunctions"
+    appfn:instructions="إمساكية كرار تطبيق مواقيت الصلاة والتقويم الهجري للمسلمين (العراق والعالم العربي). يدير قراءة أوقات الصلاة والإمساك والشروق والظهر والعصر والغروب والمغرب والعشاء ومنتصف الليل، ويعرض الصلاة القادمة والوقت المتبقي لها والتاريخ الهجري والميلادي، ويسمح بضبط مدينة الموقع وطريقة الحساب الفلكي وتعديل دقائق كل وقت والتاريخ الهجري وإعدادات الأذان والإشعار الحي وتنسيق 12/24 ساعة ووضع المظهر، وفتح شاشات التطبيق.
+
+أنماط الاستخدام:
+- استخدم getPrayerTimes لقراءة جدول الأوقات لتاريخ محدد (أو اليوم عند ترك التاريخ فارغاً) قبل الإجابة عن أسئلة المواقيت التفصيلية.
+- استخدم getNextPrayer عندما يسأل المستخدم عن الصلاة القادمة أو الوقت المتبقي فقط.
+- استخدم getCurrentSettings لمعرفة المدينة وطريقة الحساب والإعدادات الحالية قبل التعديل عند الحاجة.
+- أكواد طرق الحساب المقبولة في setCalculationMethod: leufa, karachi, isna, mwl, ummalqura, egypt, tehran, mwl_custom, gulf_shia, alkafeel, london_shia, france_12, european_council.
+- معرّفات الأوقات المقبولة في setPrayerTimeOffset: imsak, fajr, sunrise, dhuhr, asr, sunset, maghrib, isha, midnight.
+- شاشات openAppScreen المقبولة: today, calendar, keys, fiqh, settings, duas, quran, tasbih, qibla, tasks, widgets, jinan, daily_deeds, arc_calendar.
+
+القيود:
+- تعديلات الأوقات اليدوية محدودة بين -60 و+60 دقيقة لكل وقت.
+- إزاحة التاريخ الهجري محدودة بين -3 و+3 أيام.
+- جميع البيانات محلية وأوفلاين على الجهاز ولا تُرسل لأي خادم."
+    appfn:displayDescription="@string/user_visible_description" />

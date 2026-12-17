@@ -235,8 +235,8 @@ fun UnifiedReaderScreen(
     val activeFont = readerFonts[fontIndex.coerceIn(0, readerFonts.lastIndex)]
 
     Box(modifier = Modifier
-        .background(theme.back)
-        .fillMaxSize()) {
+        .fillMaxSize()
+        .background(theme.back)) {
 
         // مسافة الحالة/التنقل تُقرأ مباشرة — الشل لا يمرر contentPadding للقارئ؛
         // الخلفية (theme.back) تمتد كامل الحواف بما فيها خلف شريط الحالة.

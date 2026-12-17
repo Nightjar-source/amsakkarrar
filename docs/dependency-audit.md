@@ -279,3 +279,16 @@ adaptive 1.3.0، navigation3-mp 1.2.0، lifecycle-mp 2.11.0).
 **اختبار قبل/بعد:** قبل — `canvas:0` + `IrLinkageError` في كلا تجربتي CDP على الموقع المنشور.
 بعد — يُبنى `webApp` ويُنشر، ثم يُفحص: `reportReady()` يصل، `canvas > 0`، وغياب نص الخطأ
 `unlinked class symbol 'kotlinx.datetime/Instant'` من الـwasm.
+
+## إضافة 2026-12-17 — AppFunctions للمساعدات الصوتية ووكلاء AI
+
+| الحزمة | الإصدار | المصدر | القرار |
+| --- | --- | --- | --- |
+| `androidx.appfunctions:appfunctions` | **1.0.0** | maven.google.com + توثيق Android الرسمي (`developer.android.com/ai/appfunctions`) | ✅ إضافة (مستقر، يتطلب compileSdk 37 وAGP 9.1+) |
+| `androidx.appfunctions:appfunctions-compiler` | **1.0.0** | maven.google.com | ✅ إضافة KSP لتوليد الخدمة والـXML والـIds |
+| `com.google.devtools.ksp` (plugin) | **2.3.16** | GitHub releases `google/ksp` (مستقر، آخر 2.3.x) | ✅ إضافة (نفس سلسلة 2.3.13 التي يستخدمها نموذج Android الرسمي مع Kotlin 2.4.21) |
+
+- KSP 2.x مستقل عن إصدار مترجم Kotlin؛ نموذج `android/appfunctions` الرسمي يبني بـKotlin 2.4.21 مع KSP 2.3.13، لذا 2.3.16 متوافق.
+- في 1.0.0-rc01 حُذف خيار KSP `appfunctions:aggregateAppFunctions` (لم يُضف)، وأُبقي `appfn:instructions` في `res/xml/app_metadata.xml` كما نصّ توثيق 1.0.0-beta01+.
+- يتطلب Android 16+ (API 36) وقت التشغيل؛ الخدمة موسومة `@RequiresApi(36)` و`tools:targetApi="36"` في المانيفست.
+- **اختبار قبل/بعد:** قبل — لا توجد خدمة AppFunctions ولا رموز `androidx.appfunctions` في التطبيق. بعد — بناء `androidApp` عبر CI يولّد `PrayerAppFunctionService` و`prayer_app_function_service.xml`، ويُتحقق محليًا على جهاز Android 16 بـ`adb shell cmd app_function list-app-functions --package com.Nightjar.amsakkarrar`.

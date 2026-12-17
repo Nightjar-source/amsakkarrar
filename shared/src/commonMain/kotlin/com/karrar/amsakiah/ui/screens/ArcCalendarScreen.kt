@@ -176,7 +176,8 @@ fun ArcCalendarScreen(
         )
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 340.dp),
+            // أعمدة محدّدة حسب فئة العرض الرسمية (لا تمدّد/مطّ للبطاقات على الشاشات العريضة)
+            columns = com.karrar.amsakiah.ui.adaptive.adaptiveCardColumns(),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -310,7 +311,7 @@ fun ArcCalendarScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "المسار • $todayLine",
+                        text = todayLine,
                         color = palette.textMuted,
                         fontSize = 9.5.sp,
                         maxLines = 1,

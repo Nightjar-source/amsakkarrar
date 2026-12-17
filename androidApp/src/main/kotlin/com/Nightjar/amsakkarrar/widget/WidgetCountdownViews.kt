@@ -228,10 +228,38 @@ fun todayHeroRemoteViews(
     views.setTextViewText(R.id.widget_hero_date, "${snapshot.gregorianText} • ${snapshot.city}، ${snapshot.settings.countryName}")
     views.setTextColor(R.id.widget_hero_date, ink.secondary)
     if (snapshot.weatherText.isNotBlank()) {
-        views.setTextViewText(R.id.widget_hero_weather, snapshot.weatherText)
-        views.setViewVisibility(R.id.widget_hero_weather, android.view.View.VISIBLE)
+        // نفس قاعدة شاشة «اليوم» تمامًا: الشروق ثم المغرب (وليس الغروب) لتمييز النهار/الليل.
+        val sunrise = snapshot.skyTimes["sunrise"] ?: snapshot.sunriseHour
+        val sunset = snapshot.skyTimes["maghrib"] ?: snapshot.skyTimes["sunset"] ?: snapshot.sunsetHour
+        val weatherIsNight = com.karrar.amsakiah.ui.sky.WeatherVisuals.isNight(
+            snapshot.nowSeconds, sunrise, sunset
+        )
+        val label = if (snapshot.weatherCode != null) {
+            com.karrar.amsakiah.ui.sky.WeatherVisuals.label(snapshot.weatherCode, weatherIsNight)
+        } else null
+        views.setTextViewText(
+            R.id.widget_hero_weather,
+            if (label != null) {
+                // نستبدل النص المخزّن بملخص موحّد (حرارة • حالة) حتى لا تختلف التسمية بين التطبيق والودجت.
+                val temp = Regex("-?\\d+").find(snapshot.weatherText)?.value
+                if (temp != null) "$temp° • $label" else snapshot.weatherText
+            } else {
+                snapshot.weatherText
+            }
+        )
+        val iconSizePx = ((if (compact) 13 else 16) * context.resources.displayMetrics.density).toInt()
+        val iconBitmap = runCatching {
+            WeatherGlyphRenderer.render(snapshot.weatherCode, weatherIsNight, iconSizePx)
+        }.getOrNull()
+        if (iconBitmap != null) {
+            views.setImageViewBitmap(R.id.widget_hero_weather_icon, iconBitmap)
+            views.setViewVisibility(R.id.widget_hero_weather_icon, android.view.View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.widget_hero_weather_icon, android.view.View.GONE)
+        }
+        views.setViewVisibility(R.id.widget_hero_weather_row, android.view.View.VISIBLE)
     } else {
-        views.setViewVisibility(R.id.widget_hero_weather, android.view.View.GONE)
+        views.setViewVisibility(R.id.widget_hero_weather_row, android.view.View.GONE)
     }
     views.setTextViewText(R.id.widget_hero_label, "باقي على ${snapshot.nextLabel}")
     views.setTextColor(R.id.widget_hero_label, ink.accent)

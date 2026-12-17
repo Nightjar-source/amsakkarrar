@@ -226,4 +226,23 @@ class DailyDeedsMatchTest {
         assertTrue(thursdayDeeds.any { it.contains("ليلة الجُمعة") || it.contains("ليلة الجمعة") }, "غابت أعمال ليلة الجمعة عن يوم الخميس")
         assertTrue(thursdayDeeds.any { it.contains("فضل ليلة الجمعة ونهارها وأعمالها") }, "غاب فضل ليلة الجمعة عن يوم الخميس")
     }
+
+    @Test
+    fun `نهار الخميس منفصل عن ليلة الجمعة للقلب بعد المغرب`() {
+        val thursdayDay = weekdayDayDeeds("الخميس").map { it.item.title }
+        val thursdayNight = upcomingWeekdayNightDeeds("الخميس").map { it.item.title }
+
+        // نهار الخميس: دعاء/صلاة يوم الخميس بلا عمل ليلة الجمعة
+        assertTrue(thursdayDay.any { it.contains("الخميس") }, "غاب نهار الخميس")
+        assertFalse(thursdayDay.any { it.contains("ليلة الجمعة") }, "تسرّب عمل ليلة الجمعة إلى نهار الخميس")
+
+        // ليلة الخميس القادمة: عمل ليلة الجمعة فقط
+        assertTrue(thursdayNight.any { it.contains("ليلة الجمعة") }, "غابت ليلة الجمعة عن مساء الخميس")
+        assertTrue(thursdayNight.none { it.contains("يوم الخميس") }, "تسرّب نهار الخميس إلى الليلة القادمة")
+
+        // يوم الجمعة: يبقى «فضل ليلة الجمعة ونهارها» ضمن نهار الجمعة
+        val fridayDay = weekdayDayDeeds("الجمعة").map { it.item.title }
+        assertTrue(fridayDay.any { it.contains("الجمعة") }, "غاب نهار الجمعة")
+        assertTrue(weekdayDeeds("الجمعة").any { it.contains("ليلة الجمعة") }, "غابت ليلة الجمعة عن دلو الجمعة")
+    }
 }

@@ -51,6 +51,10 @@
 # 7) خدمات/مستقبلات الإشعارات والأذان — نقاط دخول من المانيفست
 -keep class com.Nightjar.amsakkarrar.notifications.** { *; }
 
+# 7b) AppFunctions — الخدمة المولّدة من KSP والأصناف القابلة للتسلسل
+-keep class com.Nightjar.amsakkarrar.appfunctions.** { *; }
+-keep class androidx.appfunctions.** { *; }
+
 # 8) تحسينات R8 لعام 2026:
 #    حذف سجلات Verbose/Debug/Info مع إبقاء Warn/Error (آمن بلا افتراضات جانبية)
 -maximumremovedandroidloglevel 4

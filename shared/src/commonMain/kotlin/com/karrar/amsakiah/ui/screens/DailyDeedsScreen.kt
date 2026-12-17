@@ -88,12 +88,22 @@ fun DailyDeedsScreen(
     onOpenReader: (JinanItem, String?) -> Unit
 ) {
     val settings = state.settings
-    val today = remember(settings.hijriOffset) { PrayerCalculator.todayDate(settings) }
-    val todayHijri = remember(today, settings.hijriOffset) { PrayerCalculator.hijriFor(settings, today) }
+    // التاريخ يُشتق من ساعة التطبيق الحيّة (`state.now`) لا من `Clock.System.now()` المجمّد،
+    // فينقلب اليوم تلقائيًا عند منتصف الليل وتتغيّر قائمة الأعمال فورًا.
+    val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
+    val nowLdt = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
+    val today = nowLdt.date
+    val todayHijri = remember(settings, today) { PrayerCalculator.hijriFor(settings, today) }
 
     var year by rememberSaveable { mutableIntStateOf(todayHijri.year) }
     var month by rememberSaveable { mutableIntStateOf(todayHijri.monthNum) }
     var selectedDay by rememberSaveable { mutableIntStateOf(todayHijri.day) }
+    // حلول يوم جديد (منتصف الليل): ننتقل تلقائيًا لأعمال اليوم الجديد.
+    LaunchedEffect(today) {
+        year = todayHijri.year
+        month = todayHijri.monthNum
+        selectedDay = todayHijri.day
+    }
 
     // الحالة الأولية تُقرأ من الكاش — الدخول المتكرر لا يُظهر «جارٍ الفحص» ولا يُعيد البناء.
     var almanac by remember(year, month, settings.hijriOffset, today) {
@@ -124,16 +134,14 @@ fun DailyDeedsScreen(
     // اسم الشهر المعروض — متاح حتى أثناء بناء المنقصة في الخلفية.
     val monthName = PrayerCalculator.hijriMonths.getOrElse(month - 1) { "" }
 
-    val nowSeconds = remember(state.now.toEpochMilliseconds(), settings.timeZoneId) {
-        val zone = PrayerCalculator.zoneOf(settings)
-        PrayerCalculator.secondsOfDay(state.now.toLocalDateTime(zone))
+    val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
+    // الليل الشرعي يبدأ بعد المغرب/الغروب — يُحسب لكل ثانية (state.now) فينقلب الترتيب
+    // لحظة دخول المغرب بلا إعادة فتح الشاشة. نستخدم المغرب مع fallback للغروب.
+    val todayTimesForNight = remember(settings, today) {
+        PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
     }
-    val nightNow = remember(state.now.toEpochMilliseconds(), settings.latitude, settings.longitude, settings.methodCode, settings.highLatRule, settings.asrMethod) {
-        // الليل الشرعي يبدأ بعد المغرب/الغروب — نستخدم المغرب (أدق لبدء الليلة) مع fallback للغروب.
-        val times = PrayerCalculator.timesFor(settings, today)
-        val maghrib = times.maghrib ?: times.sunset
-        nowSeconds >= (maghrib * 3600).toInt()
-    }
+    val maghribSec = ((todayTimesForNight["maghrib"] ?: todayTimesForNight["sunset"] ?: 18.0) * 3600).toInt()
+    val nightNow = nowSeconds >= maghribSec
 
     // ليلة "اليوم الهجري التالي" تبدأ مساء اليوم السابق — فنعرضها عند المساء.
     val nextHijriNight = remember(selectedDay, month, year, almanac) {
@@ -151,38 +159,35 @@ fun DailyDeedsScreen(
         }
     }
 
-    val groups: List<Pair<String, List<DailyDeed>>> = selected?.let { d ->
-        val weekdayTitle = if (d.weekday == "الخميس") {
-            "أعمال يوم الخميس وليلة الجمعة المباركة (${d.weekdayWorks.size})"
-        } else {
-            "يوم ${d.weekday} (${d.weekdayWorks.size})"
-        }
-        val currentNightTitle = "ليلة ${d.hijriDay} من $monthName (${d.night.size})"
-        val currentDayTitle = "يوم ${d.hijriDay} $monthName (${d.day.size})"
-        val upcomingNightTitle = "الليلة القادمة — ليلة ${nextHijriNight.first} من ${nextHijriNight.second} (${nextHijriNight.third.size})"
+    val viewingToday = year == todayHijri.year && month == todayHijri.monthNum &&
+        selected?.hijriDay == todayHijri.day
+    val afterMaghribNow = viewingToday && nightNow
 
-        val rawGroups = if (nightNow) {
-            // بعد المغرب: أعمال الليلة القادمة أولاً (الليلة تسبق اليوم التالي)، ثم أعمال اليوم الحالي.
-            listOf(
-                upcomingNightTitle to nextHijriNight.third,
-                currentNightTitle to d.night,
-                currentDayTitle to d.day,
-                weekdayTitle to d.weekdayWorks,
-                "عامة $monthName (${d.general.size})" to d.general
-            )
+    val groups: List<Pair<String, List<DailyDeed>>> = selected?.let { d ->
+        val nextWeekday = com.karrar.amsakiah.core.jinan.nextWeekdayName(d.weekday)
+        // نهار اليوم: أعمال اليوم الهجري + أعمال نهار يوم الأسبوع (بلا الليل).
+        val dayGroups = listOf(
+            "يوم ${d.hijriDay} $monthName (${d.day.size})" to d.day,
+            "أعمال يوم ${d.weekday} (${d.weekdayDay.size})" to d.weekdayDay
+        )
+        // الليلة القادمة: أعمال ليلة يوم الأسبوع التالي (ليلة الجمعة مساء الخميس)
+        // + أعمال ليلة اليوم الهجري التالي — تُعرض أسفل نهارًا وتتصدّر بعد المغرب.
+        val nightGroups = listOf(
+            "أعمال ليلة $nextWeekday (${d.weekdayNight.size})" to d.weekdayNight,
+            "ليلة ${nextHijriNight.first} من ${nextHijriNight.second} (${nextHijriNight.third.size})" to nextHijriNight.third
+        )
+        val generalGroups = listOf(
+            "عامة $monthName (${d.general.size})" to d.general
+        )
+        val rawGroups = if (afterMaghribNow) {
+            // بعد المغرب: الليلة القادمة تتصدّر ثم أعمال اليوم الحالي ثم العامة.
+            nightGroups + dayGroups + generalGroups
         } else {
-            // قبل المغرب: أعمال اليوم أولاً، ثم ليلة اليوم (تبقى ظاهرة) ثم تُمهَّد الليلة القادمة أسفل.
-            listOf(
-                currentDayTitle to d.day,
-                weekdayTitle to d.weekdayWorks,
-                currentNightTitle to d.night,
-                upcomingNightTitle to nextHijriNight.third,
-                "عامة $monthName (${d.general.size})" to d.general
-            )
+            // قبل المغرب: أعمال اليوم في الأعلى، ثم الليلة القادمة أسفل لتذكير المستخدم قبل أن تفوته.
+            dayGroups + nightGroups + generalGroups
         }
-        // إزالة التكرار إن تطابقت الليلة القادمة مع ليلة اليوم نفسها (لا يحدث عملياً) مع الحفاظ على الترتيب.
-        val seen = linkedSetOf<String>()
-        rawGroups.filter { it.second.isNotEmpty() }.filter { (title, _) -> seen.add(title) }
+        // إزالة المجموعات الفارغة مع الحفاظ على الترتيب.
+        rawGroups.filter { it.second.isNotEmpty() }
     }.orEmpty()
 
     val hMargin = com.karrar.amsakiah.ui.adaptive.adaptiveHorizontalMargin()
@@ -282,8 +287,6 @@ fun DailyDeedsScreen(
         // ---------- ترويسة اليوم المحدد ----------
         // اليوم نفسه: الشريط العلوي الموحّد يكتفي (بلا تكرار أي عنوان هنا).
         // يوم آخر: تُعرض ترويسته كاملة + زر «اليوم» للعودة — حتى لا يخطئ المستخدم.
-        val viewingToday = year == todayHijri.year && month == todayHijri.monthNum &&
-            selected?.hijriDay == todayHijri.day
         if (!viewingToday) {
             Row(
                 modifier = Modifier

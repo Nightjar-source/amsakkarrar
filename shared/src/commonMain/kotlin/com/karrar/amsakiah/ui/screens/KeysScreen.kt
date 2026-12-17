@@ -71,7 +71,7 @@ fun KeysScreen(
         KeyTile(
             id = "quran",
             title = "القرآن الكريم",
-            subtitle = "المصحف الشريف — فهرس سورة آية آية",
+            subtitle = "المصحف الشريف — السور والصفحات والقراءة",
             icon = com.karrar.amsakiah.ui.theme.KararIcons.key("quran"),
             accent = KararColors.Mint,
             onClick = onOpenQuran
@@ -79,7 +79,7 @@ fun KeysScreen(
         KeyTile(
             id = "jinan",
             title = "مفاتيح الجنان",
-            subtitle = "مصباح المتهجّد — أدعية وأعمال أيام وأشهر وزيارات أوفلاين",
+            subtitle = "أدعية وزيارات وأعمال الأيام والأشهر",
             icon = com.karrar.amsakiah.ui.theme.KararIcons.key("jinan"),
             accent = KararColors.Gold,
             onClick = onOpenJinan
@@ -87,7 +87,7 @@ fun KeysScreen(
         KeyTile(
             id = "dailydeeds",
             title = "أعمال اليوم",
-            subtitle = "الليلة واليوم ويوم الأسبوع من «مفاتيح الجنان» — تُحدَّث تلقائيًا",
+            subtitle = "أعمال الليلة واليوم من «مفاتيح الجنان»",
             icon = com.karrar.amsakiah.ui.theme.KararIcons.key("dailydeeds"),
             accent = KararColors.Amber,
             onClick = onOpenDailyDeeds
@@ -103,7 +103,7 @@ fun KeysScreen(
         KeyTile(
             id = "qibla",
             title = "البوصلة والمراقد",
-            subtitle = "القبلة الحية · المراقد من مكة إلى سامراء",
+            subtitle = "القبلة الحية والمراقد المقدسة من مكة إلى سامراء",
             icon = com.karrar.amsakiah.ui.theme.KararIcons.key("qibla"),
             accent = KararColors.Sky,
             onClick = onOpenQibla
@@ -119,7 +119,7 @@ fun KeysScreen(
         KeyTile(
             id = "tasks",
             title = "المهام والملاحظات",
-            subtitle = "⭐ محفوظاتي من «مفاتيح الجنان» + ملاحظاتي بين إيديك",
+            subtitle = "محفوظاتك المفضلة وملاحظاتك اليومية",
             icon = com.karrar.amsakiah.ui.theme.KararIcons.key("tasks"),
             accent = KararColors.Amber,
             onClick = onOpenTasks

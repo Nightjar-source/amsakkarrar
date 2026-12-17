@@ -108,7 +108,7 @@ private val widgetDefs = listOf(
     ),
     WidgetDef(
         WidgetPinBridge.JOURNEY,
-        "ودجت المسار",
+        "ودجت مسار الصلوات",
         "2×3 ← 4×3",
         "مسار الصلوات العمودي: نقطة مضيئة للصلاة القادمة وخط زمني لكل اليوم.",
         Color(0xFFF472B6)

@@ -12,16 +12,10 @@ data class WeatherInfo(
  */
 expect suspend fun fetchWeather(lat: Double, lon: Double): WeatherInfo?
 
-fun weatherDescription(code: Int): Pair<String, String> = when (code) {
-    0 -> "صحو" to "☀️"
-    1, 2 -> "غائم جزئيًا" to "🌤️"
-    3 -> "غائم" to "☁️"
-    45, 48 -> "ضباب" to "🌫️"
-    51, 53, 55, 56, 57 -> "رذاذ" to "🌦️"
-    61, 63, 65, 66, 67 -> "مطر" to "🌧️"
-    71, 73, 75, 77 -> "ثلج" to "🌨️"
-    80, 81, 82 -> "زخات مطر" to "🌧️"
-    85, 86 -> "زخات ثلج" to "🌨️"
-    95, 96, 99 -> "عاصفة رعدية" to "⛈️"
-    else -> "غير معروف" to "🌡️"
+fun weatherDescription(code: Int): Pair<String, String> = run {
+    val known = code == 0 || code in 1..3 || code in 45..48 || code in 51..67 ||
+        code in 71..77 || code in 80..86 || code in 87..99
+    if (!known) "غير معروف" to "🌡️"
+    else com.karrar.amsakiah.ui.sky.WeatherVisuals.label(code) to
+        com.karrar.amsakiah.ui.sky.WeatherVisuals.emoji(code)
 }

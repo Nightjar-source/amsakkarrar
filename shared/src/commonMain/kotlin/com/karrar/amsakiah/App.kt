@@ -228,7 +228,7 @@ fun App(onReady: () -> Unit = {}) {
                 // لا نمسح القيمة القديمة عند فشل التحديث: يمنع وميض اختفاء الطقس.
                 if (fresh != null) {
                     weather = fresh
-                    val summary = "${fresh.icon} ${fresh.temperatureC}° • ${fresh.description}"
+                    val summary = com.karrar.amsakiah.ui.sky.WeatherVisuals.summary(fresh.temperatureC, fresh.code)
                     com.karrar.amsakiah.core.settings.SettingsStorage.writeWeather(summary, fresh.code)
                 }
                 delay(20 * 60 * 1000L)

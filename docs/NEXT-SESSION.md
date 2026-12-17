@@ -1,6 +1,40 @@
 
 ---
 
+## 🔄 2026-12-17 — 1.3.27: AppFunctions + توحيد طقس نهاري/ليلي + تكيّف DeX/مطويات/تابلت
+
+**هدف الجلسة:** تجهيز 1.3.27 للبناء عبر GitHub Actions والنشر.
+
+1. **AppFunctions (Android 16+):**
+   - أُضيفت `androidx.appfunctions:appfunctions:1.0.0` + `appfunctions-compiler` وKSP `2.3.16` إلى `libs.versions.toml`/الجذر/`androidApp`.
+   - `androidApp/.../appfunctions/PrayerAppFunctionService.kt` (نمط `Base...` الرسمي مع `@AppFunctionServiceEntryPoint(serviceName="PrayerAppFunctionService", xml="prayer_app_function_service")`):
+     `getPrayerTimes(dateIso?)`، `getNextPrayer()`، `getCurrentSettings()`، `listCalculationMethods()`،
+     `setLocationCity(cityQuery)` (بحث `CityDatabase.search` أوفلاين)، `setCalculationMethod(methodCode)` (+`autoHighLatForMethod`)،
+     `setPrayerTimeOffset(prayerId, offsetMinutes ±60)`، `setHijriOffset(±3)`،
+     `setNotificationPreferences(BooleanSetting?/IntSetting?)`، `setTimeFormat`، `setThemeMode`،
+     `setWeatherVisibility`، `openAppScreen(screen)` (PendingIntent explicit + `FLAG_IMMUTABLE` + extra `open_route`).
+   - الحفظ عبر `SettingsSaver.save` ثم تحديث الودجت/الإشعار الحي/المنبهات/WorkManager فورًا، والأخطاء ترمى كـ`AppFunctionInvalidArgumentException`/`AppFunctionElementNotFoundException`/`AppFunctionAppUnknownException`.
+   - المانيفست: خدمة مُصدَّرة بصلاحية `BIND_APP_FUNCTION_SERVICE` وخصائص `schema`/`v2` + خاصية `app_metadata`، و`res/xml/app_metadata.xml` بتعليمات عربية (`appfn:instructions`) و`strings.xml:user_visible_description`.
+   - `AppShell` يدعم الآن كل مسارات `open_route` الأربعة عشر (Today/Calendar/Keys/Fiqh/Settings/Duas/Quran/Tasbih/Qibla/Tasks/Jinan/DailyDeeds/Widgets/ArcCalendar).
+   - R8 keep لـ`com.Nightjar.amsakkarrar.appfunctions.**` و`androidx.appfunctions.**`.
+   - **تحقق قبل/بعد:** قبل لا توجد خدمة/توليد XML؛ بعد ينجح `:androidApp:assembleRelease` ويظهر التطبيق في `cmd app_function list-app-functions` على Android 16.
+
+2. **توحيد أيقونات الطقس بين التطبيق والودجت (نهار/ليل):**
+   - `WeatherVisuals` + `WeatherIconState` = 20 حالة (10 عائلات × DAY/NIGHT): شمس نهارًا وهلال/قمر ليلًا مع الغيوم/المطر/الثقيل/الرذاذ/الثلج/البرد/الرعد/الضباب.
+   - `WeatherRules.specFor` يغطي WMO 83/84، 87..90، 91..94، 96/99، 45/48، 1/2 → العائلات الموحّدة.
+   - التطبيق: `WeatherGlyphIcon` (Canvas) في `TodayHeader` مع تسمية `WeatherVisuals.label(code, isNight)`.
+   - الودجت: `WeatherGlyphRenderer` (Bitmap بنفس الرسم/الألوان) + `weather row` في `widget_today_hero(_compact).xml` + تحديث النص/الأيقونة في `WidgetCountdownViews.todayHeroRemoteViews` حسب `WeatherVisuals.isNight` (نفس قاعدة الشروق/المغرب في التطبيق).
+   - الاختبارات: `shared/src/commonTest/.../ui/sky/WeatherVisualsTest.kt` (تغطية العائلات العشر × ليل/نهار + رموز WMO + قاعدة الليل + التسميات).
+
+3. **التكيّف (DeX/المطويات/التابلت) — مراجعة:**
+   - `WindowAdaptive` يقرأ `currentWindowAdaptiveInfoV2()` و`isTabletop`؛ Rail عند ≥600dp و72dp عند ≥840dp، والهواتف الأفقية/المطوية بوضع الطاولة تبقيان شريطًا سفليًا.
+   - `AppShell` يحجز `statusBars ∪ captionBar ∪ displayCutout` علويًا وsafeDrawing أفقيًا (لنوافذ DeX الحرة والأشرطة الجانبية)، ويحجز عرض الـRail في padding المحتوى فقط.
+   - `twoPane` (ListDetail) عند EXPANDED+ فقط وبشرط ارتفاع غير مضغوط؛ `adaptiveCardColumns` و`adaptiveHorizontalMargin` يغطيان LARGE/EXTRA_LARGE.
+
+**التالي:** commit + push `main` → تشغيل `release.yml` عبر `workflow_dispatch` → إصلاح أي أخطاء KSP/ترجمة → دفع وسم `v1.3.27` للنشر وGitHub Release.
+
+---
+
 ## 🔄 2026-12-16 — مشكلة خلفية الودجت (أُضيفت للخطة)
 
 **بلاغ المالك:** إعدادات خلفية الودجت التي تظهر بالضغط المطوّل على الودجت لا تعرض

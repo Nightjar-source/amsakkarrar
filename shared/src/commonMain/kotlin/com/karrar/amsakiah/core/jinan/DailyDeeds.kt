@@ -149,6 +149,22 @@ private fun previousWeekday(day: String): String = when (norm(day)) {
 }
 
 /**
+ * اليوم التالي في دورة الأسبوع — لليلة القادمة:
+ * مساء الخميس تبدأ «ليلة الجمعة»، ومساء الجمعة تبدأ «ليلة السبت»، وهكذا.
+ */
+fun nextWeekdayName(day: String): String = when (norm(day)) {
+    norm("الاثنين") -> "الثلاثاء"
+    norm("الثلاثاء") -> "الأربعاء"
+    norm("الأربعاء") -> "الخميس"
+    norm("الخميس") -> "الجمعة"
+    norm("الجمعة") -> "السبت"
+    norm("السبت") -> "الأحد"
+    norm("الأحد") -> "الاثنين"
+    else -> day
+}
+
+
+/**
  * أعلام الأيام المسمّاة — كل علم مرتبط بتاريخه الهجري الثابت، فلا يظهر عملُ عرفة
  * في شعبان ولا عملُ الغدير في شوال. المفتاح = كلمات العنوان، القيمة = (الشهر، اليوم).
  */
@@ -353,6 +369,36 @@ object DeedIndex {
     fun weekday(weekdayName: String): List<DailyDeed> =
         if (weekdayName.isBlank()) emptyList() else weekdayBuckets[weekdayName].orEmpty()
 
+    /**
+     * أعمال نهار يوم الأسبوع فقط (بلا أعمال الليلة القادمة مثل «ليلة الجمعة») —
+     * تُعرض في الأعلى نهارًا ثم تنقلب بعد المغرب تحت أعمال الليلة.
+     */
+    fun weekdayDay(weekdayName: String): List<DailyDeed> {
+        val ownNorm = norm(weekdayName)
+        val nextNorm = norm(nextWeekdayName(weekdayName))
+        return weekday(weekdayName).filter { deed ->
+            val t = norm(deed.item.title)
+            // نستبعد عمل الليلة القادمة (ليلة اليوم التالي) فقط، ونُبقي ما يخصّ نهار اليوم
+            // مثل «فضل ليلة الجمعة ونهارها» في يوم الجمعة.
+            !(t.contains("ليلة") && t.contains(nextNorm) && !t.contains(ownNorm))
+        }
+    }
+
+    /**
+     * أعمال الليلة القادمة بعد مغرب [weekdayName] — مثل «فضل ليلة الجمعة ونهارها»
+     * مساء الخميس، و«ليلة السبت» مساء الجمعة. مصدرها دلو اليوم التالي نفسه
+     * (حيث يوجد العمل تحت اسم ليلته) بعد تصفية أعمال الليلة المطابقة لاسمها.
+     */
+    fun upcomingWeekdayNight(weekdayName: String): List<DailyDeed> {
+        if (weekdayName.isBlank()) return emptyList()
+        val next = nextWeekdayName(weekdayName)
+        val nextNorm = norm(next)
+        return weekdayBuckets[next].orEmpty().filter { deed ->
+            val t = norm(deed.item.title)
+            t.contains("ليلة") && t.contains(nextNorm)
+        }
+    }
+
     /** عدد أعمال الشهر (distinct) — لرقاقة الشهر وشريط الأشهر. */
     fun monthCount(monthNum: Int): Int = byMonth[monthNum]?.size ?: 0
 
@@ -371,6 +417,13 @@ object DeedIndex {
 
 /** أعمال يوم الأسبوع (اسم اليوم هو المطابقة). */
 fun weekdayDeeds(weekdayName: String): List<DailyDeed> = DeedIndex.weekday(weekdayName)
+
+/** أعمال نهار يوم الأسبوع (بلا أعمال الليل). */
+fun weekdayDayDeeds(weekdayName: String): List<DailyDeed> = DeedIndex.weekdayDay(weekdayName)
+
+/** أعمال الليلة القادمة بعد مغرب يوم الأسبوع (ليلة اليوم التالي). */
+fun upcomingWeekdayNightDeeds(weekdayName: String): List<DailyDeed> =
+    DeedIndex.upcomingWeekdayNight(weekdayName)
 
 /** أعمال الهجرية (الشهر/اليوم/عامة الشهر/الليلة) لتاريخ هجري بعينه — بدون يوم الأسبوع. */
 private fun hijriWorksForDate(monthNum: Int, day: Int): List<DailyDeed> =

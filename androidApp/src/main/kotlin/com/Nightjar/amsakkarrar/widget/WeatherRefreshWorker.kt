@@ -41,7 +41,7 @@ class WeatherRefreshWorker(
         }.getOrNull() ?: return Result.success()
 
         runCatching {
-            val summary = "${fresh.icon} ${fresh.temperatureC}° • ${fresh.description}"
+            val summary = com.karrar.amsakiah.ui.sky.WeatherVisuals.summary(fresh.temperatureC, fresh.code)
             AppDataStore.writeWeather(summary, fresh.code)
         }
         // إعادة رسم الودجت والإشعار بالطقس الجديد فورًا.

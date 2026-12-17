@@ -62,6 +62,7 @@ import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.components.InfoChip
 import com.karrar.amsakiah.ui.components.MoonPhaseIcon
 import com.karrar.amsakiah.ui.components.SectionTitle
+import com.karrar.amsakiah.ui.components.drawRealisticMoon
 import com.karrar.amsakiah.ui.theme.KararColors
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -120,7 +121,19 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
     val nowLdt: LocalDateTime = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
     val date: LocalDate = nowLdt.date
     val todayHijri = remember(settings, date) { PrayerCalculator.hijriFor(settings, date) }
-    val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
+    // مواضع الشمس والقمر الحقيقية في السماء (سمت + ارتفاع) للراصد الحالي —
+    // تتحدث كل ثانية مع ساعة التطبيق في البوصلة (إضاءة/شروق/غروب واقعية).
+    val epochMillis = state.now.toEpochMilliseconds()
+    val sunPos = remember(epochMillis, settings.latitude, settings.longitude) {
+        com.karrar.amsakiah.core.astronomy.SkyBodyCalculator.sunPosition(
+            epochMillis, settings.latitude, settings.longitude
+        )
+    }
+    val moonPos = remember(epochMillis, settings.latitude, settings.longitude) {
+        com.karrar.amsakiah.core.astronomy.SkyBodyCalculator.moonPosition(
+            epochMillis, settings.latitude, settings.longitude
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -212,7 +225,8 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
                         userLon = settings.longitude,
                         selected = selected,
                         hijriDay = todayHijri.day,
-                        nowSeconds = nowSeconds,
+                        sunPos = sunPos,
+                        moonPos = moonPos,
                         modifier = Modifier.size(292.dp)
                     )
                     Spacer(Modifier.height(10.dp))
@@ -543,7 +557,8 @@ private fun CompassRose(
     userLon: Double,
     selected: HolySite,
     hijriDay: Int,
-    nowSeconds: Int,
+    sunPos: com.karrar.amsakiah.core.astronomy.SkyBodyPosition,
+    moonPos: com.karrar.amsakiah.core.astronomy.SkyBodyPosition,
     modifier: Modifier = Modifier
 ) {
     // الألوان تُقرأ خارج نطاق الرسم (Canvas) — لا وصول إلى اللوحة داخله.
@@ -622,24 +637,56 @@ private fun CompassRose(
                 drawCircle(siteColor, radius = if (isSelected) 4.5.dp.toPx() else 3.dp.toPx(), center = pos)
             }
 
-            // ---------- الشمس الواقعية على مسارها الفلكي ----------
-            val sunAzimuthDeg = (((nowSeconds / 86400.0) * 360.0 + 180.0) % 360.0)
-            val sunRad = sunAzimuthDeg * PI / 180.0
-            val sunPos = Offset(
-                (center.x + celestialOrbitRadius * sin(sunRad)).toFloat(),
-                (center.y - celestialOrbitRadius * cos(sunRad)).toFloat()
-            )
-            // هالة وتوهج الشمس
-            drawCircle(Color(0x33F59E0B), radius = 11.dp.toPx(), center = sunPos)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFFBEB), Color(0xFFFBBF24), Color(0xFFEA580C)),
-                    center = sunPos,
-                    radius = 5.dp.toPx()
-                ),
-                radius = 5.dp.toPx(),
-                center = sunPos
-            )
+            // ---------- الشمس والقمر على سمتيهما الفلكيين الحقيقيين ----------
+            // الموضع على المحيط = السمت الحقيقي للجرم من الراصد، وشدة التوهج تتبع ارتفاعه
+            // عن الأفق (شرق/غرب/وسط السماء) — والقمر يُرسم بطوره الواقعي ثلاثي الأبعاد.
+            if (sunPos.altitudeDeg > -6.0) {
+                val sunRad = sunPos.azimuthDeg * PI / 180.0
+                val sunCenter = Offset(
+                    (center.x + celestialOrbitRadius * sin(sunRad)).toFloat(),
+                    (center.y - celestialOrbitRadius * cos(sunRad)).toFloat()
+                )
+                // شدة الإضاءة ترتفع كلما ارتفعت الشمس فوق الأفق
+                val glow = ((sunPos.altitudeDeg + 6.0) / 66.0).coerceIn(0.18, 1.0).toFloat()
+                drawCircle(Color(0x33F59E0B).copy(alpha = 0.22f * glow), radius = 13.dp.toPx(), center = sunCenter)
+                drawCircle(Color(0x55FDBA74).copy(alpha = 0.30f * glow), radius = 8.dp.toPx(), center = sunCenter)
+                // أشعة قصيرة
+                for (deg in 0 until 360 step 45) {
+                    val a = deg * PI / 180.0
+                    val dx = cos(a).toFloat()
+                    val dy = sin(a).toFloat()
+                    drawLine(
+                        color = Color(0xFFFDE047).copy(alpha = 0.55f * glow),
+                        start = Offset(sunCenter.x + dx * 6.dp.toPx(), sunCenter.y + dy * 6.dp.toPx()),
+                        end = Offset(sunCenter.x + dx * 9.dp.toPx(), sunCenter.y + dy * 9.dp.toPx()),
+                        strokeWidth = 1.1.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFFFFF), Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFFEA580C)),
+                        center = Offset(sunCenter.x - 1.5.dp.toPx(), sunCenter.y - 1.5.dp.toPx()),
+                        radius = 6.dp.toPx()
+                    ),
+                    radius = 6.dp.toPx(),
+                    center = sunCenter
+                )
+            }
+            if (moonPos.altitudeDeg > -2.0) {
+                val moonRad = moonPos.azimuthDeg * PI / 180.0
+                val moonCenter = Offset(
+                    (center.x + celestialOrbitRadius * sin(moonRad)).toFloat(),
+                    (center.y - celestialOrbitRadius * cos(moonRad)).toFloat()
+                )
+                drawCircle(Color(0x2238BDF8), radius = 11.dp.toPx(), center = moonCenter)
+                drawRealisticMoon(
+                    center = moonCenter,
+                    radius = 8.dp.toPx(),
+                    hijriDay = hijriDay,
+                    showHalo = true
+                )
+            }
 
             // سهم المكان المختار
             rotate(targetBearing.toFloat(), pivot = center) {

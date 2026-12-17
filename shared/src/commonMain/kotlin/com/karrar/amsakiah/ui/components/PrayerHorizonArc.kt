@@ -63,11 +63,25 @@ fun PrayerHorizonArc(
     val sunsetHour = todayTimes["sunset"] ?: todayTimes["maghrib"] ?: 18.0
     val nowHour = nowSeconds / 3600.0
     val dayLen = (sunsetHour - sunriseHour).coerceAtLeast(1.0)
-    val rawDayFrac = ((nowHour - sunriseHour) / dayLen).coerceIn(0.0, 1.0).toFloat()
-    val animatedDayFrac by animateFloatAsState(
-        targetValue = rawDayFrac,
+    val nightLen = (24.0 - sunsetHour + sunriseHour).coerceAtLeast(1.0)
+    // واقعية الدورة اليومية: شمس نهارًا بين الشروق والغروب، وقمر ليلًا بطوره الحقيقي
+    // — لا يُعرضان معًا في اللحظة نفسها.
+    val isDay = nowHour >= sunriseHour && nowHour < sunsetHour
+    val rawProgress = if (isDay) {
+        ((nowHour - sunriseHour) / dayLen).coerceIn(0.0, 1.0)
+    } else {
+        val sinceSunset = if (nowHour >= sunsetHour) nowHour - sunsetHour else nowHour + 24.0 - sunsetHour
+        (sinceSunset / nightLen).coerceIn(0.0, 1.0)
+    }.toFloat()
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
         animationSpec = motionEffects(),
-        label = "horizon-sun-frac"
+        label = "horizon-sun-moon-frac"
+    )
+    val animatedIsDay by animateFloatAsState(
+        targetValue = if (isDay) 1f else 0f,
+        animationSpec = motionEffects(),
+        label = "horizon-day-night"
     )
 
     val textMeasurer = rememberTextMeasurer()
@@ -111,15 +125,51 @@ fun PrayerHorizonArc(
                 }
             }
 
+            // لون القوس يتبع الحالة: ذهبي نهارًا وأزرق سماوي ليلًا (تحوّل ناعم بالزمن).
+            val arcAccent = androidx.compose.ui.graphics.lerp(
+                Color(0xFF93C5FD),
+                Color(0xFFFFC107),
+                animatedIsDay
+            )
+            val horizonTint = androidx.compose.ui.graphics.lerp(
+                Color(0xFF1E3A8A).copy(alpha = 0.30f),
+                Color(0xFFFFC107).copy(alpha = 0.18f),
+                animatedIsDay
+            )
+            // وهج الأفق حسب الوقت (دفء الشمس/برودة الليل)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(horizonTint, Color.Transparent),
+                    startY = horizonY - 18.dp.toPx(),
+                    endY = h
+                ),
+                topLeft = Offset(0f, (horizonY - 18.dp.toPx()).coerceAtLeast(0f)),
+                size = androidx.compose.ui.geometry.Size(w, (h - (horizonY - 18.dp.toPx()).coerceAtLeast(0f)).coerceAtLeast(0f))
+            )
             drawPath(
                 path = inactivePath,
                 color = Color.White.copy(alpha = 0.26f),
                 style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
             )
+            // مسار التقدم الفعلي من بداية القوس إلى الموضع الحالي (شمس/قمر).
+            val progressPath = Path()
+            val maxStep = (steps * animatedProgress).toInt().coerceIn(0, steps)
+            for (i in 0..maxStep) {
+                val t = i / steps.toFloat()
+                val x = curveLeft + t * curveSpan
+                val wave = cos((t - 0.5f) * 1.45f * PI).toFloat()
+                val y = horizonY - wave * amp
+                if (i == 0) progressPath.moveTo(x, y) else progressPath.lineTo(x, y)
+            }
+            drawPath(
+                path = progressPath,
+                color = arcAccent,
+                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+            )
             drawPath(
                 path = activePath,
-                color = Color(0xFFFFC107),
-                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                color = arcAccent.copy(alpha = 0.22f),
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
             )
 
             // نقاط وأوقات الصلوات الظاهرة على المنحنى حسب إعدادات المستخدم
@@ -159,32 +209,69 @@ fun PrayerHorizonArc(
                 }
             }
 
-            // الشمس المتوهجة على المسار
-            val sunT = 0.16f + animatedDayFrac * (0.84f - 0.16f)
-            val sunX = curveLeft + sunT * curveSpan
-            val sunWave = cos((sunT - 0.5f) * 1.45f * PI).toFloat()
-            val sunY = horizonY - sunWave * amp
-            drawCircle(
-                color = Color(0x44FFD54F),
-                radius = 9.dp.toPx(),
-                center = Offset(sunX, sunY)
-            )
-            drawCircle(
-                color = Color(0xFFFFCA28),
-                radius = 4.8.dp.toPx(),
-                center = Offset(sunX, sunY)
-            )
+            // الشمس أو القمر عند تقدّم الوقت الفعلي على القوس — أحدهما فقط حسب النهار/الليل.
+            val bodyT = 0.08f + animatedProgress * (0.92f - 0.08f)
+            val bodyX = curveLeft + bodyT * curveSpan
+            val bodyWave = cos((bodyT - 0.5f) * 1.45f * PI).toFloat()
+            val bodyY = horizonY - bodyWave * amp
+            val body = Offset(bodyX, bodyY)
+
+            // الشمس (تظهر نهارًا بأشعة متوهجة واقعية)
+            if (animatedIsDay > 0.02f) {
+                val sunR = 5.6.dp.toPx()
+                // هالة ثلاثية الطبقات
+                drawCircle(Color(0x1AFFA500).copy(alpha = 0.10f * animatedIsDay), radius = sunR * 3.0f, center = body)
+                drawCircle(Color(0x33FFB703).copy(alpha = 0.20f * animatedIsDay), radius = sunR * 2.0f, center = body)
+                drawCircle(Color(0x66FDBA74).copy(alpha = 0.40f * animatedIsDay), radius = sunR * 1.42f, center = body)
+                // 12 شعاعًا متبادل الطول
+                for (deg in 0 until 360 step 30) {
+                    val rad = deg * PI / 180.0
+                    val long = deg % 90 == 0
+                    val dx = kotlin.math.sin(rad).toFloat()
+                    val dy = kotlin.math.cos(rad).toFloat()
+                    drawLine(
+                        color = Color(0xFFFDE047).copy(alpha = (if (long) 0.85f else 0.55f) * animatedIsDay),
+                        start = Offset(body.x + dx * sunR * 1.25f, body.y - dy * sunR * 1.25f),
+                        end = Offset(body.x + dx * sunR * (if (long) 1.85f else 1.55f), body.y - dy * sunR * (if (long) 1.85f else 1.55f)),
+                        strokeWidth = (if (long) 1.5.dp.toPx() else 1.dp.toPx()),
+                        cap = StrokeCap.Round
+                    )
+                }
+                // قرص الشمس بتدرّج عالي الديناميكية
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color(0xFFFFFFFF),
+                            0.3f to Color(0xFFFEF9C3),
+                            0.62f to Color(0xFFFDE047),
+                            0.85f to Color(0xFFF59E0B),
+                            1f to Color(0xFFEA580C)
+                        ),
+                        center = Offset(body.x - sunR * 0.28f, body.y - sunR * 0.28f),
+                        radius = sunR * 0.95f
+                    ),
+                    radius = sunR,
+                    center = body,
+                    alpha = animatedIsDay.coerceIn(0f, 1f)
+                )
+            }
 
             // القمر الواقعي ثلاثي الأبعاد (Earthshine + Terminator ناعم + البحار القمرية)
-            val moonR = (h * 0.27f).coerceAtMost(24.dp.toPx())
-            val moonCx = w - moonR - 10.dp.toPx()
-            val moonCy = h * 0.48f
-            drawRealisticMoon(
-                center = Offset(moonCx, moonCy),
-                radius = moonR,
-                hijriDay = hijriDay,
-                showHalo = true
-            )
+            // يظهر ليلًا فقط وبطَوره الفلكي حسب اليوم الهجري.
+            if (animatedIsDay < 0.98f) {
+                val moonR = (h * 0.27f).coerceAtMost(24.dp.toPx())
+                drawCircle(
+                    color = Color(0x2238BDF8).copy(alpha = 0.14f * (1f - animatedIsDay)),
+                    radius = moonR * 1.6f,
+                    center = body
+                )
+                drawRealisticMoon(
+                    center = body,
+                    radius = moonR,
+                    hijriDay = hijriDay,
+                    showHalo = true
+                )
+            }
         }
     }
 }

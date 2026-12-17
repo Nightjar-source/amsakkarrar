@@ -241,16 +241,32 @@ fun AppShell(
     // ورقة اختيار المدينة الموحّدة — تفتحها شريحة المدينة في «اليوم» والضبط.
     var showCityPicker by remember { mutableStateOf(false) }
 
-    // التوجيه المباشر لشاشة «أعمال اليوم» عند فتح التطبيق من ودجت أعمال اليوم / زر «المزيد»
+    // التوجيه المباشر لشاشة محددة عند فتح التطبيق من ودجت أعمال اليوم أو من
+    // AppFunctions (المساعدات الصوتية/وكلاء AI) أو أي إشعار يحمل open_route.
     val requestedOpenRoute = com.karrar.amsakiah.core.state.SettingsChangeBus.pendingOpenRoute
     LaunchedEffect(requestedOpenRoute) {
-        val route = com.karrar.amsakiah.core.state.SettingsChangeBus.consumePendingOpenRoute()
-        if (route == "daily_deeds" && backStack.lastOrNull() != AppRoute.DailyDeeds) {
+        val route = com.karrar.amsakiah.core.state.SettingsChangeBus.consumePendingOpenRoute() ?: return@LaunchedEffect
+        val stack: List<AppRoute> = when (route) {
+            "today" -> listOf(AppRoute.Today)
+            "calendar" -> listOf(AppRoute.Calendar)
+            "keys" -> listOf(AppRoute.Keys)
+            "fiqh" -> listOf(AppRoute.Fiqh)
+            "settings" -> listOf(AppRoute.Settings)
+            "duas" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.Duas)
+            "quran" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.Quran)
+            "tasbih" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.Tasbih)
+            "qibla" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.Qibla)
+            "tasks" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.Tasks)
+            "jinan" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.Jinan)
+            "daily_deeds" -> listOf(AppRoute.Today, AppRoute.Keys, AppRoute.DailyDeeds)
+            "widgets" -> listOf(AppRoute.Today, AppRoute.Settings, AppRoute.Widgets)
+            "arc_calendar" -> listOf(AppRoute.Today, AppRoute.ArcCalendar)
+            else -> emptyList()
+        }
+        if (stack.isNotEmpty() && backStack.lastOrNull() != stack.last()) {
             navDirection = 1
             backStack.clear()
-            backStack.add(AppRoute.Today)
-            backStack.add(AppRoute.Keys)
-            backStack.add(AppRoute.DailyDeeds)
+            backStack.addAll(stack)
         }
     }
 
@@ -341,8 +357,11 @@ fun AppShell(
         // ديناميكي حسب فئة الارتفاع الرسمية مع مسافة أمان كافية للشاشات الأفقية
         else -> statusTop + 8.dp + asTopBarHeight + 16.dp
     }
+    // الشريط الجانبي العائم لا يحجز عمودًا في التخطيط (الخلفية تمتد تحته كاملة مثل
+    // الشريط السفلي)، فنحجز مساحته من padding المحتوى فقط حتى لا يختفي النص تحته.
+    val railContentReserve = if (showRail) railWidthTarget + 24.dp else 0.dp
     val contentPadding = PaddingValues(
-        start = safeStart,
+        start = safeStart + railContentReserve,
         top = contentTop,
         end = safeEnd,
         bottom = bottomReserve
@@ -446,33 +465,9 @@ fun AppShell(
             }
         }
 
-        Row(Modifier.fillMaxSize()) {
-            // التنقل الجانبي: يظهر/يختفي بانزلاق نابض وتلاشٍ — لا يُعاد تركيب
-            // الشاشات ولا يتغيّر موضع المحتوى فجأة (وزن 1f ثابت).
-            AnimatedVisibility(
-                visible = showRail,
-                enter = slideInHorizontally(animationSpec = motionSpatial()) { -it } +
-                    fadeIn(animationSpec = motionEffects()),
-                exit = slideOutHorizontally(animationSpec = motionSpatial()) { -it } +
-                    fadeOut(animationSpec = motionEffects())
-            ) {
-                SideNavigation(
-                    current = currentTab,
-                    targetWidth = railWidthTarget,
-                    onSelect = ::select,
-                    safeStart = safeStart,
-                    safeEnd = safeEnd,
-                    topInset = statusTop,
-                    bottomInset = navigationBottom
-                )
-            }
-
-            // لا BoxWithConstraints هنا: كل SubcomposeLayout إضافي يؤجّل تركيب
-            // الشل بالكامل عند كل قياس. القيد بالأعراض يُعبَّر عنه بمُعدِّلات
-            // عادية، فيبقى مسار القياس خفيفًا أثناء الانتقالات وتغيير الحجم.
-            // بلا حد أقصى للعرض (M3 Adaptive: المحتوى يملأ العرض المتاح في
-            // الهواتف والأفقي؛ النص الطويل وحده يُقيَّد عبر readingMaxWidth).
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+        // المحتوى يملأ الشاشة كاملة فوق الخلفية الموحّدة — الشريط الجانبي العائم
+        // يُرسم فوقه كطبقة مستقلة (مثل الشريط السفلي العائم) لا كعمود يحجز مساحة.
+        Box(Modifier.fillMaxSize()) {
                 val contentModifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth()
@@ -700,7 +695,7 @@ fun AppShell(
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
                             // شفاف تمامًا: المحتوى والتمرير يمرّان بانسيابية تحت الكبسولات الزجاجية بلا ستار أو كتلة لونية.
-                            .padding(top = statusTop + 8.dp, bottom = 12.dp, start = 12.dp + safeStart, end = 12.dp + safeEnd),
+                            .padding(top = statusTop + 8.dp, bottom = 12.dp, start = 12.dp + safeStart + railContentReserve, end = 12.dp + safeEnd),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         Column(
@@ -732,6 +727,30 @@ fun AppShell(
                     }
                 }
             }
+        }
+
+        // التنقل الجانبي العائم: طبقة عليا فوق نفس الخلفية (السماء/اللوحة) بلا أي
+        // صندوق أو حاجز لوني — يظهر/يختفي بانزلاق نابض من حافة البداية.
+        val railSlideSign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 1 else -1
+        AnimatedVisibility(
+            visible = showRail,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight(),
+            enter = slideInHorizontally(animationSpec = motionSpatial()) { railSlideSign * it } +
+                fadeIn(animationSpec = motionEffects()),
+            exit = slideOutHorizontally(animationSpec = motionSpatial()) { railSlideSign * it } +
+                fadeOut(animationSpec = motionEffects())
+        ) {
+            SideNavigation(
+                current = currentTab,
+                targetWidth = railWidthTarget,
+                onSelect = ::select,
+                safeStart = safeStart,
+                safeEnd = safeEnd,
+                topInset = statusTop,
+                bottomInset = navigationBottom
+            )
         }
 
         // مشغّل واحد: مدمج فوق شريط التنقل، أو كرة عائمة تُسحب.

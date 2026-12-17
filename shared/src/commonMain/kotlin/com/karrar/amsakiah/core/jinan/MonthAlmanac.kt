@@ -67,11 +67,13 @@ data class AlmanacDay(
     val day: List<DailyDeed>,
     /** أعمال عامة الشهر — تظهر في كل أيام شهرها. */
     val general: List<DailyDeed>,
-    /** أعمال يوم الأسبوع الموافق لهذا اليوم. */
-    val weekdayWorks: List<DailyDeed>
+    /** أعمال نهار يوم الأسبوع الموافق لهذا اليوم (بلا أعمال الليل). */
+    val weekdayDay: List<DailyDeed>,
+    /** أعمال الليلة القادمة بعد مغرب هذا اليوم (مثل «ليلة الجمعة» مساء الخميس). */
+    val weekdayNight: List<DailyDeed>
 ) {
     /** مجموع الأعمال — يظهر شارةً على مربّع اليوم في المنقصة. */
-    val total: Int get() = night.size + day.size + general.size + weekdayWorks.size
+    val total: Int get() = night.size + day.size + general.size + weekdayDay.size + weekdayNight.size
 }
 
 /** «تنقّب شهر هجري» كامل — يُبنى مرة واحدة عند فتح الشاشة/تغيير الشهر. */
@@ -102,7 +104,6 @@ fun buildMonthAlmanac(
         val weekday = weekdayNames.getOrNull(date.dayOfWeek.ordinal).orEmpty()
         // فهرس مسبق ⇒ جلب أعمال اليوم مسحٌ لدلو الشهر فقط بلا تطبيع نص.
         val deeds = DeedIndex.forHijriDate(month, hijriDay)
-        val weekdayWorks = DeedIndex.weekday(weekday)
 
         AlmanacDay(
             hijriDay = hijriDay,
@@ -111,7 +112,8 @@ fun buildMonthAlmanac(
             night = deeds.filter { !it.monthWide && it.source == DailyDeedSource.MONTH_NIGHT },
             day = deeds.filter { !it.monthWide && it.source == DailyDeedSource.MONTH_DAY },
             general = deeds.filter { it.monthWide },
-            weekdayWorks = weekdayWorks
+            weekdayDay = DeedIndex.weekdayDay(weekday),
+            weekdayNight = DeedIndex.upcomingWeekdayNight(weekday)
         )
     }
 
