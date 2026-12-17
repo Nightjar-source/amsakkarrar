@@ -727,11 +727,11 @@ fun AppShell(
                     }
                 }
             }
-        }
 
         // التنقل الجانبي العائم: طبقة عليا فوق نفس الخلفية (السماء/اللوحة) بلا أي
         // صندوق أو حاجز لوني — يظهر/يختفي بانزلاق نابض من حافة البداية.
         val railSlideSign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 1 else -1
+
         AnimatedVisibility(
             visible = showRail,
             modifier = Modifier

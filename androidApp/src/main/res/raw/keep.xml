@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AppFunctions (Android 16+): يُمرَّر اسم XML المولّد كقيمة نصية في خاصية
+  المانيفست android.app.appfunctions.v2، فلا يراه مُقلِّص الموارد (shrinkResources)
+  كمرجع مباشر. نُبقيه هو ووصف التطبيق مستخدَمين في الإصدار المُصغَّر.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@xml/prayer_app_function_service,@xml/app_metadata,@string/user_visible_description" />
