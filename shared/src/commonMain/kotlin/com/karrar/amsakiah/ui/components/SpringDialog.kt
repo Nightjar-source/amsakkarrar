@@ -29,6 +29,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatial
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararTokens
 import kotlinx.coroutines.delay
@@ -71,38 +73,63 @@ fun SpringDialog(
     var composing by remember { mutableStateOf(visible) }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) composing = true else {
-            delay(if (reduceMotion) 0L else 450L)
+            // نافذة كاملة على أبطأ نابض (≈ 480ms) + هامش: لا قطع ولا وميض.
+            delay(if (reduceMotion) 0L else 540L)
             composing = false
         }
     }
 
-    // ---- التعتيمة: تلاشٍ بنابض التأثيرات (لا ترتد) ----
+    // ---- التعتيمة: نابض تأثيرات عند الدخول، وتأخير 48 مللي ثانية عند
+    // الاختفاء حتى تبدأ البطاقة بالانطواء/التراجع قبل خبو السواد (بلا وميض). ----
     val scrimAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = motionEffects<Float>(KararTokens.Motion.EffectsStiffnessSlow),
+        animationSpec = when {
+            reduceMotion -> snap()
+            visible -> motionEffects<Float>(KararTokens.Motion.EffectsStiffnessSlow)
+            else -> tween(durationMillis = 170, delayMillis = 48)
+        },
         label = "spring-dialog-scrim"
     )
-    // ---- البطاقة: تلاشٍ + زووم بنابض مكاني + انزلاق طفيف ----
+    // ---- البطاقة: تلاشٍ + زووم بنابض مكاني مرن (ارتداد طفيف للدخول) ----
     val cardAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = motionEffects(),
+        animationSpec = when {
+            reduceMotion -> snap()
+            visible -> motionEffects<Float>()
+            else -> tween(durationMillis = 150, delayMillis = 56)
+        },
         label = "spring-dialog-alpha"
     )
     val cardScale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.88f,
-        // «Fluid Spring»: حركة رطبة بلا ارتداد حاد
-        animationSpec = motionSpatialFluid(
-            dampingRatio = KararTokens.Motion.SpatialDampingFluid,
-            stiffness = KararTokens.Motion.SpatialStiffnessDefault
-        ),
+        animationSpec = when {
+            reduceMotion -> snap()
+            // دخول: نابض مرن بـ M3 Expressive (ارتداد بسيط محسوس لا مبالغ فيه).
+            visible -> motionSpatialFluid(
+                dampingRatio = KararTokens.Motion.SpatialDamping,
+                stiffness = KararTokens.Motion.SpatialStiffnessDefault
+            )
+            // خروج أسرع هادئ بلا نطّ.
+            else -> motionSpatialFluid(
+                dampingRatio = KararTokens.Motion.SpatialDampingFluid,
+                stiffness = 420f
+            )
+        },
         label = "spring-dialog-scale"
     )
     val cardOffsetY by animateFloatAsState(
         targetValue = if (visible) 0f else 44f,
-        animationSpec = motionSpatialFluid(
-            dampingRatio = KararTokens.Motion.SpatialDampingFluid,
-            stiffness = KararTokens.Motion.SpatialStiffnessDefault
-        ),
+        animationSpec = when {
+            reduceMotion -> snap()
+            visible -> motionSpatialFluid(
+                dampingRatio = KararTokens.Motion.SpatialDamping,
+                stiffness = KararTokens.Motion.SpatialStiffnessDefault
+            )
+            else -> motionSpatialFluid(
+                dampingRatio = KararTokens.Motion.SpatialDampingFluid,
+                stiffness = 420f
+            )
+        },
         label = "spring-dialog-offset"
     )
 

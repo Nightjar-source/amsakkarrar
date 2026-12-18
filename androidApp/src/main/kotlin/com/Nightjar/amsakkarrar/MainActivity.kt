@@ -23,6 +23,7 @@ import com.karrar.amsakiah.ui.startup.StartupGate
 import com.Nightjar.amsakkarrar.notifications.AdhanService
 import com.Nightjar.amsakkarrar.notifications.LiveNotificationManager
 import com.Nightjar.amsakkarrar.notifications.NotificationChannels
+import com.Nightjar.amsakkarrar.notifications.NotificationPermissionGate
 import com.Nightjar.amsakkarrar.notifications.PrayerAlarmScheduler
 import com.Nightjar.amsakkarrar.widget.WidgetPinHelper
 import com.Nightjar.amsakkarrar.widget.WidgetRefreshWorker
@@ -56,8 +57,24 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
                 LiveNotificationManager.update(this)
+                PrayerAlarmScheduler(this).rescheduleAll()
             }
+            // تحديث واجهة الصلاحيات وكل ما يعتمد على إذن الإشعارات فورًا.
+            SettingsChangeBus.notifyChanged()
         }
+
+    /**
+     * طلب إذن الإشعارات النظامي تلقائيًا **بعد** استقرار الواجهة الرئيسية
+     * (مرة واحدة فقط): لا نكسر الإقلاع بنافذة تظهر فوق السبلاش.
+     */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (NotificationPermissionGate.isGranted(this)) return
+        val prefs = getSharedPreferences("karar_perms", MODE_PRIVATE)
+        if (prefs.getBoolean("notif_asked", false)) return
+        prefs.edit().putBoolean("notif_asked", true).apply()
+        runCatching { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // نُبقي سبلاش النظام حتى ترسم شاشة البداية الثانية أول إطار لها،
@@ -123,6 +140,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             App()
         }
+        // طلب إذن الإشعارات بعد أن تستقر الواجهة الرئيسية (لا فوق السبلاش).
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed) requestNotificationPermissionIfNeeded()
+        }, 1200L)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -150,6 +171,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         WidgetUpdater.updateAll(this)
+        // قد يكون المستخدم منح الإذن أو سحبه من إعدادات النظام أثناء الخلفية.
+        runCatching { PrayerAlarmScheduler(this).rescheduleAll() }
         LiveNotificationManager.update(this)
     }
 

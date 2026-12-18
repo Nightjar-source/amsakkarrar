@@ -134,6 +134,8 @@ fun SettingsScreen(
     val today = remember(settings) { PrayerCalculator.todayDate(settings) }
     val times = remember(settings, today) { PrayerCalculator.timesFor(settings, today) }
     val permissions = rememberPermissionController()
+    // لا إشعار حي ولا أذان بلا إذن النظام: الأزرار تظهر مطفأة ويطلب النقر الإذن.
+    val notifGranted = permissions.status.notifications
     // عندما يعود المستخدم من إعدادات النظام نحدّث حالة الصلاحيات فورًا —
     // فتعرف الشاشة إن كانت الصلاحيات صارت مكتملة دون النقر على «تحديث».
     LifecycleResumeEffect(Unit) {
@@ -281,13 +283,18 @@ fun SettingsScreen(
             SettingsAccordion(title = "الإشعار الحي للعدّاد", icon = Icons.Filled.Notifications) {
                 ToggleRow(
                     title = "الإشعار الحي (العدّاد)",
-                    subtitle = "عدّاد حي بشريط تقدم في شريط الإشعارات، يتحدّث تلقائيًا",
-                    checked = settings.liveNotification,
+                    subtitle = if (notifGranted) {
+                        "عدّاد حي بشريط تقدم في شريط الإشعارات، يتحدّث تلقائيًا"
+                    } else {
+                        "معطّل — امنح إذن الإشعارات لتشغيل العدّاد الحي"
+                    },
+                    checked = notifGranted && settings.liveNotification,
                     onChange = { c ->
-                        if (c && !permissions.status.notifications) {
+                        if (!notifGranted) {
                             permissions.requestNotifications()
+                        } else {
+                            state.update { it.copy(liveNotification = c) }
                         }
-                        state.update { it.copy(liveNotification = c) }
                     }
                 )
                 GlassCard(modifier = Modifier.fillMaxWidth(), corner = 16.dp, contentPadding = PaddingValues(12.dp)) {
@@ -399,13 +406,18 @@ fun SettingsScreen(
             SettingsAccordion(title = "إشعار الأذان", icon = Icons.Filled.Notifications) {
                 ToggleRow(
                     title = "بطاقة الأذان عند دخول الوقت",
-                    subtitle = "اختياري — بطاقة واحدة لكل صلاة، وصوت الأذان مرة واحدة",
-                    checked = settings.adhanEnabled,
+                    subtitle = if (notifGranted) {
+                        "اختياري — بطاقة واحدة لكل صلاة، وصوت الأذان مرة واحدة"
+                    } else {
+                        "معطّل — امنح إذن الإشعارات ليعمل الأذان"
+                    },
+                    checked = notifGranted && settings.adhanEnabled,
                     onChange = { c ->
-                        if (c && !permissions.status.notifications) {
+                        if (!notifGranted) {
                             permissions.requestNotifications()
+                        } else {
+                            state.update { it.copy(adhanEnabled = c) }
                         }
-                        state.update { it.copy(adhanEnabled = c) }
                     }
                 )
                 PrayerSelectionCard(

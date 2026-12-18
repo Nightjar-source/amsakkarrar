@@ -1,6 +1,8 @@
 package com.karrar.amsakiah.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -78,28 +80,46 @@ fun SpringSheet(
     var composing by remember { mutableStateOf(visible) }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) composing = true else {
-            delay(if (reduceMotion) 0L else 220L)
+            // يكفي لإكمال نابض الخروج كاملًا (بلا قطع مبكر = بلا وميض/قفزة).
+            delay(if (reduceMotion) 0L else 520L)
             composing = false
         }
     }
 
+    // التعتيم: يدخل بنعومة، وعند الاختفاء يتأخر ~56 مللي ثانية لتبدأ الورقة
+    // بالانزلاق قبل أن يخبو السواد (طلب المالك — بلا وميض مفاجئ).
     val scrimAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180),
+        animationSpec = when {
+            reduceMotion -> snap()
+            visible -> tween(durationMillis = 220)
+            else -> tween(durationMillis = 170, delayMillis = 56)
+        },
         label = "spring-sheet-scrim"
     )
     val sheetAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180),
+        animationSpec = when {
+            reduceMotion -> snap()
+            visible -> tween(durationMillis = 160)
+            else -> tween(durationMillis = 150, delayMillis = 70)
+        },
         label = "spring-sheet-alpha"
     )
     val sheetOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 420f,
-        // «Fluid Spring»: حركة رطبة ناعمة بلا ارتداد حاد عند فتح وإغلاق ورقة المدن
-        animationSpec = motionSpatialFluid(
-            dampingRatio = KararTokens.Motion.SpatialDampingFluid,
-            stiffness = KararTokens.Motion.SpatialStiffnessDefault
-        ),
+        // M3 Expressive: دخول بنابض مرن فيه ارتداد طفيف، وخروج أسرع هادئ بلا نطّ.
+        animationSpec = when {
+            reduceMotion -> snap()
+            visible -> motionSpatialFluid(
+                dampingRatio = KararTokens.Motion.SpatialDamping,
+                stiffness = KararTokens.Motion.SpatialStiffnessDefault
+            )
+            else -> motionSpatialFluid(
+                dampingRatio = KararTokens.Motion.SpatialDampingFluid,
+                stiffness = 420f
+            )
+        },
         label = "spring-sheet-offset"
     )
 

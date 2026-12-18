@@ -27,6 +27,9 @@ class PrayerAlarmScheduler(private val context: Context) {
 
     fun rescheduleAll() {
         val settings = SettingsLoader.load(context)
+        // بلا إذن إشعارات لا نجدول أذانًا ولا إشعارًا حيًا (يُعاد الفحص عند
+        // منح الإذن لأن الواجهة تستدعي rescheduleAll عبر SettingsChangeBus).
+        val notifAllowed = NotificationPermissionGate.isGranted(context)
         val zone = PrayerCalculator.zoneOf(settings)
         val today = PrayerCalculator.todayDate(settings)
 
@@ -59,10 +62,10 @@ class PrayerAlarmScheduler(private val context: Context) {
                 val now = System.currentTimeMillis()
                 if (triggerAt <= now + 2000) return@forEachIndexed
 
-                if (settings.adhanEnabled && id in adhanIds) {
+                if (notifAllowed && settings.adhanEnabled && id in adhanIds) {
                     scheduleAdhan(day, index, id, triggerAt)
                 }
-                if (settings.liveNotification && leadMs > 0 && id in liveIds) {
+                if (notifAllowed && settings.liveNotification && leadMs > 0 && id in liveIds) {
                     val leadAt = triggerAt - leadMs
                     if (leadAt > now + 2000 && (earliestLiveLeadTrigger == null || leadAt < earliestLiveLeadTrigger!!.first)) {
                         earliestLiveLeadTrigger = leadAt to id

@@ -66,6 +66,13 @@ class AdhanService : Service() {
         val vibrate = intent?.getBooleanExtra(EXTRA_VIBRATE, false) ?: false
         preview = intent?.action == ACTION_PREVIEW
 
+        // بوابة الإذن: لا أذان حقيقي بلا POST_NOTIFICATIONS (المعاينة اليدوية
+        // من الإعدادات مستثناة لأنها لا تعمل إلا بعد منح الإذن في الواجهة).
+        if (!preview && !NotificationPermissionGate.isGranted(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         // إنشاء القنوات مضمون حتى لو بدأت الخدمة قبل فتح التطبيق.
         NotificationChannels.createAll(this)
 

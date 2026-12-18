@@ -21,6 +21,7 @@ object PrayerNotifier {
      * يُستدعى فقط إذا فشل تشغيل [AdhanService] أو فتح ملف الصوت.
      */
     fun showAdhanFallback(context: Context, prayerLabel: String) {
+        if (!NotificationPermissionGate.isGranted(context)) return
         NotificationChannels.createAll(context)
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         // بطاقة واحدة لكل حدث: أزل أي نسخة سابقة قبل النشر.

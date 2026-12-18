@@ -41,6 +41,16 @@ object LiveNotificationManager {
         val appContext = context.applicationContext
         // القنوات قد لا تكون موجودة إذا نُودي من مستقبل/ودجت قبل أول فتح للتطبيق.
         NotificationChannels.createAll(appContext)
+
+        // بوابة الإذن النظامي: بلا POST_NOTIFICATIONS لا إشعار حي إطلاقًا
+        // (ولا حتى معاينة من الضبط — نُظهر تنبيه الإذن بدلًا منها).
+        if (!NotificationPermissionGate.isGranted(appContext)) {
+            lastSignature = null
+            AppDataStore.writeDismissedUntil(0L)
+            cancelInternal(appContext)
+            return
+        }
+
         val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
         val settings = SettingsLoader.load(appContext)
 

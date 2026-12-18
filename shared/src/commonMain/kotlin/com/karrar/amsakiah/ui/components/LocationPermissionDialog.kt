@@ -173,7 +173,27 @@ fun LocationPermissionDialog(
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(10.dp))
+
+                // إرشاد GPS/مركز التحكم — نصّ طلب المالك الحرفي (2026-12-17).
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(KararColors.Gold.copy(alpha = 0.10f))
+                        .border(1.dp, KararColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = "اضغط زر أسفله أو فعّل GPS من الإعدادات السريعة/مركز التحكم بالسحب من الأعلى، وأغلق النافذة بزر إلغاء من الأسفل.",
+                        color = KararColors.TextPrimary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
 
                 // زر السماح بالموقع المباشر
                 Button(
@@ -234,13 +254,13 @@ fun LocationPermissionDialog(
                         modifier = Modifier.weight(0.7f).height(42.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = KararColors.TextMuted
+                            contentColor = KararColors.TextPrimary
                         )
                     ) {
                         Text(
-                            text = "ليس الآن",
+                            text = "إلغاء",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

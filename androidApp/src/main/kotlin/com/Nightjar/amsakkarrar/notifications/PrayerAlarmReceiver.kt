@@ -21,11 +21,13 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         }.getOrNull()
 
         val settings = SettingsLoader.load(context)
+        // لا أذان ولا إشعار حي بلا إذن الإشعارات النظامي (الودجتات وحدها تُحدَّث).
+        val notifAllowed = NotificationPermissionGate.isGranted(context)
         var suppressLiveAlert = false
         var fromLeadAlarm = false
 
         when (intent.action) {
-            ACTION_ADHAN -> {
+            ACTION_ADHAN -> if (notifAllowed) {
                 val serviceIntent = Intent(context, AdhanService::class.java).apply {
                     putExtra(AdhanService.EXTRA_PRAYER, prayerLabel)
                     putExtra(AdhanService.EXTRA_VIBRATE, settings.vibration)
@@ -45,7 +47,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 AppDataStore.writeDismissedUntil(0L)
                 suppressLiveAlert = true
             }
-            ACTION_LIVE_LEAD -> {
+            ACTION_LIVE_LEAD -> if (notifAllowed) {
                 // حلول وقت نافذة التنبيه المسبقة للإشعار الحي (قبل الصلاة بـ N دقيقة) — يعمل أوفلاين بالدقة.
                 AppDataStore.writeDismissedUntil(0L)
                 fromLeadAlarm = true

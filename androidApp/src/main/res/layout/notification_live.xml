@@ -110,7 +110,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:autoSizeMaxTextSize="28sp"
+                    android:autoSizeMinTextSize="18sp"
+                    android:autoSizeTextType="uniform"
                     android:layoutDirection="ltr"
+                    android:maxLines="1"
                     android:textColor="#FFFFD700"
                     android:textSize="28sp"
                     android:textStyle="bold" />

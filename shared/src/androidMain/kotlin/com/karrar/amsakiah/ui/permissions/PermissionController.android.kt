@@ -113,6 +113,7 @@ private class AndroidPermissionController(private val context: Context) : Permis
             return
         }
         markLocationAsked()
+        openSettingsOnDenial = true
         locationLauncher?.launch(
             arrayOf(
                 Manifest.permission.ACCESS_FINE_LOCATION,
@@ -131,6 +132,7 @@ private class AndroidPermissionController(private val context: Context) : Permis
         if (fine || coarse) return false
         if (hasAskedLocation()) return false
         markLocationAsked()
+        openSettingsOnDenial = false
         locationLauncher?.launch(
             arrayOf(
                 Manifest.permission.ACCESS_FINE_LOCATION,
@@ -187,6 +189,8 @@ private class AndroidPermissionController(private val context: Context) : Permis
 
     var notificationLauncher: androidx.activity.result.ActivityResultLauncher<String>? = null
     var locationLauncher: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
+    /** true فقط عند الطلب من واجهة الصلاحيات: الرفض بعده يفتح إعدادات التطبيق. */
+    var openSettingsOnDenial: Boolean = false
 }
 
 @Composable
@@ -200,12 +204,26 @@ actual fun rememberPermissionController(): PermissionController {
 
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { controller.refresh() }
+    ) {
+        controller.refresh()
+        // طلب المالك (2026-12-17): عند رفض إذن الموقع من نافذة النظام نفتح
+        // إعدادات التطبيق مباشرة كي لا يبقى المستخدم حائرًا (لا في إقلاع GPS).
+        if (controller.openSettingsOnDenial && !controller.status.location) {
+            controller.openSettingsOnDenial = false
+            controller.openAppSettings()
+        }
+    }
 
     controller.notificationLauncher = notificationLauncher
     controller.locationLauncher = locationLauncher
 
     androidx.compose.runtime.LaunchedEffect(Unit) { controller.refresh() }
+    // التحديث عند كل عودة للتطبيق: المستخدم قد يمنح الصلاحية أو يسحبها من
+    // إعدادات النظام/الضبط السريع فنرى الحالة الجديدة فورًا بلا إعادة تشغيل.
+    androidx.lifecycle.compose.LifecycleResumeEffect(controller) {
+        controller.refresh()
+        onPauseOrDispose { }
+    }
 
     return controller
 }
