@@ -1,6 +1,40 @@
 
 ---
 
+## 🔄 2026-12-18 — 1.3.27: بوابة إذن الإشعارات + نافذة الموقع + حركة النوافذ + معاينات الودجت
+
+**هدف الجلسة:** تطبيق طلبات المالك (إذن الإشعارات النظامي، نافذة الموقع، أنيميشن M3 Expressive، معاينات الودجت الحيّة) والتحقق عبر Actions.
+
+1. **البناء Web:** فشل run `49954311467` (job `153975427927`) كان **عابرًا** في تحميل
+   بلوجن KSP `com.google.devtools.ksp:2.3.16` (المستودع Maven Central يؤكد وجوده 200).
+   إعادة تشغيل نفس المهمة نجحت: Android + Windows + Web PWA = success. (commit `4684121`).
+2. **بوابة إذن الإشعارات (`NotificationPermissionGate.kt`):**
+   - `isGranted()` = `POST_NOTIFICATIONS` (API 33+) **و** `NotificationManager.areNotificationsEnabled()`.
+   - حُجزت: `LiveNotificationManager.update/cancel`، `PrayerAlarmScheduler.rescheduleAll` (لا أذان ولا live-lead)،
+     `PrayerAlarmReceiver`، `AdhanService` (غير المعاينة)، `PrayerNotifier.showAdhanFallback`.
+   - طلب تلقائي مرة واحدة في `MainActivity` بعد استقرار الواجهة (~1.2s بعد setContent) عبر `notif_asked`.
+   - عند المنح: `LiveNotificationManager.update` + `rescheduleAll` + `SettingsChangeBus.notifyChanged()`.
+   - `PermissionController.android`: تحديث الحالة عند كل `LifecycleResumeEffect` (والعودة من إعدادات النظام).
+   - `SettingsScreen`: مفتاحا «الإشعار الحي» و«الأذان» يظهران مطفأين عند الرفض مع توضيح، والنقر يطلب الإذن
+     (والرفض النهائي يفتح إعدادات إشعارات التطبيق حسب `permanentlyDenied`).
+3. **نافذة إذن الموقع (`LocationPermissionDialog`):**
+   - صندوق إرشاد بالنص الحرفي: «اضغط زر أسفله أو فعّل GPS من الإعدادات السريعة/مركز التحكم بالسحب من الأعلى، وأغلق النافذة بزر إلغاء من الأسفل».
+   - زر «ليس الآن» → **«إلغاء»** بارز في الأسفل.
+   - `PermissionController.android`: طلب الموقع من الواجهة (`requestLocation`) يضبط `openSettingsOnDenial=true`، ورفض نافذة النظام يفتح إعدادات التطبيق (إقلاع GPS التلقائي لا يفتح الإعدادات).
+4. **حركة النوافذ/الأوراق (`SpringDialog` + `SpringSheet`) — M3 Expressive:**
+   - التعتيم يتأخر عند الاختفاء (~48–56ms) ويخبو بـ`tween` قصير بينما النافذة تتراجع بنابض؛ الدخول بنابض مرن (damping 0.82).
+   - مدة إبقاء الحوار/الورقة أثناء الخروج رُفعت إلى 540/520ms كي يكتمل نابض الخروج (بلا قطع/وميض).
+5. **الودجتات:**
+   - الودجت الرئيسي `karar_widget_today`: 4×5 افتراضيًا (`targetCellWidth=4`, `targetCellHeight=5`, `minHeight=320dp`).
+   - أُضيف `previewLayout` + `initialLayout` لكل الودجتات مع معاينات XML جديدة:
+     `widget_preview_clock/countdown/times/hijri/journey/dailydeeds.xml` (سماء + كشيدة/نصوص/شبكة صلوات/شريط تقدم كما الشكل الحقيقي)، و«اليوم» يستخدم `widget_preview_today.xml`.
+   - معاينة Desktop: `PermissionController.desktop` يعيد `notifications = true` (لا صلاحية إشعارات منفصلة لويندوز هنا).
+6. **الإشعار الحي:** إضافة autoSize لـ`Chronometer` في `notification_live.xml` مع بقاء الخلفية `match_parent` بملء البطاقة وشريط التقدم كصورة متجاوبة.
+
+**التالي:** متابعة run Actions الجديد (commit `f8b748d`) والتأكد من بناء Android/Windows/Web؛ ثم مراجعة أي أخطاء وسم `v1.3.27` عند الاكتمال.
+
+---
+
 ## 🔄 2026-12-17 — 1.3.27: AppFunctions + توحيد طقس نهاري/ليلي + تكيّف DeX/مطويات/تابلت
 
 **هدف الجلسة:** تجهيز 1.3.27 للبناء عبر GitHub Actions والنشر.
