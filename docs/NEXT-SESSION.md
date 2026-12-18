@@ -31,7 +31,10 @@
    - معاينة Desktop: `PermissionController.desktop` يعيد `notifications = true` (لا صلاحية إشعارات منفصلة لويندوز هنا).
 6. **الإشعار الحي:** إضافة autoSize لـ`Chronometer` في `notification_live.xml` مع بقاء الخلفية `match_parent` بملء البطاقة وشريط التقدم كصورة متجاوبة.
 
-**التالي:** متابعة run Actions الجديد (commit `f8b748d`) والتأكد من بناء Android/Windows/Web؛ ثم مراجعة أي أخطاء وسم `v1.3.27` عند الاكتمال.
+7. **CI (commit `edeb091`، run `50207387642`):** Android Release APK = success، Windows Desktop = success، Web PWA = success كاملًا.
+8. **النشر:** دُفع الوسم `v1.3.27` (يُشغّل release.yml على الوسم لنشر GitHub Release + Pages).
+
+**التالي:** متابعة run الوسم `v1.3.27` حتى اكتمال GitHub Release ورفع APK/MSI/ZIP ونشر الصفحات.
 
 ---
 
