@@ -35,8 +35,18 @@
    - **إصلاح خطأ «الصلاة القادمة» في بطاقة الأذان:** `AdhanCardResolver.kt` (جديد) يحسب وقت الصلاة الحالية و«الصلاة القادمة» من نفس الجدول؛ الصلاة الحالية تُطابق بالمعرّف `prayer_id` (مع احتياط بالاسم للمسارات القديمة) و«القادمة» = أول صلاة ظاهرة فعلية بعدها (بلا شروق/غروب/إسفار) — انتهى ظهور الشروق/الغروب أو الصفر أو خطأ نفس اليوم.
    - `AdhanService` يستقبل `EXTRA_PRAYER_ID` (والمعاينة تُمرّر `null`) ويُبقي بطاقة الأذان الاحتياطية بعد إيقاف الخدمة (`keepCardOnStop` + `STOP_FOREGROUND_DETACH`)؛ `PrayerAlarmScheduler`/`PrayerAlarmReceiver` يمرّران المعرّف؛ `PrayerNotifier.showAdhanFallback` يعتمد `AdhanCardResolver`.
    - CI `50484274221` (workflow_dispatch على `b20370b`) نجح: Android Release + Windows + Web PWA.
+   - CI `50486627975` (workflow_dispatch على `079e586`) نجح بالكامل: Build & Release Signed APK + Windows Desktop (MSI & Portable) + Build & Deploy Web PWA.
 
-**التالي:** التحقق من بناء تعديلات التوحيد عبر CI بعد الالتزام والدفع، ثم وسم الإصدار `v1.3.28` ونشره.
+10. **التدقيق النهائي (بندًا بندًا) ونتيجة التحقق (2026-12-19):**
+   - **بوابة الإشعارات:** `NotificationPermissionGate.kt` يفحص `POST_NOTIFICATIONS` (API 33+) و`areNotificationsEnabled()` (الأقدم)؛ `LiveNotificationManager` و`AdhanService` يرفضان أي نشر بلا إذن؛ `SettingsScreen` يعرض المفتاحين `checked = notifGranted && ...` وعند النقر بلا إذن يستدعي `permissions.requestNotifications()` (رفض دائم → `openNotificationSettings()` → إعدادات إشعارات التطبيق)؛ `MainActivity` يطلب الإذن تلقائيًا مرة واحدة ويُجدّد الحالة في `onResume`؛ `SoundTestBridge.showLive` يطلب الإذن عند غيابه.
+   - **نافذة الموقع:** نص إرشادي حرفي في `LocationPermissionDialog.kt` + زر «إلغاء» أسفلها + «إعدادات الجهاز»؛ `PermissionController.requestLocation` يفتح `openAppSettings()` عند الرفض الدائم بعد أن سُئل المستخدم سابقًا، ولا يفتح الإعدادات عند منح الإذن أصلًا؛ رفض نافذة النظام من الواجهة (`openSettingsOnDenial`) يفتح إعدادات التطبيق.
+   - **حركة النوافذ:** `SpringDialog`/`SpringSheet` يعتمدان `graphicsLayer` + تأخير التعتيم عند الاختفاء (48ms/56ms) وبقاء `composing` 540ms/520ms حتى يكتمل نابض الخروج بلا قطع أو وميض، مع احترام «تقليل الحركة».
+   - **الشريط والتقدم ومنع السالب:** `ArcBackground.progressBitmap` يرسم المسار الزجاجي والإطار والتعبئة المقصوصة والهالة، مع `minimumFill = innerH * 0.28f` و`lowFade` عند الصفر (تكاد تختفي وتبقى لمحة)؛ `WidgetCountdownViews.countdownRemoteViews/todayHeroRemoteViews` و`NotificationDesign` و`DailyLiveNotification` تحسب `remainingMillis` و`liveProgress` من نفس `nowWallMs` (تزامن ملّي ثانوي) و`coerceAtLeast(1_000L)`/`coerceIn(0f, 100f)` فلا عدّ سالب؛ `TodayScreen` يستخدم `coerceAtLeast(0L)`.
+   - **الودجت:** `karar_widget_today.xml` افتراضيًا `targetCellWidth=4`/`targetCellHeight=5`؛ `widget_today_hero_compact.xml` و`widget_today_hero.xml` بلا فراغات زائدة مع فصل «باقي على…» عن `Chronometer` بحشوة مرنة؛ بقية الودجتات `targetCellWidth/Height` مناسبة لكل حجم وتعرض كل معلوماتها؛ `WidgetsScreen` معاينات حيّة من `PrayerSchedule.occurrences(-1..+1)` (الباقي والتقدم من نفس الجدول).
+   - **مسار الصلوات والبوصلة:** `PrayerHorizonArc` يرسم الشمس بهالة ثلاثية و12 شعاعًا وقرص متدرّج، والقمر ثلاثي الأبعاد بحلقة ضوئية؛ `ArcBackground.sunMoonArcBitmap` بنفس الوضوح للودجت؛ `ShrinesQiblaScreen` يعرض `SkyBodyCalculator.moonRiseSet` في `MoonHorizonTimeChip` («وقت شروق القمر» بهلال فوق الأفق/سهم صاعد، «وقت غروب القمر» بهلال هابط نحو الأفق/سهم هابط) مع «لا يوجد اليوم» عند غيابهما.
+   - **توحيد المواعيد:** كل «الصلاة القادمة» تمر عبر `PrayerSchedule` (`nextAfter`/`previousBefore`/`nextVisiblePrayerAfter`/`nextInIds` مع استبعاد `sunrise`/`sunset`/`isfar`)؛ `AdhanCardResolver` يطابق الصلاة الحالية بـ`prayer_id` ثم بالاسم احتياطًا ويختار التالية بأول صلاة ظاهرة بعدها؛ `PrayerAppFunctionService.getNextPrayer` يستخدم `liveIds` المفلترة `isPrayer` ثم `nextInIds` ثم `nextVisiblePrayerAfter` ثم الخمس.
+
+**التالي:** إنشاء ودفع الوسم `v1.3.28` ومتابعة تشغيل النشر (GitHub Release + Pages).
 
 ---
 
