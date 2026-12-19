@@ -104,15 +104,15 @@ fun SpringDialog(
         targetValue = if (visible) 1f else 0.88f,
         animationSpec = when {
             reduceMotion -> snap()
-            // دخول: نابض مرن بـ M3 Expressive (ارتداد بسيط محسوس لا مبالغ فيه).
+            // دخول: نابض سائل لطيف بلا ارتداد يربك البطاقة (نفس إيقاع الأوراق).
             visible -> motionSpatialFluid(
-                dampingRatio = KararTokens.Motion.SpatialDamping,
-                stiffness = KararTokens.Motion.SpatialStiffnessDefault
+                dampingRatio = 0.88f,
+                stiffness = 480f
             )
             // خروج أسرع هادئ بلا نطّ.
             else -> motionSpatialFluid(
-                dampingRatio = KararTokens.Motion.SpatialDampingFluid,
-                stiffness = 420f
+                dampingRatio = 0.92f,
+                stiffness = 440f
             )
         },
         label = "spring-dialog-scale"
@@ -122,12 +122,12 @@ fun SpringDialog(
         animationSpec = when {
             reduceMotion -> snap()
             visible -> motionSpatialFluid(
-                dampingRatio = KararTokens.Motion.SpatialDamping,
-                stiffness = KararTokens.Motion.SpatialStiffnessDefault
+                dampingRatio = 0.88f,
+                stiffness = 480f
             )
             else -> motionSpatialFluid(
-                dampingRatio = KararTokens.Motion.SpatialDampingFluid,
-                stiffness = 420f
+                dampingRatio = 0.92f,
+                stiffness = 440f
             )
         },
         label = "spring-dialog-offset"

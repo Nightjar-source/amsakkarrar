@@ -17,13 +17,19 @@ class TickReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_TIME_TICK &&
             action != Intent.ACTION_DATE_CHANGED &&
             action != Intent.ACTION_TIME_CHANGED &&
-            action != Intent.ACTION_TIMEZONE_CHANGED
+            action != Intent.ACTION_TIMEZONE_CHANGED &&
+            action != Intent.ACTION_USER_PRESENT
         ) return
         val appContext = context.applicationContext
-        if (action != Intent.ACTION_TIME_TICK) {
-            runCatching { PrayerAlarmScheduler(appContext).rescheduleAll() }
+        if (action == Intent.ACTION_TIME_TICK) {
+            if (AppDataStore.readWidgetStyle("__live_was_enabled") == "true") {
+                runCatching { LiveNotificationManager.update(appContext) }
+            }
+        } else if (action == Intent.ACTION_USER_PRESENT) {
+            // عند إيقاظ الشاشة/فتح القفل: تحديث الودجت والإشعار الحي فورًا (بلا إعادة جدولة المنبهات).
             runCatching { LiveNotificationManager.update(appContext) }
-        } else if (AppDataStore.readWidgetStyle("__live_was_enabled") == "true") {
+        } else {
+            runCatching { PrayerAlarmScheduler(appContext).rescheduleAll() }
             runCatching { LiveNotificationManager.update(appContext) }
         }
         val pending = goAsync()

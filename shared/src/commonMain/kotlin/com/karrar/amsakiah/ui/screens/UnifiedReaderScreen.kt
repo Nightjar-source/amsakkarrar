@@ -2,6 +2,8 @@ package com.karrar.amsakiah.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -86,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -123,6 +126,7 @@ import com.karrar.amsakiah.ui.theme.LocalKararPalette
  * - النص بخط «أميري» بمحاذاة **Justify** (توزيع الكلمات بالتساوي من اليمين إلى اليسار) — مظهر كتب وصحف منتظم.
  * - «قراءة بلا واجهة» تخفي كل شيء ما عدا نقطة استرجاع في الأسفل.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun UnifiedReaderScreen(
     contentId: Int,
@@ -155,8 +159,10 @@ fun UnifiedReaderScreen(
     var themeId by remember(appState) { mutableStateOf(initialSettings?.readerThemeId ?: "paper") }
     var withDiacritics by remember(appState) { mutableStateOf(initialSettings?.readerWithDiacritics ?: true) }
     var fontIndex by remember(appState) { mutableIntStateOf(initialSettings?.readerFontIndex ?: 0) }
-    // 0: ورقة حقيقية تقلب أفقياً (كتاب)، 1: تمرير مستمر عمودي (افتراضي)
+    // 0: ورقة حقيقية تقلب أفقياً (كتاب)، 1: تمرير مستمر عمودي
+    // الافتراضي تكيّفي: شاشات كبيرة/عريضة/تابلت/مطوية → كتاب بوجهين، هاتف عمودي → تمرير عمودي.
     var readingLayoutMode by remember(appState) { mutableIntStateOf(initialSettings?.readerLayoutMode ?: 1) }
+    var layoutUserPicked by remember { mutableStateOf(false) }
 
     fun setThemeIdPersist(next: String) {
         themeId = next
@@ -171,6 +177,7 @@ fun UnifiedReaderScreen(
         appState?.update { it.copy(readerFontIndex = next) }
     }
     fun setLayoutModePersist(next: Int) {
+        layoutUserPicked = true
         readingLayoutMode = next
         appState?.update { it.copy(readerLayoutMode = next) }
     }
@@ -272,6 +279,13 @@ fun UnifiedReaderScreen(
             // Medium/Expanded (>= 600dp) أو أفقي (Landscape): ورقتان متقابلتان كالكتاب الحقيقي.
             val isLandscapeOrWide = maxWidth >= 600.dp || (maxHeight < 500.dp && maxWidth >= 540.dp)
             val showTwoPages = isLandscapeOrWide && readingLayoutMode == 0
+            // اختيار تلقائي للوضع الافتراضي (كتاب على العريض/التابلت/المطوية، عمودي على الهاتف العمودي)
+            // حتى قبل أن يلمس المستخدم زر التبديل؛ وبعد اختياره اليدوي يحترم اختياره المحفوظ.
+            LaunchedEffect(isLandscapeOrWide) {
+                if (!layoutUserPicked) {
+                    readingLayoutMode = if (isLandscapeOrWide) 0 else 1
+                }
+            }
 
             // سعة الصفحة تتبع مساحة القراءة الفعلية وحجم الخط معًا:
             // تدوير الجهاز/تغيير حجم النافذة (هاتف ← لوحي ← سطح مكتب) أو الضغط على A−/A+
@@ -365,14 +379,27 @@ fun UnifiedReaderScreen(
                         )
                     }
             ) {
+                SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = readingLayoutMode to showTwoPages,
                     transitionSpec = {
                         fadeIn(animationSpec = effectsSpec(reduceMotion)) togetherWith
                             fadeOut(animationSpec = effectsSpec(reduceMotion))
                     },
+                    modifier = Modifier.fillMaxSize(),
                     label = "reader-layout-mode"
                 ) { (mode, twoPages) ->
+                val layoutAnimScope = this
+                val sharedReaderSurface = with(this@SharedTransitionLayout) {
+                    rememberSharedContentState("reader-surface")
+                }
+                Box(
+                    modifier = with(this@SharedTransitionLayout) {
+                        Modifier
+                            .fillMaxSize()
+                            .sharedElement(sharedReaderSurface, layoutAnimScope)
+                    }
+                ) {
                 if (mode == 1) {
                     // وضع التمرير العمودي المستمر (LazyColumn) — تمرير Edge-to-Edge بلا قص عند الحواف
                     LazyColumn(
@@ -426,11 +453,31 @@ fun UnifiedReaderScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    cameraDistance = 16f * density
+                                    cameraDistance = 12f * density
                                     transformOrigin = TransformOrigin(if (pageOffset > 0) 0f else 1f, 0.5f)
-                                    rotationY = -18f * pageOffset.coerceIn(-1f, 1f)
+                                    // تقليب صفحة كتاب حقيقي: دوران حول الكعب + انكماش منظوري خفيف
+                                    rotationY = -46f * pageOffset.coerceIn(-1f, 1f)
                                     val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                                    alpha = 1f - (absOffset * 0.20f)
+                                    val curl = 1f - 0.05f * absOffset
+                                    scaleX = curl
+                                    scaleY = 1f - 0.018f * absOffset
+                                    alpha = 1f - (absOffset * 0.16f)
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
+                                    if (absOffset > 0.004f) {
+                                        val shade = absOffset * 0.55f
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                if (pageOffset > 0f) {
+                                                    listOf(Color.Transparent, Color.Transparent, Color.White.copy(alpha = shade * 0.18f), Color.Black.copy(alpha = shade))
+                                                } else {
+                                                    listOf(Color.Black.copy(alpha = shade), Color.White.copy(alpha = shade * 0.18f), Color.Transparent, Color.Transparent)
+                                                }
+                                            )
+                                        )
+                                    }
                                 },
                             horizontalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
@@ -508,14 +555,35 @@ fun UnifiedReaderScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    cameraDistance = 14f * density
+                                    cameraDistance = 12f * density
                                     transformOrigin = TransformOrigin(if (pageOffset > 0) 0f else 1f, 0.5f)
-                                    rotationY = -24f * pageOffset.coerceIn(-1f, 1f)
+                                    // Page Curl: الورقة تنقلب حول كعب الكتاب بدوران حقيقي مع ظل انحناء
+                                    rotationY = -54f * pageOffset.coerceIn(-1f, 1f)
                                     val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                                    alpha = 1f - (absOffset * 0.25f)
+                                    scaleX = 1f - 0.06f * absOffset
+                                    scaleY = 1f - 0.02f * absOffset
+                                    alpha = 1f - (absOffset * 0.14f)
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
+                                    if (absOffset > 0.004f) {
+                                        val shade = absOffset * 0.58f
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                if (pageOffset > 0f) {
+                                                    listOf(Color.Transparent, Color.Transparent, Color.White.copy(alpha = shade * 0.20f), Color.Black.copy(alpha = shade))
+                                                } else {
+                                                    listOf(Color.Black.copy(alpha = shade), Color.White.copy(alpha = shade * 0.20f), Color.Transparent, Color.Transparent)
+                                                }
+                                            )
+                                        )
+                                    }
                                 }
                         )
                     }
+                }
+                }
                 }
                 }
 

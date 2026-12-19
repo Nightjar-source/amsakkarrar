@@ -29,6 +29,8 @@ interface PermissionController {
 
     fun requestExactAlarm()
     fun requestBatteryExemption()
+    /** فتح شاشة البدء التلقائي (Autostart) على MIUI/HyperOS مع رجوع آمن لإعدادات التطبيق. */
+    fun openAutostartSettings() = openAppSettings()
     fun openAppSettings()
     fun openNotificationSettings()
 }

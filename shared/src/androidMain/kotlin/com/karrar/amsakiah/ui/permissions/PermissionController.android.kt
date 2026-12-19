@@ -173,6 +173,42 @@ private class AndroidPermissionController(private val context: Context) : Permis
         }
     }
 
+    /**
+     * Xiaomi/POCO (MIUI/HyperOS): شاشة «البدء التلقائي» الخاصة بمركز الأمان لا تُفتح بروابط قياسية،
+     * فنجرب مكوّن MIUI الرسمي أولًا ثم إعدادات التطبيق كاحتياط مضمون على كل الأجهزة.
+     */
+    override fun openAutostartSettings() {
+        val launched = runCatching {
+            context.startActivity(
+                Intent().apply {
+                    component = android.content.ComponentName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                    )
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            val launchedOem = runCatching {
+                context.startActivity(
+                    Intent().apply {
+                        component = android.content.ComponentName(
+                            "com.miui.powerkeeper",
+                            "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
+                        )
+                        putExtra("package_name", context.packageName)
+                        putExtra("package_label", "إمساكية كرار")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+                true
+            }.getOrDefault(false)
+            if (!launchedOem) openAppSettings()
+        }
+    }
+
     override fun openNotificationSettings() {
         val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             runCatching {

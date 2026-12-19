@@ -1,10 +1,12 @@
 package com.karrar.amsakiah.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,16 +39,20 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.spatialFluidSpec
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * ورقة سفلية على Spring Motion — full-bleed على كل عائلة أندرويد.
@@ -78,6 +85,14 @@ fun SpringSheet(
     // «تقليل الحركة»: لا انزلاق، والورقة تظهر/تختفي فورًا.
     val reduceMotion = rememberReduceMotion()
     var composing by remember { mutableStateOf(visible) }
+    // سحب الورقة للأسفل بالإصبع: مقاومة مطاطية ثم نابض يعيدها أو يغلقها (بلا ارتداد عنيف).
+    val dragY = remember { Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
+    val dismissThresholdPx = with(LocalDensity.current) { 104.dp.toPx() }
+    val dragBackSpec = spatialFluidSpec<Float>(reduceMotion, dampingRatio = 0.9f, stiffness = 460f)
+    LaunchedEffect(visible) {
+        if (visible) dragY.snapTo(0f)
+    }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) composing = true else {
             // يكفي لإكمال نابض الخروج كاملًا (بلا قطع مبكر = بلا وميض/قفزة).
@@ -108,16 +123,16 @@ fun SpringSheet(
     )
     val sheetOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 420f,
-        // M3 Expressive: دخول بنابض مرن فيه ارتداد طفيف، وخروج أسرع هادئ بلا نطّ.
+        // M3 Expressive: دخول بنابض مائع هادئ بلا ارتداد يقطع الشعور، وخروج أسرع بلا نطّ.
         animationSpec = when {
             reduceMotion -> snap()
             visible -> motionSpatialFluid(
-                dampingRatio = KararTokens.Motion.SpatialDamping,
-                stiffness = KararTokens.Motion.SpatialStiffnessDefault
+                dampingRatio = 0.88f,
+                stiffness = 460f
             )
             else -> motionSpatialFluid(
-                dampingRatio = KararTokens.Motion.SpatialDampingFluid,
-                stiffness = 420f
+                dampingRatio = 0.92f,
+                stiffness = 440f
             )
         },
         label = "spring-sheet-offset"
@@ -157,7 +172,32 @@ fun SpringSheet(
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
                     .heightIn(min = minHeight, max = maxHeight + navBottom)
-                    .graphicsLayer { alpha = sheetAlpha; translationY = sheetOffset }
+                    .graphicsLayer { alpha = sheetAlpha; translationY = sheetOffset + dragY.value }
+                    .pointerInput(visible, dismissible) {
+                        if (!visible || !dismissible) return@pointerInput
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                if (dragAmount > 0f || dragY.value > 0f) {
+                                    change.consume()
+                                    // مقاومة تدريجية بعد 120dp ثم متابعة 1:1 — إحساس ورقة حقيقية.
+                                    val base = dragY.value
+                                    val resisted = if (base > 0f) (base + dragAmount * (0.55f + 0.45f / (1f + base / 320f))).coerceAtLeast(0f)
+                                    else (dragAmount * 0.85f).coerceAtLeast(0f)
+                                    dragScope.launch { dragY.snapTo(resisted) }
+                                }
+                            },
+                            onDragEnd = {
+                                if (dragY.value > dismissThresholdPx) {
+                                    onDismissRequest()
+                                } else {
+                                    dragScope.launch { dragY.animateTo(0f, dragBackSpec) }
+                                }
+                            },
+                            onDragCancel = {
+                                dragScope.launch { dragY.animateTo(0f, dragBackSpec) }
+                            }
+                        )
+                    }
                     .shadow(22.dp, containerShape)
                     .clip(containerShape)
                     .background(surface)

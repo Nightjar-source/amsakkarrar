@@ -594,3 +594,4 @@ shared/src/commonMain/kotlin/com/karrar/amsakiah/
 - [ ] إنشاء GitHub Release ورفع APK.
 - [ ] إرسال APK + الرابطين إلى تلغرام «خاص».
 - [ ] تحديث سجل التقدم.
+| 2026-12-19 | v1.3.29 — المرحلة 1+2+3+4+5 | ترقية Kotlin 2.5.0/activity 1.13.1 وتوثيق الحزم والمهارات؛ سحب الورقة بمقاومة ونابض + تلطيف ارتداد SpringSheet/SpringDialog؛ SharedTransitionLayout/sharedElement + Page Curl للقارئ وافتراضي تكيّفي (كتاب للعريض/عمودي للهاتف)؛ JinanGlyphs لكل باب/قيمة/شهر؛ USER_PRESENT + إرشاد Autostart لـXiaomi/POCO | تجميع محلي + CI release.yml | قيد الرفع |

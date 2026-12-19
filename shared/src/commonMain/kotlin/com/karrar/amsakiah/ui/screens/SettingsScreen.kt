@@ -548,6 +548,17 @@ fun SettingsScreen(
                 }
                 PermissionRow("المنبهات الدقيقة", permissions.status.exactAlarm) { permissions.requestExactAlarm() }
                 PermissionRow("استثناء البطارية", permissions.status.batteryOptimized) { permissions.requestBatteryExemption() }
+                // إرشاد Xiaomi/POCO (MIUI/HyperOS): البدء التلقائي + استثناء البطارية لإشعار الأذان بعد الإغلاق
+                GlassCard(modifier = Modifier.fillMaxWidth(), corner = 16.dp, contentPadding = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Xiaomi / POCO (MIUI / HyperOS): فعّل «البدء التلقائي» و«بلا قيود على البطارية» حتى يعمل الأذان والإشعار بعد إغلاق التطبيق وإعادة التشغيل.",
+                            color = KararColors.TextMuted,
+                            fontSize = 11.sp
+                        )
+                        SmallAction("فتح إعدادات البدء التلقائي") { permissions.openAutostartSettings() }
+                    }
+                }
                 Box(
                     Modifier
                         .fillMaxWidth()

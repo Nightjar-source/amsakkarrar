@@ -331,7 +331,7 @@ private fun PartHeader(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // خط شعري ذهبي + تشكيل ديني + العنوان بخط كوفي ريم — ثلاثية «باب كتاب».
+        // خط شعري ذهبي + أيقونة الباب المخصّصة + العنوان بخط كوفي ريم — ثلاثية «باب كتاب».
         Box(
             Modifier
                 .width(22.dp)
@@ -340,6 +340,13 @@ private fun PartHeader(
                 .background(KararColors.Gold)
         )
         Spacer(Modifier.width(10.dp))
+        Icon(
+            imageVector = com.karrar.amsakiah.ui.theme.JinanGlyphs.icon(title),
+            contentDescription = null,
+            tint = KararColors.Gold,
+            modifier = Modifier.size(19.dp)
+        )
+        Spacer(Modifier.width(8.dp))
         Text(
             text = title,
             color = KararColors.Gold,
@@ -396,11 +403,11 @@ private fun ChapterHeader(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(KararColors.Gold)
+        Icon(
+            imageVector = com.karrar.amsakiah.ui.theme.JinanGlyphs.icon(title),
+            contentDescription = null,
+            tint = KararColors.Gold,
+            modifier = Modifier.size(18.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -457,11 +464,11 @@ private fun SectionHeader(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "۞",
-            color = KararColors.Gold,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black
+        Icon(
+            imageVector = com.karrar.amsakiah.ui.theme.JinanGlyphs.icon(title),
+            contentDescription = null,
+            tint = KararColors.Gold,
+            modifier = Modifier.size(19.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(
