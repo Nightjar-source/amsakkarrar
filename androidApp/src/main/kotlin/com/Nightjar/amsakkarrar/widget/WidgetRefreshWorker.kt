@@ -210,13 +210,35 @@ class WidgetRefreshWorker(
         }
 
         /**
-         * مهلة شبكة الأمان بعد الحد. ‎1.2 ثانية‎ تعني أنه في أسوأ الحالات
-         * (فشل الإنذار الدقيق) لا تتجاوز النافذة السالبة ~ثانية واحدة بدل دقائق.
+         * جدولة مزامنة خفيفة لشريط التقدم ليتحرك تدريجيًا متزامنًا مع العد التنازلي
+         * (نسبة 1% لكل خطوة بحد أدنى دقيقتين وأقصى 10 دقائق حفاظًا على البطارية).
          */
-        private const val BOUNDARY_FALLBACK_SLACK = 1_200L
+        fun scheduleProgressSync(
+            context: Context,
+            periodMillis: Long,
+            remainingMillis: Long
+        ) {
+            val appContext = context.applicationContext
+            if (!hasCountdownDisplay(appContext)) {
+                runCatching { WidgetBoundaryAlarm.cancelProgress(appContext) }
+                return
+            }
+            val stepMs = (periodMillis / 100L).coerceIn(120_000L, 600_000L)
+            // إذا كان موعد الصلاة أقرب من الخطوة القادمة نترك إنذار الحدّ الدقيق يتولّى الأمر.
+            if (stepMs >= remainingMillis - 20_000L) {
+                runCatching { WidgetBoundaryAlarm.cancelProgress(appContext) }
+                return
+            }
+            runCatching { WidgetBoundaryAlarm.scheduleProgress(appContext, stepMs) }
+        }
+
+        /**
+         * مهلة شبكة الأمان بعد الحد. ‎0.8 ثانية‎ لتقليل نافذة السالب عند تعذّر الإنذار الدقيق.
+         */
+        private const val BOUNDARY_FALLBACK_SLACK = 800L
 
         /** نفس المهلة حين لا توفّر دقّة — هنا تكون الشبكة هي المسار الأساسي. */
-        private const val BOUNDARY_FALLBACK_SLACK_SOFT = 600L
+        private const val BOUNDARY_FALLBACK_SLACK_SOFT = 400L
 
         /** مهلة شبكة الأمان بعد تحوّل اللون (هنا لا يوجد عدّاد يعرض السالب). */
         private const val SKY_FALLBACK_SLACK = 2_000L

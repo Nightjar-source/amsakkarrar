@@ -11,8 +11,10 @@
     android:layoutDirection="rtl"
     android:gravity="center"
     android:orientation="vertical"
-    android:paddingStart="4dp"
-    android:paddingEnd="4dp">
+    android:paddingStart="8dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="4dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -72,14 +74,15 @@
             android:id="@+id/widget_hero_date"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:gravity="start"
+            android:gravity="end"
             android:maxLines="1"
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:text="السبت 7-3-2026 • كربلاء"
             android:textColor="#E2E8F0"
-            android:textSize="8sp"
+            android:textSize="8.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -117,49 +120,58 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp"
         android:baselineAligned="false"
-        android:gravity="start|center_vertical"
-        android:orientation="horizontal">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp">
 
         <TextView
             android:id="@+id/widget_hero_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="14dp"
             android:background="@drawable/widget_label_pill"
             android:maxLines="1"
-            android:paddingStart="10dp"
-            android:paddingTop="1dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="1dp"
+            android:paddingStart="12dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="3dp"
             android:text="باقي على الفجر"
             android:textColor="#FFFFD700"
-            android:textSize="8sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <Chronometer
             android:id="@+id/widget_hero_chrono"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
             android:layoutDirection="ltr"
-            android:gravity="start"
+            android:gravity="end"
             android:includeFontPadding="false"
+            android:maxLines="1"
             android:shadowColor="#66FFD700"
             android:shadowDx="0"
             android:shadowDy="0"
             android:shadowRadius="8"
             android:textColor="#FFFFD700"
-            android:textSize="22sp"
+            android:textSize="26sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- شريط تقدم بيضوي متناسب (16dp) — صورة مرسومة بتدرج المرجع (WidgetProgressStrip) -->
+    <!-- شريط تقدم بيضوي متناسب (18dp) — صورة مرسومة بتدرج المرجع (WidgetProgressStrip) -->
     <ImageView
         android:id="@+id/widget_hero_progress"
         android:layout_width="match_parent"
-        android:layout_height="16dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="18dp"
+        android:layout_marginTop="6dp"
         android:contentDescription="@null"
         android:scaleType="fitXY" />
 

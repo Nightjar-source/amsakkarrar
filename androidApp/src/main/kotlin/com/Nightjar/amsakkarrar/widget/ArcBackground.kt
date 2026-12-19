@@ -2,6 +2,7 @@ package com.Nightjar.amsakkarrar.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -181,23 +182,22 @@ object ArcBackground {
     }
 
     /**
-     * شريط التقدم البيضوي (Pill) — يُرسَم كصورة، لأن `ProgressBar`/`layer-list`
+     * شريط التقدم البيضوي المصقول (Pill) — يُرسَم كصورة، لأن `ProgressBar`/`layer-list`
      * غير موثوقَين على Samsung One UI (يظهران كـ«حبة داكنة مصمتة» بلا تدرّج
      * ولا تعبئة مرئية).
      *
-     * يطابق `widgetsnotifications.html` حرفيًا:
-     * - المسار (Track): شكل بيضوي كامل — مصمت `#66000000` مع إطار رفيع `#14FFFFFF`
-     *   (نفس `rgba(255,255,255,0.08)` في المرجع).
-     * - التعبئة (Fill): تدرّج أفقي — نهارًا `#FFE066→#FF9F1C→#E71D36` (grad-day)،
-     *   وليلًا `#80A1D4→#C0D6DF→#F2F5EA` (grad-night) — بنفس الترتيب والنسب.
-     * - نهاية مستديرة كاملة (نصف قطر = نصف الارتفاع) لكلٍّ من المسار والتعبئة.
-     * - هالة ضوئية خفيفة خلف التعبئة (مقابل `box-shadow … 0.6` في المرجع) ولمعة
-     *   علوية ثابتة داخل التعبئة (مقابل الزجاج/shimmer) — بلا أي حركة.
+     * التصميم المصقول:
+     * - هامش رأسي داخلي (~10%) للهالة والحدود كي لا تُقصّ الحواف عند `fitXY`.
+     * - المسار (Track): حبة بيضوية كاملة بتدرّج زجاجي داكن + ظل داخلي علوي
+     *   + لمعة سفلية خفيفة + إطار رفيع `#3DFFFFFF` — حواف ناعمة anti-aliased.
+     * - التعبئة (Fill): تبدأ من اليمين في RTL وتزداد مع مرور الفترة، بتدرّج
+     *   نهاري ذهبي / ليلي أزرق، مقصوصة داخل شكل المسار فتطابق انحناءه تمامًا.
+     * - عند 0% تبقى «بقية» بيضوية صغيرة (لا تختفي كليًا) ثم تتمدد حتى 100%.
+     * - لمعة علوية + ظل سفلي خفيف داخل التعبئة + هالة ناعمة حولها (بلا حركة).
      *
      * @param percent قيمة 0..100 (تُقصّ دائمًا داخل المدى).
-     * @param widthPx العرض بالبكسل — يُمدَّد عبر `fitXY` على `match_parent`،
-     *   فيكفي رسم بنسبة عريضة دون القلق من العرض الدقيق للبطاقة.
-     * @param heightPx الارتفاع بالبكسل؛ نصفه = نصف قطر الطرفين.
+     * @param widthPx العرض بالبكسل — يُمدَّد عبر `fitXY` على `match_parent`.
+     * @param heightPx الارتفاع بالبكسل (ارتفاع الصورة الكامل بما فيه الهامش).
      */
     fun progressBitmap(
         isDay: Boolean,
@@ -207,125 +207,184 @@ object ArcBackground {
         fillFromEnd: Boolean = true
     ): Bitmap {
         val w = widthPx.coerceIn(64, 2048)
-        val h = heightPx.coerceIn(8, 256)
+        val h = heightPx.coerceIn(12, 256)
         val wF = w.toFloat()
         val hF = h.toFloat()
-        val radius = hF / 2f
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
 
-        // 1) المسار (Track) — مصمت داكن شبه شفاف كما في المرجع
+        // هامش رأسي يترك مساحة للهالة والحدود دون قصّها داخل صورة البتmaps.
+        val marginY = (hF * 0.10f).coerceAtLeast(1f)
+        val trackTop = marginY
+        val trackBottom = hF - marginY
+        val trackH = (trackBottom - trackTop).coerceAtLeast(4f)
+        val radius = trackH / 2f
+        val trackRect = RectF(0f, trackTop, wF, trackBottom)
+        val trackPath = Path().apply {
+            addRoundRect(trackRect, radius, radius, Path.Direction.CW)
+        }
+
+        // 1) المسار — حبة زجاجية داكنة بتدرّج رأسي خفيف
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = 0x66000000.toInt()
-        }
-        val trackPath = Path().apply {
-            addRoundRect(RectF(0f, 0f, wF, hF), radius, radius, Path.Direction.CW)
-        }
-        canvas.drawPath(trackPath, trackPaint)
-
-        // ظل داخلي علوي خفيف — box-shadow: inset 0 3px 8px rgba(0,0,0,0.7) في المرجع
-        canvas.save()
-        canvas.clipPath(trackPath)
-        val insetShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
             shader = LinearGradient(
-                0f, 0f, 0f, hF * 0.55f,
-                intArrayOf(0x90000000.toInt(), 0x00000000),
+                0f, trackTop, 0f, trackBottom,
+                intArrayOf(0x800B1220.toInt(), 0x52070B14.toInt()),
                 null,
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawRect(0f, 0f, wF, hF, insetShadow)
+        canvas.drawPath(trackPath, trackPaint)
+
+        // ظل داخلي علوي + لمعة سفلية خفيفة (مقصوصة على شكل المسار)
+        canvas.save()
+        canvas.clipPath(trackPath)
+        val innerShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+            shader = LinearGradient(
+                0f, trackTop, 0f, trackTop + trackH * 0.58f,
+                intArrayOf(0x7A000000.toInt(), 0x00000000),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(trackRect, innerShadow)
+        val bottomSheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+            shader = LinearGradient(
+                0f, trackTop + trackH * 0.55f, 0f, trackBottom,
+                intArrayOf(0x00000000, 0x1FFFFFFF),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(trackRect, bottomSheen)
         canvas.restore()
 
-        // إطار رفيع شفاف (1px تقريبًا) فوق المسار
-        val strokeWidth = max(1f, hF * 0.05f)
+        // إطار رفيع شفاف — يعطي حافة زجاجية مصقولة
+        val strokeWidth = max(1f, trackH * 0.055f)
         val halfStroke = strokeWidth / 2f
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = 0x14FFFFFF.toInt()
+            color = 0x3DFFFFFF.toInt()
             this.strokeWidth = strokeWidth
+            isDither = true
         }
         canvas.drawRoundRect(
-            RectF(halfStroke, halfStroke, wF - halfStroke, hF - halfStroke),
+            RectF(halfStroke, trackTop + halfStroke, wF - halfStroke, trackBottom - halfStroke),
             max(0f, radius - halfStroke),
             max(0f, radius - halfStroke),
             strokePaint
         )
 
-        // 2) التعبئة (Fill) — التدرّج حسب الفترة (نهار/ليل) بنفس نسب المرجع.
-        //    fillFromEnd=true هو الافتراضي لأن كل استخداماتنا داخل RTL: تبدأ
-        //    التعبئة من اليمين (النهاية) وتنمو نحو اليسار، وتدرّجها يبدأ من
-        //    طرفها الأيمن — فتتطابق Notification والودجت بالاتجاه نفسه تمامًا.
+        // 2) التعبئة — تُرسم فوق المسار ومقصوصة على شكل المسار الداخلي.
+        // fillFromEnd=true هو الافتراضي لأن كل استخداماتنا داخل RTL: تبدأ
+        // التعبئة من اليمين (بداية الفترة) وتنمو نحو اليسار مع مرور الوقت.
         val pct = (percent / 100f).coerceIn(0f, 1f)
-        if (pct >= 0f) {
-            // لا تدَع التعبئة تتقلص لأقل من قطر الحبة عند البداية أو نسب ضئيلة (0..8%)
-            val fillW = (wF * pct).coerceAtLeast(min(hF * 0.9f, wF)).coerceAtMost(wF)
-            val fillStart = if (fillFromEnd) wF - fillW else 0f
-            val fillEnd = fillStart + fillW
-            val fillR = min(radius, fillW / 2f)
-            // تدرج شريط التقدم:
-            // في النهار: تدرج الشمس الذهبي الدافئ الموحد والمتناسق مع خطوط وأرقام التطبيق والودجت
-            // تدرج متصل بين درجات الذهب والكهرمان دون أي لون أحمر
-            val fillColors = if (isDay) {
-                if (fillFromEnd) {
-                    intArrayOf(0xFFFFB300.toInt(), 0xFFFFCA28.toInt(), 0xFFFFE082.toInt())
-                } else {
-                    intArrayOf(0xFFFFE082.toInt(), 0xFFFFCA28.toInt(), 0xFFFFB300.toInt())
-                }
-            } else {
-                if (fillFromEnd) {
-                    intArrayOf(0xFF7986CB.toInt(), 0xFF9FA8DA.toInt(), 0xFFC5CAE9.toInt())
-                } else {
-                    intArrayOf(0xFFC5CAE9.toInt(), 0xFF9FA8DA.toInt(), 0xFF7986CB.toInt())
-                }
-            }
-            val glowColor = if (isDay) 0x33FFB300.toInt() else 0x3380A1D4.toInt()
-
-            // هالة خفيفة تحيط بالتعبئة (بدل box-shadow — RemoteViews لا ترسم ظلال)
-            val glowExpand = hF * 0.16f
-            val glowHalf = glowExpand * 0.5f
-            val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = glowColor
-            }
-            canvas.drawRoundRect(
-                RectF(fillStart - glowHalf, -glowHalf, fillEnd + glowHalf, hF + glowHalf),
-                fillR + glowHalf,
-                fillR + glowHalf,
-                glowPaint
-            )
-
-            // جسم التعبئة — تدرّج أفقي ينتهي عند نهاية التعبئة نفسها (كما في CSS)
-            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                isDither = true
-                shader = LinearGradient(
-                    fillStart, 0f, fillEnd, 0f,
-                    fillColors,
-                    floatArrayOf(0f, 0.5f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-            }
-            val fillPath = Path().apply {
-                addRoundRect(RectF(fillStart, 0f, fillEnd, hF), fillR, fillR, Path.Direction.CW)
-            }
-            canvas.drawPath(fillPath, fillPaint)
-
-            // لمعة علوية ثابتة داخل التعبئة (زجاج) — مقصوصة على شكل التعبئة
-            canvas.save()
-            canvas.clipPath(fillPath)
-            val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, 0f, hF * 0.45f,
-                    intArrayOf(0x4DFFFFFF.toInt(), 0x00FFFFFF),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRect(fillStart, 0f, fillEnd, hF * 0.45f, sheenPaint)
-            canvas.restore()
+        val innerInset = strokeWidth + trackH * 0.03f
+        val innerRect = RectF(
+            innerInset,
+            trackTop + innerInset,
+            wF - innerInset,
+            trackBottom - innerInset
+        )
+        if (innerRect.width() <= 0f || innerRect.height() <= 0f) return out
+        val innerH = innerRect.height()
+        val innerR = innerH / 2f
+        val innerPath = Path().apply {
+            addRoundRect(innerRect, innerR, innerR, Path.Direction.CW)
         }
+
+        // «بقية» صغيرة جدًا عند الصفر (تكاد تختفي وتبقى لمحة بيضوية رقيقة فقط)
+        val minimumFill = (innerH * 0.28f).coerceAtMost(innerRect.width())
+        val fillW = (innerRect.width() * pct).coerceAtLeast(minimumFill).coerceAtMost(innerRect.width())
+        val fillStart = if (fillFromEnd) innerRect.right - fillW else innerRect.left
+        val fillEnd = fillStart + fillW
+        val fillR = min(innerR, fillW / 2f)
+        // نخفّف الهالة والوضوح قليلًا عند النسب الضئيلة جدًا (<5%) حتى لا تبدو ككرة ضخمة عند الصفر
+        val lowFade = (0.35f + (pct / 0.05f).coerceIn(0f, 1f) * 0.65f)
+
+        // هالة ناعمة خلف التعبئة (بدل box-shadow — تُقصّ داخل حدود المسار)
+        val glowPad = (trackH * 0.11f).coerceAtLeast(1.2f)
+        val glowBaseAlpha = (0x55 * lowFade).toInt().coerceIn(0, 0x55)
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = if (isDay) {
+                android.graphics.Color.argb(glowBaseAlpha, 0xFF, 0xC1, 0x07)
+            } else {
+                android.graphics.Color.argb(glowBaseAlpha, 0x80, 0xA1, 0xD4)
+            }
+            maskFilter = BlurMaskFilter(glowPad + 0.5f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.save()
+        canvas.clipPath(trackPath)
+        canvas.drawRoundRect(
+            RectF(fillStart - glowPad, trackTop + 0.6f, fillEnd + glowPad, trackBottom - 0.6f),
+            fillR + glowPad,
+            fillR + glowPad,
+            glowPaint
+        )
+        canvas.restore()
+
+        // تدرّج التعبئة — نهارًا ذهبي دافئ، وليلًا أزرق هادئ
+        val fillColors = if (isDay) {
+            if (fillFromEnd) {
+                intArrayOf(0xFFFFB300.toInt(), 0xFFFFCA28.toInt(), 0xFFFFE082.toInt())
+            } else {
+                intArrayOf(0xFFFFE082.toInt(), 0xFFFFCA28.toInt(), 0xFFFFB300.toInt())
+            }
+        } else {
+            if (fillFromEnd) {
+                intArrayOf(0xFF7986CB.toInt(), 0xFF9FA8DA.toInt(), 0xFFC5CAE9.toInt())
+            } else {
+                intArrayOf(0xFFC5CAE9.toInt(), 0xFF9FA8DA.toInt(), 0xFF7986CB.toInt())
+            }
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            isDither = true
+            shader = LinearGradient(
+                fillStart, 0f, fillEnd, 0f,
+                fillColors,
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        val fillRect = RectF(fillStart, innerRect.top, fillEnd, innerRect.bottom)
+        val fillPath = Path().apply {
+            addRoundRect(fillRect, fillR, fillR, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(innerPath)
+        canvas.drawPath(fillPath, fillPaint)
+
+        // ظل سفلي خفيف + لمعة علوية زجاجية داخل التعبئة
+        canvas.save()
+        canvas.clipPath(fillPath)
+        val depthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+            shader = LinearGradient(
+                0f, innerRect.top, 0f, innerRect.bottom,
+                intArrayOf(0x00000000, 0x00000000, 0x26000000.toInt()),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(innerRect, depthPaint)
+        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+            shader = LinearGradient(
+                0f, innerRect.top, 0f, innerRect.top + innerH * 0.52f,
+                intArrayOf(0x59FFFFFF, 0x14FFFFFF, 0x00FFFFFF),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(innerRect, sheenPaint)
+        canvas.restore()
+        canvas.restore()
+
         return out
     }
 
@@ -718,19 +777,22 @@ object ArcBackground {
         val nightBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x16000000 }
         canvas.drawRect(0f, horizonY, wF, hF, nightBg)
 
-        // 2) المنحنى الجيبي لمسار الشمس والصلوات
+        // 2) المنحنى الجيبي لمسار الشمس والصلوات (مسافة واضحة تفصله عن القمر يمينًا)
         val nowHour = nowSeconds / 3600.0
         val dayLen = (sunsetHour - sunriseHour).coerceAtLeast(1.0)
         val dayFrac = ((nowHour - sunriseHour) / dayLen).coerceIn(0.0, 1.0).toFloat()
+        val arcLeft = wF * 0.05f
+        val arcSpan = wF * 0.69f
+        val arcAmp = hF * 0.35f
 
         val inactivePath = Path()
         val activePath = Path()
         val steps = 60
         for (i in 0..steps) {
             val t = i / steps.toFloat()
-            val x = wF * 0.05f + t * wF * 0.74f
+            val x = arcLeft + t * arcSpan
             val wave = kotlin.math.cos((t - 0.5f) * 1.45f * kotlin.math.PI).toFloat()
-            val y = horizonY - wave * (hF * 0.36f)
+            val y = horizonY - wave * arcAmp
             if (i == 0) inactivePath.moveTo(x, y) else inactivePath.lineTo(x, y)
             if (t >= 0.16f && t <= 0.84f) {
                 if (activePath.isEmpty) activePath.moveTo(x, y) else activePath.lineTo(x, y)
@@ -741,16 +803,25 @@ object ArcBackground {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 3f
-                color = 0x44FFFFFF
+                color = 0x55FFFFFF
             }
         )
         canvas.drawPath(
             activePath,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 4.5f
+                strokeWidth = 4.8f
                 strokeCap = Paint.Cap.ROUND
                 color = 0xFFFFC107.toInt()
+            }
+        )
+
+        // خط أفق خفيف جداً يبرز موقع الشمس والقمر فوق الأفق أو تحته
+        canvas.drawLine(
+            0f, horizonY, wF, horizonY,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x28FFFFFF
+                strokeWidth = 1.5f
             }
         )
 
@@ -762,48 +833,100 @@ object ArcBackground {
                 textSize = hF * 0.11f
                 textAlign = Paint.Align.CENTER
                 isFakeBoldText = true
+                setShadowLayer(4f, 0f, 1f, 0xCC000000.toInt())
             }
             val nextLabelPaint = Paint(labelPaint).apply {
                 color = 0xFFFFD700.toInt()
             }
             shown.forEachIndexed { idx, entry ->
                 val t = if (shown.size == 1) 0.5f else idx.toFloat() / (shown.size - 1).toFloat()
-                val x = wF * 0.07f + t * wF * 0.70f
+                val x = arcLeft + wF * 0.02f + t * (arcSpan - wF * 0.04f)
                 val wave = kotlin.math.cos((t - 0.5f) * 1.45f * kotlin.math.PI).toFloat()
-                val y = horizonY - wave * (hF * 0.36f)
-                val dotColor = if (entry.isNext) 0xFFFFD700.toInt() else 0xCCF8FAFC.toInt()
-                canvas.drawCircle(x, y, if (entry.isNext) 5.5f else 3.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotColor })
+                val y = horizonY - wave * arcAmp
+                val dotColor = if (entry.isNext) 0xFFFFD700.toInt() else 0xE6F8FAFC.toInt()
+                canvas.drawCircle(x, y, if (entry.isNext) 5.8f else 4.0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotColor })
                 val shortTime = entry.time.replace(" صباحاً", "").replace(" مساءً", "").replace(" ص", "").replace(" م", "")
-                val textY = if (y < horizonY) y - 10f else y + hF * 0.14f
-                canvas.drawText(shortTime, x, textY.coerceIn(14f, hF - 4f), if (entry.isNext) nextLabelPaint else labelPaint)
+                val textY = if (y < horizonY) y - 10f else y + hF * 0.15f
+                canvas.drawText(shortTime, x, textY.coerceIn(15f, hF - 4f), if (entry.isNext) nextLabelPaint else labelPaint)
             }
         }
 
-        // نقطة الشمس المتوهجة على المسار
+        // الشمس الواضحة المتوهّجة بأشعتها على المسار (هالة ثلاثية + 12 شعاعاً + قرص متدرّج ساطع)
         val sunT = 0.16f + dayFrac * (0.84f - 0.16f)
-        val sunX = wF * 0.05f + sunT * wF * 0.74f
+        val sunX = arcLeft + sunT * arcSpan
         val sunWave = kotlin.math.cos((sunT - 0.5f) * 1.45f * kotlin.math.PI).toFloat()
-        val sunY = horizonY - sunWave * (hF * 0.36f)
-        canvas.drawCircle(sunX, sunY, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44FFD54F })
-        canvas.drawCircle(sunX, sunY, 7.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFCA28.toInt() })
+        val sunY = horizonY - sunWave * arcAmp
+        val sunR = (hF * 0.088f).coerceIn(10f, 16f)
+        // هالة خارجية ناعمة
+        canvas.drawCircle(
+            sunX, sunY, sunR * 2.35f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    sunX, sunY, sunR * 2.35f,
+                    intArrayOf(0x66FFE082, 0x33FFA000, 0x00000000),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        // 12 شعاعاً متبادل الطول
+        val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        for (deg in 0 until 360 step 30) {
+            val rad = deg * kotlin.math.PI / 180.0
+            val longRay = deg % 90 == 0
+            val dx = kotlin.math.sin(rad).toFloat()
+            val dy = kotlin.math.cos(rad).toFloat()
+            rayPaint.strokeWidth = if (longRay) 2.8f else 2.0f
+            rayPaint.color = if (longRay) 0xF0FFF59D.toInt() else 0xC0FFD54F.toInt()
+            canvas.drawLine(
+                sunX + dx * sunR * 1.18f,
+                sunY - dy * sunR * 1.18f,
+                sunX + dx * sunR * (if (longRay) 1.78f else 1.50f),
+                sunY - dy * sunR * (if (longRay) 1.78f else 1.50f),
+                rayPaint
+            )
+        }
+        // قرص الشمس المتدرّج (أبيض ساطع ← ذهبي ← كهرماني)
+        canvas.drawCircle(
+            sunX, sunY, sunR,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    sunX - sunR * 0.25f, sunY - sunR * 0.25f, sunR * 1.15f,
+                    intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFF59D.toInt(), 0xFFFFCA28.toInt(), 0xFFF57C00.toInt()),
+                    floatArrayOf(0f, 0.35f, 0.72f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        canvas.drawCircle(
+            sunX, sunY, sunR,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.4f
+                color = 0xAAFFFDE7.toInt()
+            }
+        )
 
-        // 3) القمر الواقعي ثلاثي الأبعاد (Earthshine أزرق + بحار القمر + حد ظل ناعم متدرّج)
-        val moonR = hF * 0.25f
-        val moonCx = wF - moonR - 12f
-        val moonCy = hF * 0.44f
+        // 3) القمر الواقعي الواضح ثلاثي الأبعاد (Earthshine أزرق + بحار القمر + حافة مضيئة جليّة)
+        val moonR = hF * 0.27f
+        val moonCx = wF - moonR - 14f
+        val moonCy = hF * 0.45f
         val geom = com.karrar.amsakiah.core.astronomy.moonGeometry(hijriDay, 1f)
         val k = geom.illuminationRatio
 
-        // هالة خارجية ناعمة
+        // هالة خارجية واضحة حول القمر
         canvas.drawCircle(
             moonCx,
             moonCy,
-            moonR * 1.55f,
+            moonR * 1.7f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    moonCx, moonCy, moonR * 1.55f,
-                    intArrayOf(0x30DCE6FA, 0x00000000),
-                    null,
+                    moonCx, moonCy, moonR * 1.7f,
+                    intArrayOf(0x55E2ECFF, 0x2293C5FD, 0x00000000),
+                    floatArrayOf(0f, 0.55f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
@@ -900,6 +1023,18 @@ object ArcBackground {
             }
         )
         canvas.restore()
+
+        // حافة ضوئية رفيعة حول القمر لتعزيز وضوحه على الخلفيات النهارية والليلية
+        canvas.drawCircle(
+            moonCx,
+            moonCy,
+            moonR,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.8f
+                color = 0x55FFFFFF
+            }
+        )
 
         return out
     }

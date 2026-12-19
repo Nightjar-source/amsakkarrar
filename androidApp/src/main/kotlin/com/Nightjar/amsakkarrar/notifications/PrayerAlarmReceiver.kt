@@ -52,10 +52,19 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 AppDataStore.writeDismissedUntil(0L)
                 fromLeadAlarm = true
             }
+            ACTION_LIVE_BOUNDARY -> if (notifAllowed) {
+                // حلول وقت الصلاة نفسه عندما لا يُشغّل الأذان (أو الصلاة غير مختارة له):
+                // تحديث صامت فوري للإشعار الحي إلى الصلاة التالية/إخفائه حسب نافذة الظهور.
+                AppDataStore.writeDismissedUntil(0L)
+                suppressLiveAlert = true
+            }
         }
 
-        // إعادة جدولة الأذان ونافذة الإشعار الحي التالية تلقائيًا للعمل المتواصل أوفلاين.
-        if (intent.action == ACTION_ADHAN || intent.action == ACTION_LIVE_LEAD) {
+        // إعادة جدولة الأذان ونافذة/حد الإشعار الحي التالية تلقائيًا للعمل المتواصل أوفلاين.
+        if (intent.action == ACTION_ADHAN ||
+            intent.action == ACTION_LIVE_LEAD ||
+            intent.action == ACTION_LIVE_BOUNDARY
+        ) {
             runCatching { PrayerAlarmScheduler(context).rescheduleAll() }
         }
         runCatching {
@@ -77,6 +86,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_ADHAN = "com.Nightjar.amsakkarrar.ADHAN"
         const val ACTION_LIVE_LEAD = "com.Nightjar.amsakkarrar.LIVE_LEAD"
+        const val ACTION_LIVE_BOUNDARY = "com.Nightjar.amsakkarrar.LIVE_BOUNDARY"
         const val EXTRA_PRAYER = "prayer_label"
         const val EXTRA_PRAYER_ID = "prayer_id"
         const val EXTRA_SOUND = "sound"

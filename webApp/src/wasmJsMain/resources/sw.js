@@ -1,7 +1,7 @@
-// v9 (2026-12-17): إصدار 1.3.27 — كاش جديد بالكامل حتى لا تبقى موارد v8 القديمة.
+// v10 (2026-12-19): إصدار 1.3.28 — كاش جديد بالكامل حتى لا تبقى موارد v9 القديمة.
 // الكاش-الأول على `.wasm` كان يُبقي الملف القديم (شاشة بيضاء) للأبد.
-const CACHE = 'amsakiah-karar-v9';
-const APP_VERSION = '1.3.27';
+const CACHE = 'amsakiah-karar-v10';
+const APP_VERSION = '1.3.28';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

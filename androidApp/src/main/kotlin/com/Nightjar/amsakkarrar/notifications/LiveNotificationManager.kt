@@ -141,7 +141,12 @@ object LiveNotificationManager {
         val appContext = context.applicationContext
         val now = System.currentTimeMillis()
         val until = runCatching {
-            val remainingMs = PrayerSnapshotLoader.load(appContext).remainingSeconds * 1000L
+            val snap = PrayerSnapshotLoader.load(appContext)
+            val remainingMs = if (snap.nextTargetEpochMs > now) {
+                snap.nextTargetEpochMs - now
+            } else {
+                snap.remainingMillis
+            }
             now + remainingMs.coerceIn(60_000L, 24 * 60 * 60 * 1000L)
         }.getOrDefault(now + 60 * 60 * 1000L)
         AppDataStore.writeDismissedUntil(until)

@@ -9,12 +9,38 @@ import com.karrar.amsakiah.core.state.PrayerMeta
 import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
 private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
+
+/**
+ * تقريب وقت الصلاة إلى الدقيقة كما يعرضه `formatHourOfDay` تمامًا
+ * (مع ترحيل 60→الساعة التالية، و24→الساعة صفر من اليوم التالي) —
+ * يُستخدم في اللقطة والمنبهات معًا كي يقع الأذان/الإشعار في نفس اللحظة المعروضة حرفيًا.
+ */
+internal fun roundedPrayerEpochMs(date: LocalDate, raw: Double, zone: TimeZone): Long {
+    val local = ((raw % 24.0) + 24.0) % 24.0
+    var h = local.toInt()
+    var m = ((local - h) * 60.0).roundToInt()
+    var targetDate = date
+    if (m >= 60) {
+        h += 1
+        m = 0
+    }
+    if (h >= 24) {
+        h -= 24
+        targetDate = date.plus(DatePeriod(days = 1))
+    }
+    return LocalDateTime(targetDate.year, targetDate.monthNumber, targetDate.dayOfMonth, h, m)
+        .toInstant(zone)
+        .toEpochMilliseconds()
+}
 
 object SettingsLoader {
 
@@ -79,7 +105,12 @@ data class PrayerSnapshot(
      * [com.karrar.amsakiah.ui.theme.SkyTheme.getDynamicSkyColors] ليتطابق تدرّج
      * الودجت والإشعارات حرفيًا مع شاشة «اليوم» (وقوع الشروق/الغروب الحقيقي).
      */
-    val skyTimes: Map<String, Double> = emptyMap()
+    val skyTimes: Map<String, Double> = emptyMap(),
+    /** المدة المتبقية بدقة الملي ثانية (متزامنة مع نهاية الفترة بالضبط). */
+    val remainingMillis: Long = remainingSeconds * 1000L,
+    /** طوابع الزمن المطلقة (UTC ms) لبداية الفترة الحالية ونهايتها — لمنع أي انحراف بين العدّاد وشريط التقدم. */
+    val periodStartEpochMs: Long = 0L,
+    val nextTargetEpochMs: Long = 0L
 )
 
 object PrayerSnapshotLoader {
@@ -92,7 +123,9 @@ object PrayerSnapshotLoader {
 
     private fun build(settings: AppSettings): PrayerSnapshot {
         val zone = PrayerCalculator.zoneOf(settings)
-        val now = Clock.System.now().toLocalDateTime(zone)
+        val nowInstant = Clock.System.now()
+        val nowMs = nowInstant.toEpochMilliseconds()
+        val now = nowInstant.toLocalDateTime(zone)
         val today = now.date
         val hijri = PrayerCalculator.hijriFor(settings, today)
         val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
@@ -109,35 +142,54 @@ object PrayerSnapshotLoader {
             listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
         }
 
-        fun toRoundedSeconds(raw: Double): Int {
-            val h = raw.toInt()
-            val m = ((raw - h) * 60).roundToInt().coerceIn(0, 59)
-            return (h * 60 + m) * 60
+        // نبني جدولًا زمنيًا مطلقًا (UTC ms) للأمس واليوم والغد —
+        // يعبر منتصف الليل والتوقيت الصيفي بدقة تامة، بلا أي خطأ في شريط التقدم أو العدّاد.
+        data class OccMs(val id: String, val epochMs: Long, val raw: Double)
+        val yesterday = today.plus(DatePeriod(days = -1))
+        val yesterdayTimes = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, yesterday), settings)
+        val occurrences = ArrayList<OccMs>(prayerIds.size * 3)
+        fun appendDay(date: LocalDate, map: Map<String, Double>) {
+            prayerIds.forEach { id ->
+                val raw = map[id] ?: return@forEach
+                occurrences += OccMs(id, roundedPrayerEpochMs(date, raw, zone), raw)
+            }
         }
+        appendDay(yesterday, yesterdayTimes)
+        appendDay(today, times)
+        appendDay(tomorrow, tomorrowTimes)
+        occurrences.sortBy { it.epochMs }
 
-        val nextIndex = prayerIds.indexOfFirst { toRoundedSeconds(times[it] ?: 0.0) > nowSeconds }
-            .let { if (it < 0) 0 else it }
-        val nextId = prayerIds.getOrElse(nextIndex) { "fajr" }
-        val afterId = prayerIds.getOrElse((nextIndex + 1) % prayerIds.size.coerceAtLeast(1)) { nextId }
-
-        val nextRaw = times[nextId] ?: 0.0
-        val nextSeconds = toRoundedSeconds(nextRaw)
-        val remaining = if (nextSeconds >= nowSeconds) {
-            nextSeconds - nowSeconds
+        // هامش 900ms: إذا بقي أقل من ثانية للصلاة، ننتقل فورًا للتالية حتى لا يقفز Chronometer للسالب.
+        val leadCutoffMs = nowMs + 900L
+        val foundNext = occurrences.indexOfFirst { it.epochMs > leadCutoffMs }
+        val nextIndex = if (foundNext >= 0) foundNext else occurrences.lastIndex.coerceAtLeast(0)
+        val nextOcc = occurrences.getOrNull(nextIndex)
+            ?: OccMs(prayerIds.firstOrNull() ?: "fajr", nowMs + 60_000L, times[prayerIds.firstOrNull()] ?: 5.0)
+        val previousOcc = if (nextIndex > 0) {
+            occurrences[nextIndex - 1]
         } else {
-            (86400 - nowSeconds) + toRoundedSeconds(tomorrowTimes[nextId] ?: nextRaw)
+            OccMs(nextOcc.id, nextOcc.epochMs - 3_600_000L, nextOcc.raw)
         }
+        val afterOcc = occurrences.getOrNull(nextIndex + 1) ?: nextOcc
 
-        // طول الفترة الحالية (من الصلاة السابقة إلى القادمة) لحساب شريط التقدم
-        val previousId = prayerIds.getOrElse((nextIndex - 1 + prayerIds.size) % prayerIds.size.coerceAtLeast(1)) { nextId }
-        val previousRaw = times[previousId] ?: 0.0
-        val previousSeconds = toRoundedSeconds(previousRaw)
-        val periodSeconds = if (nextSeconds > nowSeconds) {
-            (nextSeconds - previousSeconds).coerceAtLeast(1)
-        } else {
-            ((86400 - previousSeconds) + nextSeconds).coerceAtLeast(1)
+        val nextId = nextOcc.id
+        val afterId = afterOcc.id
+        val nextRaw = nextOcc.raw
+        val remainingMillis = (nextOcc.epochMs - nowMs).coerceAtLeast(1_000L)
+        val remaining = (remainingMillis / 1000L).toInt().coerceAtLeast(1)
+        val periodMillis = (nextOcc.epochMs - previousOcc.epochMs).coerceAtLeast(1_000L)
+        // التقدّم = ما مضى من الفترة الحالية بالمللي ثانية (0 عند بدايتها ← 100% عند الصلاة القادمة)
+        val elapsedMillis = (nowMs - previousOcc.epochMs).coerceIn(0L, periodMillis)
+        val periodProgress = (elapsedMillis.toDouble() / periodMillis.toDouble()).toFloat().coerceIn(0f, 1f)
+
+        // حفظ جدول الأوقات القادمة في التخزين المحلي كي تبقى ذاكرة الودجت محدّثة أوفلاين
+        runCatching {
+            val upcoming = occurrences.filter { it.epochMs >= previousOcc.epochMs }.take(8)
+            val cache = upcoming.joinToString(prefix = "[", postfix = "]") {
+                "{\"id\":\"${it.id}\",\"t\":${it.epochMs}}"
+            }
+            com.karrar.amsakiah.core.settings.AppDataStore.writeWidgetStyle("__upcoming_schedule_json", cache)
         }
-        val elapsed = (periodSeconds - remaining).coerceIn(0, periodSeconds)
 
         val fajr = times["fajr"] ?: 5.0
         val maghrib = times["maghrib"] ?: 18.0
@@ -150,7 +202,7 @@ object PrayerSnapshotLoader {
             PrayerEntry(id, PrayerMeta.label(id), "$time $amPm", id == nextId)
         }
 
-        val (afterH, afterM) = format12(times[afterId] ?: 0.0)
+        val (afterH, afterM) = format12(afterOcc.raw)
         val (nextH, nextAmPm) = format12(nextRaw)
 
         return PrayerSnapshot(
@@ -170,10 +222,10 @@ object PrayerSnapshotLoader {
             remainingMinutes = (remaining % 3600) / 60,
             remainingSecondsPart = remaining % 60,
             dayProgress = progress,
-            periodProgress = (elapsed.toFloat() / periodSeconds.toFloat()).coerceIn(0f, 1f),
+            periodProgress = periodProgress,
             isDaytime = nowSeconds >= (fajr * 3600).roundToInt() &&
                 nowSeconds < (maghrib * 3600).roundToInt(),
-            periodStartLabel = PrayerMeta.label(previousId),
+            periodStartLabel = PrayerMeta.label(previousOcc.id),
             periodEndLabel = PrayerMeta.label(nextId),
             fajrText = PrayerCalculator.formatHour(fajr).first,
             maghribText = PrayerCalculator.formatHour(maghrib).first,
@@ -189,7 +241,10 @@ object PrayerSnapshotLoader {
             }.getOrNull(),
             sunriseHour = times["sunrise"] ?: 6.0,
             sunsetHour = times["sunset"] ?: maghrib,
-            skyTimes = times
+            skyTimes = times,
+            remainingMillis = remainingMillis,
+            periodStartEpochMs = previousOcc.epochMs,
+            nextTargetEpochMs = nextOcc.epochMs
         )
     }
 

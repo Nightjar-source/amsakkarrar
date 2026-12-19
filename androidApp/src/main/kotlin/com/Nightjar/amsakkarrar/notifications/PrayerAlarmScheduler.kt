@@ -8,10 +8,7 @@ import android.os.Build
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.plus
-import kotlinx.datetime.toInstant
-import kotlin.math.roundToInt
 
 /**
  * جدولة الأذان فقط (اختياري من الضبط) بالمنبهات الدقيقة لسبعة أيام قادمة،
@@ -41,6 +38,7 @@ class PrayerAlarmScheduler(private val context: Context) {
             }
         }
         cancel(PrayerAlarmReceiver.ACTION_LIVE_LEAD, LIVE_LEAD_REQUEST_CODE)
+        cancel(PrayerAlarmReceiver.ACTION_LIVE_BOUNDARY, LIVE_BOUNDARY_REQUEST_CODE)
 
         val adhanIds = settings.adhanPrayers.toSet()
         val liveIds = PrayerCalculator.liveIds(settings, today).ifEmpty {
@@ -48,6 +46,7 @@ class PrayerAlarmScheduler(private val context: Context) {
         }.toSet()
         val leadMs = settings.liveLeadMinutes.coerceAtLeast(0) * 60_000L
         var earliestLiveLeadTrigger: Pair<Long, String>? = null
+        var earliestLiveBoundaryTrigger: Pair<Long, String>? = null
 
         for (day in 0..DAYS_AHEAD) {
             val date = today.plus(DatePeriod(days = day))
@@ -55,20 +54,32 @@ class PrayerAlarmScheduler(private val context: Context) {
 
             PrayerMeta.order.forEachIndexed { index, id ->
                 val raw = times[id] ?: return@forEachIndexed
-                val hour = raw.toInt()
-                val minute = ((raw - hour) * 60).roundToInt().coerceIn(0, 59)
-                val dateTime = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, hour, minute)
-                val triggerAt = dateTime.toInstant(zone).toEpochMilliseconds()
+                // نفس تقريب اللقطة/العرض إلى الدقيقة حرفيًا: الأذان يقع في اللحظة المعروضة بالضبط.
+                val triggerAt = roundedPrayerEpochMs(date, raw, zone)
                 val now = System.currentTimeMillis()
-                if (triggerAt <= now + 2000) return@forEachIndexed
+                if (triggerAt <= now) return@forEachIndexed
 
-                if (notifAllowed && settings.adhanEnabled && id in adhanIds) {
+                // منبه الأذان لا يُجدول إن بقي أقل من ثانيتين على الموعد (تفادي إطلاق فوري متكرر).
+                val adhanScheduled =
+                    notifAllowed && settings.adhanEnabled && id in adhanIds && triggerAt > now + 2000
+                if (adhanScheduled) {
                     scheduleAdhan(day, index, id, triggerAt)
                 }
-                if (notifAllowed && settings.liveNotification && leadMs > 0 && id in liveIds) {
-                    val leadAt = triggerAt - leadMs
-                    if (leadAt > now + 2000 && (earliestLiveLeadTrigger == null || leadAt < earliestLiveLeadTrigger!!.first)) {
-                        earliestLiveLeadTrigger = leadAt to id
+                if (notifAllowed && settings.liveNotification && id in liveIds) {
+                    // نافذة الظهور المسبقة للإشعار الحي (liveLeadMinutes > 0) — إنذار واحد لأقرب نافذة.
+                    if (leadMs > 0) {
+                        val leadAt = triggerAt - leadMs
+                        if (leadAt > now + 2000 && (earliestLiveLeadTrigger == null || leadAt < earliestLiveLeadTrigger!!.first)) {
+                            earliestLiveLeadTrigger = leadAt to id
+                        }
+                    }
+                    // حلول وقت الصلاة نفسه: إن لم يكن منبه الأذان سيعمل لهذه الصلاة (الأذان مطفأ
+                    // أو الصلاة غير مختارة له)، نجدول إنذار حدّ دقيقًا يحدّث الإشعار الحي في اللحظة
+                    // نفسها (ينتقل للصلاة التالية أو يختفي إن لم تبدأ نافذتها) بدل انتظار التحديث الدوري.
+                    if (!adhanScheduled && triggerAt > now + 100 &&
+                        (earliestLiveBoundaryTrigger == null || triggerAt < earliestLiveBoundaryTrigger!!.first)
+                    ) {
+                        earliestLiveBoundaryTrigger = triggerAt to id
                     }
                 }
             }
@@ -76,6 +87,9 @@ class PrayerAlarmScheduler(private val context: Context) {
 
         earliestLiveLeadTrigger?.let { (leadAt, prayerId) ->
             scheduleLiveLead(prayerId, leadAt)
+        }
+        earliestLiveBoundaryTrigger?.let { (triggerAt, prayerId) ->
+            scheduleLiveBoundary(prayerId, triggerAt)
         }
     }
 
@@ -91,7 +105,23 @@ class PrayerAlarmScheduler(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setExact(pending, triggerAt)
+        // بلا setAlarmClock: لا نريد أيقونة منبه في شريط الحالة لمجرد نافذة إشعار.
+        setExact(pending, triggerAt, alarmClock = false)
+    }
+
+    private fun scheduleLiveBoundary(prayerId: String, triggerAt: Long) {
+        val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+            action = PrayerAlarmReceiver.ACTION_LIVE_BOUNDARY
+            putExtra(PrayerAlarmReceiver.EXTRA_PRAYER, PrayerMeta.label(prayerId))
+            putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_ID, prayerId)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            LIVE_BOUNDARY_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setExact(pending, triggerAt, alarmClock = false)
     }
 
     private fun scheduleAdhan(day: Int, index: Int, prayerId: String, triggerAt: Long) {
@@ -110,17 +140,22 @@ class PrayerAlarmScheduler(private val context: Context) {
         setExact(pending, triggerAt)
     }
 
-    private fun setExact(pending: PendingIntent, triggerAt: Long) {
+    private fun setExact(pending: PendingIntent, triggerAt: Long, alarmClock: Boolean = true) {
         runCatching {
             val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
-            if (canExact) {
-                // setAlarmClock أعلى أولوية في أندرويد: يتجاوز وضع السكون (Doze) وقيود شاومي/سامسونج/ون بلس/تكنو/هونر
-                val showIntent = NotificationDesign.contentIntent(context)
-                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pending)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-            } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            when {
+                alarmClock && canExact -> {
+                    // setAlarmClock أعلى أولوية في أندرويد للأذان: يتجاوز وضع السكون (Doze)
+                    // وقيود شاومي/سامسونج/ون بلس/تكنو/هونر.
+                    val showIntent = NotificationDesign.contentIntent(context)
+                    alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pending)
+                }
+                canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                else ->
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             }
         }
     }
@@ -160,6 +195,7 @@ class PrayerAlarmScheduler(private val context: Context) {
         const val DAYS_AHEAD = 6
         private const val LEGACY_REMINDER_ACTION = "com.Nightjar.amsakkarrar.REMINDER"
         private const val LIVE_LEAD_REQUEST_CODE = 8901
+        private const val LIVE_BOUNDARY_REQUEST_CODE = 8902
         private fun adhanRequestCode(day: Int, index: Int) = day * 100 + index
         private fun reminderRequestCode(day: Int, index: Int) = 5000 + day * 100 + index
     }

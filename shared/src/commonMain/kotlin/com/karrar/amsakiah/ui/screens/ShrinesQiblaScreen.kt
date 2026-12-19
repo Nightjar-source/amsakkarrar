@@ -41,12 +41,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.core.astronomy.SkyBodyCalculator
 import com.karrar.amsakiah.core.astronomy.moonDetailsByHijriDay
 import com.karrar.amsakiah.core.data.HolySite
 import com.karrar.amsakiah.core.data.HolySites
@@ -67,6 +70,7 @@ import com.karrar.amsakiah.ui.theme.KararColors
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.cos
@@ -302,12 +306,25 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
         // ---------- طور القمر الفلكي الواقعي — بطاقة متكاملة مع سماء نجمية وتفاصيل فيزيائية ----------
         item {
             val settings = state.settings
-            val today = remember(settings.hijriOffset) { PrayerCalculator.todayDate(settings) }
+            val today = remember(settings.hijriOffset, date) { date }
             val hijri = remember(today, settings.hijriOffset) { PrayerCalculator.hijriFor(settings, today) }
             val moon = remember(hijri.day) { moonDetailsByHijriDay(hijri.day) }
             val moonAgeDays = remember(hijri.day) {
                 val age = ((hijri.day - 0.5).coerceAtLeast(0.5) * 10).toInt() / 10.0
                 age.toString()
+            }
+            val dayStartMs = remember(today, zone) {
+                LocalDateTime(today.year, today.monthNumber, today.dayOfMonth, 0, 0)
+                    .toInstant(zone)
+                    .toEpochMilliseconds()
+            }
+            val moonRiseSet = remember(dayStartMs, settings.latitude, settings.longitude) {
+                SkyBodyCalculator.moonRiseSet(dayStartMs, settings.latitude, settings.longitude)
+            }
+            fun formatMoonHour(hour: Double?): String {
+                if (hour == null) return "لا يوجد اليوم"
+                val (time, period, _) = PrayerCalculator.formatHour(hour, settings.use24Hour)
+                return if (period.isBlank()) time else "$time $period"
             }
             GlassCard(modifier = Modifier.fillMaxWidth(), corner = 24.dp) {
                 Column(
@@ -458,6 +475,25 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
                             color = KararColors.TextMuted,
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    // أوقات شروق وغروب القمر — أيقونة الهلال فوق الأفق / الهابط نحو الأفق
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MoonHorizonTimeChip(
+                            label = "وقت شروق القمر",
+                            timeText = formatMoonHour(moonRiseSet.moonriseHour),
+                            rising = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MoonHorizonTimeChip(
+                            label = "وقت غروب القمر",
+                            timeText = formatMoonHour(moonRiseSet.moonsetHour),
+                            rising = false,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -716,5 +752,115 @@ private fun CompassRose(
         // مركز البوصلة
         drawCircle(Color(0xFF0B1220), radius = 26.dp.toPx(), center = center)
         drawCircle(accent, radius = 6.dp.toPx(), center = center)
+    }
+}
+
+/**
+ * بطاقة صغيرة داخل بطاقة «طور القمر» تعرض وقت شروق أو غروب القمر
+ * مع أيقونة هلال مرسومة بدقة فوق خط الأفق (شروق) أو هابطة نحوه (غروب).
+ */
+@Composable
+private fun MoonHorizonTimeChip(
+    label: String,
+    timeText: String,
+    rising: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0x18FFFFFF))
+            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Canvas(modifier = Modifier.size(30.dp)) {
+            val w = size.width
+            val h = size.height
+            val horizonY = h * 0.72f
+            val accent = if (rising) Color(0xFFE0E7FF) else Color(0xFFFCD34D)
+            val glow = if (rising) Color(0x4093C5FD) else Color(0x40F59E0B)
+
+            // خط الأفق
+            drawLine(
+                color = Color.White.copy(alpha = 0.55f),
+                start = Offset(w * 0.08f, horizonY),
+                end = Offset(w * 0.92f, horizonY),
+                strokeWidth = 1.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // هالة القمر خلف الهلال
+            val moonCenterY = if (rising) h * 0.40f else h * 0.56f
+            val moonCenter = Offset(w * 0.50f, moonCenterY)
+            val moonR = w * 0.24f
+            drawCircle(color = glow, radius = moonR * 1.45f, center = moonCenter)
+
+            // هلال نقي عبر طرح دائرة داخلية من الخارجية
+            val outer = Path().apply {
+                addOval(
+                    androidx.compose.ui.geometry.Rect(
+                        moonCenter.x - moonR,
+                        moonCenter.y - moonR,
+                        moonCenter.x + moonR,
+                        moonCenter.y + moonR
+                    )
+                )
+            }
+            val inner = Path().apply {
+                val shiftX = if (rising) moonR * 0.44f else -moonR * 0.44f
+                val shiftY = if (rising) -moonR * 0.16f else moonR * 0.10f
+                addOval(
+                    androidx.compose.ui.geometry.Rect(
+                        moonCenter.x + shiftX - moonR * 0.86f,
+                        moonCenter.y + shiftY - moonR * 0.86f,
+                        moonCenter.x + shiftX + moonR * 0.86f,
+                        moonCenter.y + shiftY + moonR * 0.86f
+                    )
+                )
+            }
+            val crescent = Path().apply { op(outer, inner, PathOperation.Difference) }
+            drawPath(path = crescent, color = accent)
+
+            // سهم صغير يدل على الاتجاه (صعود للشروق / هبوط نحو الأفق للغروب)
+            val arrowColor = if (rising) Color(0xFF93C5FD) else Color(0xFFFBBF24)
+            val arrow = Path().apply {
+                if (rising) {
+                    val tipY = h * 0.11f
+                    moveTo(w * 0.50f, tipY)
+                    lineTo(w * 0.39f, tipY + h * 0.10f)
+                    moveTo(w * 0.50f, tipY)
+                    lineTo(w * 0.61f, tipY + h * 0.10f)
+                } else {
+                    val tipY = h * 0.90f
+                    moveTo(w * 0.50f, tipY)
+                    lineTo(w * 0.39f, tipY - h * 0.09f)
+                    moveTo(w * 0.50f, tipY)
+                    lineTo(w * 0.61f, tipY - h * 0.09f)
+                }
+            }
+            drawPath(
+                path = arrow,
+                color = arrowColor,
+                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = KararColors.TextMuted,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Text(
+                text = timeText,
+                color = KararColors.TextPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
     }
 }

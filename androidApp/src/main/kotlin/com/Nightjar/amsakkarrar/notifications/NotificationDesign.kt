@@ -127,8 +127,19 @@ object NotificationDesign {
         dominantColor: Int,
         alertNow: Boolean
     ): Notification? = runCatching {
-        val targetMs = System.currentTimeMillis() + remainingSeconds * 1000L
-        val elapsedPct = (snapshot.periodProgress * 100f).toInt().coerceIn(0, 100)
+        val nowWallMs = System.currentTimeMillis()
+        val targetMs = if (snapshot.nextTargetEpochMs > nowWallMs) {
+            snapshot.nextTargetEpochMs
+        } else {
+            nowWallMs + snapshot.remainingMillis.coerceAtLeast(1_000L)
+        }
+        val liveProgress = if (snapshot.periodStartEpochMs > 0L && snapshot.nextTargetEpochMs > snapshot.periodStartEpochMs) {
+            ((nowWallMs - snapshot.periodStartEpochMs).toDouble() /
+                (snapshot.nextTargetEpochMs - snapshot.periodStartEpochMs).toDouble()).toFloat()
+        } else {
+            snapshot.periodProgress
+        }
+        val elapsedPct = (liveProgress * 100f).toInt().coerceIn(0, 100)
         val remainingPct = (100 - elapsedPct).coerceIn(1, 100)
         val trackDoneColor = if (snapshot.isDaytime) 0xFFFFCA28.toInt() else 0xFF80A1D4.toInt()
         val trackRestColor = 0x38FFFFFF
@@ -226,20 +237,33 @@ object NotificationDesign {
                 setTextColor(R.id.live_target, primary)
                 runCatching { setTextColor(R.id.live_remaining_label, secondary) }
             }
-            // عدّاد تنازلي ينبض داخل النظام بلا أي تحديث من التطبيق.
+            // عدّاد تنازلي متزامن بالمللي ثانية مع شريط التقدم لحظة بناء البطاقة.
+            val nowWallMs = System.currentTimeMillis()
+            val liveRemainingMs = if (snapshot.nextTargetEpochMs > nowWallMs) {
+                (snapshot.nextTargetEpochMs - nowWallMs).coerceAtLeast(1_000L)
+            } else {
+                snapshot.remainingMillis.coerceAtLeast(1_000L)
+            }
+            val liveProgress = if (snapshot.periodStartEpochMs > 0L && snapshot.nextTargetEpochMs > snapshot.periodStartEpochMs) {
+                ((nowWallMs - snapshot.periodStartEpochMs).toDouble() /
+                    (snapshot.nextTargetEpochMs - snapshot.periodStartEpochMs).toDouble()).toFloat()
+            } else {
+                snapshot.periodProgress
+            }
             setChronometerCountDown(R.id.live_chrono, true)
             setChronometer(
                 R.id.live_chrono,
-                SystemClock.elapsedRealtime() + remaining * 1000L,
+                SystemClock.elapsedRealtime() + liveRemainingMs,
                 null,
                 true
             )
             setTextColor(R.id.live_chrono, accent)
             // شريط التقدم — صورة تُرسم كاملة (المسار + التعبئة + الأطراف المستديرة)
+            val progressPct = (liveProgress * 100f).coerceIn(0f, 100f)
             val progressBmp = if (compact) {
-                ArcBackground.progressBitmap(isDay, snapshot.periodProgress * 100f, 330, 28)
+                ArcBackground.progressBitmap(isDay, progressPct, 330, 28)
             } else {
-                ArcBackground.progressBitmap(isDay, snapshot.periodProgress * 100f, 660, 54)
+                ArcBackground.progressBitmap(isDay, progressPct, 660, 54)
             }
             setImageViewBitmap(R.id.live_progress, progressBmp)
         }

@@ -34,8 +34,10 @@ object WidgetBoundaryAlarm {
 
     const val ACTION = "com.Nightjar.amsakkarrar.WIDGET_BOUNDARY"
     const val ACTION_SKY = "com.Nightjar.amsakkarrar.WIDGET_SKY_TRANSITION"
+    const val ACTION_PROGRESS = "com.Nightjar.amsakkarrar.WIDGET_PROGRESS_SYNC"
     private const val REQUEST_CODE = 7701
     private const val SKY_REQUEST_CODE = 7702
+    private const val PROGRESS_REQUEST_CODE = 7703
 
     /**
      * يجدول إعادة بناء الودجت بعد [delayMillis] ويُعيد true عند نجاح جدولة
@@ -48,6 +50,10 @@ object WidgetBoundaryAlarm {
     fun scheduleSky(context: Context, delayMillis: Long): Boolean =
         setAlarm(context, delayMillis, skyPendingIntent(context))
 
+    /** جدولة تحديث شريط التقدم ليبقى متزامنًا مع حركة العدّاد (دون استنزاف بطارية). */
+    fun scheduleProgress(context: Context, delayMillis: Long): Boolean =
+        setAlarm(context, delayMillis, progressPendingIntent(context))
+
     /** إلغاء إنذار العدّاد (عند غياب ودجت مثبّت حتى لا نوقظ الجهاز بلا داعٍ). */
     fun cancel(context: Context) {
         cancelAlarm(context, boundaryPendingIntent(context, createIfMissing = false))
@@ -56,6 +62,11 @@ object WidgetBoundaryAlarm {
     /** إلغاء إنذار التحوّل اللوني. */
     fun cancelSky(context: Context) {
         cancelAlarm(context, skyPendingIntent(context, createIfMissing = false))
+    }
+
+    /** إلغاء إنذار مزامنة شريط التقدم. */
+    fun cancelProgress(context: Context) {
+        cancelAlarm(context, progressPendingIntent(context, createIfMissing = false))
     }
 
     private fun setAlarm(context: Context, delayMillis: Long, pending: PendingIntent?): Boolean {
@@ -101,6 +112,9 @@ object WidgetBoundaryAlarm {
 
     private fun skyPendingIntent(context: Context, createIfMissing: Boolean = true): PendingIntent? =
         intentFor(context, ACTION_SKY, SKY_REQUEST_CODE, createIfMissing)
+
+    private fun progressPendingIntent(context: Context, createIfMissing: Boolean = true): PendingIntent? =
+        intentFor(context, ACTION_PROGRESS, PROGRESS_REQUEST_CODE, createIfMissing)
 
     private fun intentFor(
         context: Context,

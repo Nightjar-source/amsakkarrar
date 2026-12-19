@@ -162,14 +162,18 @@ fun countdownRemoteViews(
     views.setTextColor(R.id.widget_chrono_label, if (compact) ink.secondary else ink.accent)
     views.setTextColor(R.id.widget_chrono, ink.accent)
 
-    // تصحيح الانحراف: اللقطة قد تكون من كاش عمره ثوانٍ؛ نطرح الفارق حتى يطابق
-    // عدّاد الودجت الإشعار الحي وساعة الجهاز بالثانية.
-    val driftMs = if (snapshot.generatedAtElapsed > 0L) {
-        (SystemClock.elapsedRealtime() - snapshot.generatedAtElapsed).coerceAtLeast(0L)
+    // مزامنة لحظية بالمللي ثانية بين العدّاد وشريط التقدم وقت الرسم نفسه (صفر انحراف).
+    val nowWallMs = System.currentTimeMillis()
+    val remainingMillis = if (snapshot.nextTargetEpochMs > nowWallMs) {
+        (snapshot.nextTargetEpochMs - nowWallMs).coerceAtLeast(1_000L)
     } else {
-        0L
+        val driftMs = if (snapshot.generatedAtElapsed > 0L) {
+            (SystemClock.elapsedRealtime() - snapshot.generatedAtElapsed).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        (snapshot.remainingMillis - driftMs).coerceAtLeast(1_000L)
     }
-    val remainingMillis = (snapshot.remainingSeconds * 1000L - driftMs).coerceAtLeast(1_000L)
     views.setChronometer(
         R.id.widget_chrono,
         SystemClock.elapsedRealtime() + remainingMillis,
@@ -182,9 +186,14 @@ fun countdownRemoteViews(
     if (!compact) {
         views.setTextViewText(R.id.widget_chrono_target, "موعد ${snapshot.nextTime} • ${snapshot.city}")
         views.setTextColor(R.id.widget_chrono_target, ink.muted)
-        // شريط تقدم مرسوم كصورة (تدرج المرجع + رأس مستدير) — نفس منطق النسبة
-        // لدى الإشعار الحي، لكن بزوايا مضمونة على سامسونج/شاومي.
-        val percent = (snapshot.periodProgress * 100f).coerceIn(0f, 100f)
+        // شريط تقدم مرسوم كصورة (تدرج المرجع + رأس مستدير) — متزامن تمامًا مع الوقت المتبقي.
+        val liveProgress = if (snapshot.periodStartEpochMs > 0L && snapshot.nextTargetEpochMs > snapshot.periodStartEpochMs) {
+            ((nowWallMs - snapshot.periodStartEpochMs).toDouble() /
+                (snapshot.nextTargetEpochMs - snapshot.periodStartEpochMs).toDouble()).toFloat()
+        } else {
+            snapshot.periodProgress
+        }
+        val percent = (liveProgress * 100f).coerceIn(0f, 100f)
         views.setImageViewBitmap(R.id.widget_chrono_progress, WidgetProgressStrip.render(percent, snapshot.isDaytime))
         // طرفا الشريط (widgetsnotifications.html: منتصف الليل ← الإمساك).
         views.setTextViewText(R.id.widget_progress_start, snapshot.periodStartLabel)
@@ -268,12 +277,17 @@ fun todayHeroRemoteViews(
     views.setTextColor(R.id.widget_hero_progress_start, ink.muted)
     views.setTextColor(R.id.widget_hero_progress_end, ink.muted)
 
-    val driftMs = if (snapshot.generatedAtElapsed > 0L) {
-        (SystemClock.elapsedRealtime() - snapshot.generatedAtElapsed).coerceAtLeast(0L)
+    val nowWallMs = System.currentTimeMillis()
+    val remainingMillis = if (snapshot.nextTargetEpochMs > nowWallMs) {
+        (snapshot.nextTargetEpochMs - nowWallMs).coerceAtLeast(1_000L)
     } else {
-        0L
+        val driftMs = if (snapshot.generatedAtElapsed > 0L) {
+            (SystemClock.elapsedRealtime() - snapshot.generatedAtElapsed).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        (snapshot.remainingMillis - driftMs).coerceAtLeast(1_000L)
     }
-    val remainingMillis = (snapshot.remainingSeconds * 1000L - driftMs).coerceAtLeast(1_000L)
     views.setChronometer(
         R.id.widget_hero_chrono,
         SystemClock.elapsedRealtime() + remainingMillis,
@@ -283,7 +297,13 @@ fun todayHeroRemoteViews(
     @Suppress("NewApi")
     views.setChronometerCountDown(R.id.widget_hero_chrono, true)
 
-    val percent = (snapshot.periodProgress * 100f).coerceIn(0f, 100f)
+    val liveProgress = if (snapshot.periodStartEpochMs > 0L && snapshot.nextTargetEpochMs > snapshot.periodStartEpochMs) {
+        ((nowWallMs - snapshot.periodStartEpochMs).toDouble() /
+            (snapshot.nextTargetEpochMs - snapshot.periodStartEpochMs).toDouble()).toFloat()
+    } else {
+        snapshot.periodProgress
+    }
+    val percent = (liveProgress * 100f).coerceIn(0f, 100f)
     views.setImageViewBitmap(R.id.widget_hero_progress, WidgetProgressStrip.render(percent, snapshot.isDaytime))
     views.setTextViewText(R.id.widget_hero_progress_start, snapshot.periodStartLabel)
     views.setTextViewText(R.id.widget_hero_progress_end, snapshot.periodEndLabel)

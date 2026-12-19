@@ -1090,14 +1090,15 @@ private fun DeedStatCell(
 // ============================================================================
 object WidgetUpdater {
 
-    private val widgets = listOf(
-        TodayWidget(),
-        TimesWidget(),
-        CountdownWidget(),
-        HijriWidget(),
-        ClockWidget(),
-        JourneyWidget(),
-        DailyDeedsWidget()
+    // الترتيب مقصود: ودجتات العدّاد أولًا لتقليل تأخير التحوّل عند الثانية صفر.
+    private val widgetPairs: List<Pair<GlanceAppWidget, Class<*>>> = listOf(
+        TodayWidget() to TodayWidgetReceiver::class.java,
+        CountdownWidget() to CountdownWidgetReceiver::class.java,
+        TimesWidget() to TimesWidgetReceiver::class.java,
+        JourneyWidget() to JourneyWidgetReceiver::class.java,
+        HijriWidget() to HijriWidgetReceiver::class.java,
+        ClockWidget() to ClockWidgetReceiver::class.java,
+        DailyDeedsWidget() to DailyDeedsWidgetReceiver::class.java
     )
 
     /**
@@ -1150,22 +1151,30 @@ object WidgetUpdater {
     private suspend fun refreshInternal(appContext: Context) {
         refreshLock.withLock {
             val snapshot = runCatching { PrayerSnapshotLoader.load(appContext) }.getOrNull()
-            // لا تبنِ الودجتات السبعة إن لم يكن أيّ منها مثبّتًا على الشاشة.
-            if (WidgetRefreshWorker.hasAnyWidget(appContext)) {
-                widgets.forEach { runCatching { it.updateAll(appContext) } }
+            // تحديث الودجتات المثبّتة فعليًا فقط (بأولوية للودجت الرئيسي والعدّاد) لسرعة لحظية.
+            val manager = AppWidgetManager.getInstance(appContext)
+            widgetPairs.forEach { (widget, receiver) ->
+                val hasIds = runCatching {
+                    manager.getAppWidgetIds(android.content.ComponentName(appContext, receiver)).isNotEmpty()
+                }.getOrDefault(false)
+                if (hasIds) runCatching { widget.updateAll(appContext) }
             }
             // WorkManager: تحديث دوري مضمون في الخلفية. العدّاد نفسه يعمل عبر
             // Chronometer أصلي داخل الودجت فلا يتوقف بين التحديثات.
             WidgetRefreshWorker.syncPeriodic(appContext)
             snapshot?.let {
-                // حد انتهاء العدّاد: ‎+250ms‎ لا ‎+3000ms‎.
-                // اللقطة تنتقل إلى الصلاة التالية بمجرد nowSeconds >= nextSeconds،
-                // فيكفي ربع ثانية ليبني الودجت هدفًا جديدًا ومدة موجبة قبل أن يبدأ
-                // Chronometer بعرض السالب (≈1001ms بعد الأساس). التأخير القديم
-                // كان يضمن 3 ثوانٍ سالبة ظاهرة للمستخدم.
-                WidgetRefreshWorker.scheduleBoundary(appContext, it.remainingSeconds * 1000L + 250L)
+                // حد انتهاء العدّاد: ‎+50ms‎ بعد الثانية صفر بدقة الملي ثانية
+                // لمنع العد السالب والانتقال الفوري إلى الصلاة القادمة.
+                WidgetRefreshWorker.scheduleBoundary(appContext, it.remainingMillis + 50L)
                 // تحوّل لون السماء في وقته تمامًا (لا بفارق العامل الدوري).
                 WidgetRefreshWorker.scheduleSkyTransition(appContext, it.nowSeconds, it.skyTimes)
+                // مزامنة شريط التقدم مع حركة العد التنازلي (1% لكل خطوة بحد 2–10 دقائق).
+                val periodMs = if (it.periodStartEpochMs > 0L && it.nextTargetEpochMs > it.periodStartEpochMs) {
+                    it.nextTargetEpochMs - it.periodStartEpochMs
+                } else {
+                    (it.remainingMillis / (1f - it.periodProgress).coerceAtLeast(0.05f)).toLong()
+                }
+                WidgetRefreshWorker.scheduleProgressSync(appContext, periodMs, it.remainingMillis)
             }
         }
     }

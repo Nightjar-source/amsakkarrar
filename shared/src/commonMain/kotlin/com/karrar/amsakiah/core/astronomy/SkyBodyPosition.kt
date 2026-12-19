@@ -19,6 +19,12 @@ data class SkyBodyPosition(
     val isUp: Boolean get() = altitudeDeg > -0.833
 }
 
+/** أوقات شروق وغروب القمر المحلية (بالساعة العشرية 0..24) — null إذا لم يحدث في ذلك اليوم. */
+data class MoonRiseSet(
+    val moonriseHour: Double?,
+    val moonsetHour: Double?
+)
+
 /**
  * حساب موضع الشمس والقمر الحقيقيين للراصد (بدقة NOAA/خوارزميات فلكية مبسّطة)
  * — يُستخدم في البوصلة والقوس حتى يتحرك كلٌّ منهما في سمته الحقيقي حسب الزمان والمكان.
@@ -71,6 +77,54 @@ object SkyBodyCalculator {
         val hourAngle = normalize(localSiderealTime - rightAscension)
 
         return horizontalPosition(latitudeDeg * DEG, declination, hourAngle * DEG)
+    }
+
+    /**
+     * حساب وقتَي شروق وغروب القمر لليوم المحلي الذي يبدأ عند [dayStartEpochMillis]
+     * باستخدام مسح بفاصل 10 دقائق ثم تنصيف ثنائي (بدقة ~ثانية داخل نموذج المدار المبسّط).
+     */
+    fun moonRiseSet(
+        dayStartEpochMillis: Long,
+        latitudeDeg: Double,
+        longitudeDeg: Double
+    ): MoonRiseSet {
+        // الارتفاع الظاهري لحافة القمر العليا عند الأفق (انكسار جوي − اختلاف منظر أفقي تقريبي)
+        val horizonDeg = 0.125
+        val stepMs = 600_000L // 10 دقائق
+        val dayMs = 86_400_000L
+        var riseHour: Double? = null
+        var setHour: Double? = null
+
+        var prevMs = dayStartEpochMillis
+        var prevAlt = moonPosition(prevMs, latitudeDeg, longitudeDeg).altitudeDeg - horizonDeg
+        var ms = dayStartEpochMillis + stepMs
+        while (ms <= dayStartEpochMillis + dayMs) {
+            val alt = moonPosition(ms, latitudeDeg, longitudeDeg).altitudeDeg - horizonDeg
+            if (riseHour == null && prevAlt < 0.0 && alt >= 0.0) {
+                var lo = prevMs
+                var hi = ms
+                repeat(12) {
+                    val mid = (lo + hi) / 2L
+                    val midAlt = moonPosition(mid, latitudeDeg, longitudeDeg).altitudeDeg - horizonDeg
+                    if (midAlt >= 0.0) hi = mid else lo = mid
+                }
+                riseHour = (((lo + hi) / 2L) - dayStartEpochMillis) / 3_600_000.0
+            } else if (setHour == null && prevAlt >= 0.0 && alt < 0.0) {
+                var lo = prevMs
+                var hi = ms
+                repeat(12) {
+                    val mid = (lo + hi) / 2L
+                    val midAlt = moonPosition(mid, latitudeDeg, longitudeDeg).altitudeDeg - horizonDeg
+                    if (midAlt < 0.0) hi = mid else lo = mid
+                }
+                setHour = (((lo + hi) / 2L) - dayStartEpochMillis) / 3_600_000.0
+            }
+            if (riseHour != null && setHour != null) break
+            prevMs = ms
+            prevAlt = alt
+            ms += stepMs
+        }
+        return MoonRiseSet(moonriseHour = riseHour, moonsetHour = setHour)
     }
 
     private fun horizontalPosition(latRad: Double, decRad: Double, hourAngleRad: Double): SkyBodyPosition {
