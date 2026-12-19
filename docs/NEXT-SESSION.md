@@ -1985,3 +1985,9 @@ otifInk).
 - **أيقونات الأشهر المتميزة:** `JinanGlyphs` صار لكل شهر أيقونة خاصة: رجب (هلال وسيف) · شعبان (لآلئ) · رمضان (هلال ونجمة) · شوال/عيد (نجمة احتفال) · ذو الحجة (كعبة) · ذو القعدة (خيمة) · محرم (دمعة) · صفر (قبة) · ربيع (زهرة) · جمادى (بلّورة ثلج) — إضافة للزيارة/الدعاء/الصلاة/الليلة/المفتاح.
 - **تنظيف البناء:** أُزيلت مجلدات `.gradle` و`build` و`androidApp/build` و`shared/build` و`desktopApp/build` و`webApp/build` و`.kotlin` محليًا؛ البناء والتحقق عبر GitHub Actions فقط.
 - **CI:** تشغيل `release.yml` يدويًا على `e87cd53` → **ناجح** (Run `50495767678`: Android Release + Windows Desktop + Web PWA).
+
+### نشر v1.3.29 (2026-12-19)
+- الوسم `v1.3.29` مدفوع على الالتزام `807e107`.
+- CI الوسم `50497092198`: **success** — Build & Release Signed APK + Build Windows Desktop (MSI & Portable) + Build & Deploy Web PWA.
+- GitHub Release «إمساكية كرار 2026 v1.3.29» منشور بأصول: `amsakkarrar-release.apk` (29.06MB)، `amsakkarrar-web-pwa.zip` (29.27MB)، `amsakkarrar-windows-x64.msi` (122.48MB)، `amsakkarrar-windows-x64.zip` (121.5MB)، و`androidApp-release.apk` (29.06MB).
+- **التالي:** لا شيء متبقٍّ في الدفعة الحالية (v1.3.29)؛ كل النقاط منفّذة ومبنية ومختبَرة عبر GitHub Actions فقط.
