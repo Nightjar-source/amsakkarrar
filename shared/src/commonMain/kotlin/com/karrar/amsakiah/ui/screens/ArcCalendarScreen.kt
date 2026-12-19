@@ -160,10 +160,10 @@ fun ArcCalendarScreen(
             PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
         }
         val visibleTodayIds = remember(settings, today) { PrayerCalculator.visibleIds(settings, today) }
-        val nextPrayerId = remember(visibleTodayIds, todayTimes, nowSeconds) {
-            visibleTodayIds.firstOrNull { id ->
-                ((todayTimes[id] ?: 0.0) * 3600).toInt() > nowSeconds
-            } ?: visibleTodayIds.firstOrNull()
+        val nextPrayerId = remember(settings, today, nowSeconds / 60) {
+            // نفس منطق «الصلاة القادمة» الموحّد (PrayerSchedule) المستخدم في الإشعارات والودجت.
+            // المفتاح بالدقيقة لأن كل مواعيد الجدول المقرّبة على حدود الدقائق.
+            PrayerCalculator.nextPrayerId(settings, today, nowSeconds)?.first
         }
 
         var headerHeightPx by remember { mutableIntStateOf(0) }

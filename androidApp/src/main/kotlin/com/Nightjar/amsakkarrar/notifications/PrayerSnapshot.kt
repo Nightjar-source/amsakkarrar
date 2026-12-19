@@ -6,41 +6,16 @@ import com.karrar.amsakiah.core.settings.AppSettings
 import com.karrar.amsakiah.core.settings.SettingsStorage
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
+import com.karrar.amsakiah.core.state.PrayerOccurrence
+import com.karrar.amsakiah.core.state.PrayerSchedule
 import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
-import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
 private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
-
-/**
- * تقريب وقت الصلاة إلى الدقيقة كما يعرضه `formatHourOfDay` تمامًا
- * (مع ترحيل 60→الساعة التالية، و24→الساعة صفر من اليوم التالي) —
- * يُستخدم في اللقطة والمنبهات معًا كي يقع الأذان/الإشعار في نفس اللحظة المعروضة حرفيًا.
- */
-internal fun roundedPrayerEpochMs(date: LocalDate, raw: Double, zone: TimeZone): Long {
-    val local = ((raw % 24.0) + 24.0) % 24.0
-    var h = local.toInt()
-    var m = ((local - h) * 60.0).roundToInt()
-    var targetDate = date
-    if (m >= 60) {
-        h += 1
-        m = 0
-    }
-    if (h >= 24) {
-        h -= 24
-        targetDate = date.plus(DatePeriod(days = 1))
-    }
-    return LocalDateTime(targetDate.year, targetDate.monthNumber, targetDate.dayOfMonth, h, m)
-        .toInstant(zone)
-        .toEpochMilliseconds()
-}
 
 object SettingsLoader {
 
@@ -78,7 +53,7 @@ data class PrayerSnapshot(
     val periodEndLabel: String,
     val fajrText: String,
     val maghribText: String,
-    /** الصلاة التي تأتي بعد الصلاة القادمة (تستخدم في إشعار الأذان) */
+    /** الصلاة التي تأتي بعد الصلاة القادمة (من الجدول الموحّد) */
     val afterLabel: String,
     val afterTime: String,
     /**
@@ -129,52 +104,50 @@ object PrayerSnapshotLoader {
         val today = now.date
         val hijri = PrayerCalculator.hijriFor(settings, today)
         val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
-        val tomorrow = today.plus(DatePeriod(days = 1))
-        val tomorrowTimes = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, tomorrow), settings)
-
         val nowSeconds = PrayerCalculator.secondsOfDay(now)
         val ids = PrayerCalculator.visibleIds(settings, today)
         // العدّاد والإشعار الحي يدوران حول الأوقات التي اختارها المستخدم فقط
         val liveIds = PrayerCalculator.liveIds(settings, today)
+        // «العدّاد الحي» لا يدور إلا حول صلوات فعلية (تُستبعد الشروق/الغروب/الإسفار
+        // من كل مسارات «الصلاة القادمة» حتى عند تفريغ اختيار الإشعار الحي).
         val prayerIds = liveIds.ifEmpty {
-            PrayerCalculator.visibleIds(settings, today)
+            ids
+        }.filter {
+            PrayerSchedule.isPrayer(it)
         }.ifEmpty {
             listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
-        }
+        }.toSet()
 
-        // نبني جدولًا زمنيًا مطلقًا (UTC ms) للأمس واليوم والغد —
-        // يعبر منتصف الليل والتوقيت الصيفي بدقة تامة، بلا أي خطأ في شريط التقدم أو العدّاد.
-        data class OccMs(val id: String, val epochMs: Long, val raw: Double)
+        // **المصدر الواحد** (`PrayerSchedule`): جدول مطلق للأمس واليوم والغد وبعده،
+        // بنفس تقريب الدقيقة المعروض — يعبر منتصف الليل والتوقيت الصيفي بدقة تامة.
         val yesterday = today.plus(DatePeriod(days = -1))
-        val yesterdayTimes = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, yesterday), settings)
-        val occurrences = ArrayList<OccMs>(prayerIds.size * 3)
-        fun appendDay(date: LocalDate, map: Map<String, Double>) {
-            prayerIds.forEach { id ->
-                val raw = map[id] ?: return@forEach
-                occurrences += OccMs(id, roundedPrayerEpochMs(date, raw, zone), raw)
-            }
-        }
-        appendDay(yesterday, yesterdayTimes)
-        appendDay(today, times)
-        appendDay(tomorrow, tomorrowTimes)
-        occurrences.sortBy { it.epochMs }
+        val dayAfterTomorrow = today.plus(DatePeriod(days = 2))
+        val occurrences = PrayerSchedule
+            .occurrences(settings, yesterday, dayAfterTomorrow)
+            .filter { it.id in prayerIds }
 
         // هامش 900ms: إذا بقي أقل من ثانية للصلاة، ننتقل فورًا للتالية حتى لا يقفز Chronometer للسالب.
         val leadCutoffMs = nowMs + 900L
         val foundNext = occurrences.indexOfFirst { it.epochMs > leadCutoffMs }
         val nextIndex = if (foundNext >= 0) foundNext else occurrences.lastIndex.coerceAtLeast(0)
-        val nextOcc = occurrences.getOrNull(nextIndex)
-            ?: OccMs(prayerIds.firstOrNull() ?: "fajr", nowMs + 60_000L, times[prayerIds.firstOrNull()] ?: 5.0)
+        val fallbackId = prayerIds.firstOrNull() ?: "fajr"
+        val nextOcc = occurrences.getOrNull(nextIndex) ?: PrayerOccurrence(
+            id = fallbackId,
+            label = PrayerMeta.label(fallbackId),
+            epochMs = nowMs + 60_000L,
+            rawHour = times[fallbackId] ?: 5.0,
+            date = today,
+            isPrayer = PrayerSchedule.isPrayer(fallbackId)
+        )
         val previousOcc = if (nextIndex > 0) {
             occurrences[nextIndex - 1]
         } else {
-            OccMs(nextOcc.id, nextOcc.epochMs - 3_600_000L, nextOcc.raw)
+            nextOcc.copy(epochMs = nextOcc.epochMs - 3_600_000L)
         }
         val afterOcc = occurrences.getOrNull(nextIndex + 1) ?: nextOcc
 
         val nextId = nextOcc.id
         val afterId = afterOcc.id
-        val nextRaw = nextOcc.raw
         val remainingMillis = (nextOcc.epochMs - nowMs).coerceAtLeast(1_000L)
         val remaining = (remainingMillis / 1000L).toInt().coerceAtLeast(1)
         val periodMillis = (nextOcc.epochMs - previousOcc.epochMs).coerceAtLeast(1_000L)
@@ -202,8 +175,9 @@ object PrayerSnapshotLoader {
             PrayerEntry(id, PrayerMeta.label(id), "$time $amPm", id == nextId)
         }
 
-        val (afterH, afterM) = format12(afterOcc.raw)
-        val (nextH, nextAmPm) = format12(nextRaw)
+        // الوقت المعروض يُشتق من نفس الطابع المطلق الذي يقع عنده الأذان — تطابق حرفي.
+        val nextTime = PrayerSchedule.timeText(nextOcc.epochMs, zone)
+        val afterTime = PrayerSchedule.timeText(afterOcc.epochMs, zone)
 
         return PrayerSnapshot(
             settings = settings,
@@ -216,7 +190,7 @@ object PrayerSnapshotLoader {
             clock = "${now.hour.toString().padStart(2, '0')}:${now.minute.toString().padStart(2, '0')}",
             entries = entries,
             nextLabel = PrayerMeta.label(nextId),
-            nextTime = "$nextH $nextAmPm",
+            nextTime = nextTime,
             remainingSeconds = remaining,
             remainingHours = remaining / 3600,
             remainingMinutes = (remaining % 3600) / 60,
@@ -230,7 +204,7 @@ object PrayerSnapshotLoader {
             fajrText = PrayerCalculator.formatHour(fajr).first,
             maghribText = PrayerCalculator.formatHour(maghrib).first,
             afterLabel = PrayerMeta.label(afterId),
-            afterTime = "$afterH $afterM",
+            afterTime = afterTime,
             generatedAtElapsed = android.os.SystemClock.elapsedRealtime(),
             nowSeconds = nowSeconds,
             weatherText = runCatching {
@@ -248,11 +222,11 @@ object PrayerSnapshotLoader {
         )
     }
 
-    fun todayDate(settings: AppSettings): LocalDate = PrayerCalculator.todayDate(settings)
+    fun todayDate(settings: AppSettings) = PrayerCalculator.todayDate(settings)
 
-    /** يعيد (الوقت بصيغة 12 ساعة، اللاحقة ص/م) */
-    fun format12(rawHour: Double): Pair<String, String> {
-        val (time, amPm, _) = PrayerCalculator.formatHour(rawHour)
+    /** يعيد (الوقت بصيغة 12 ساعة، اللاحقة ص/م) — من الطابع المطلق الموحد. */
+    fun formatEpoch12(epochMs: Long, settings: AppSettings): Pair<String, String> {
+        val (time, amPm, _) = PrayerSchedule.formatEpoch(epochMs, PrayerCalculator.zoneOf(settings))
         return time to amPm
     }
 }

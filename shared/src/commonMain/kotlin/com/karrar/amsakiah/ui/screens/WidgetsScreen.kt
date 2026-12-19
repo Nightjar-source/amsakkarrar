@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
+import com.karrar.amsakiah.core.state.PrayerSchedule
 import com.karrar.amsakiah.core.widgets.WidgetPinBridge
 import com.karrar.amsakiah.ui.adaptive.ScreenHorizontalMargin
 import com.karrar.amsakiah.ui.adaptive.contentEnd
@@ -60,7 +61,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.math.roundToInt
 
 private data class WidgetDef(
     val key: String,
@@ -138,21 +138,14 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
     var message by remember { mutableStateOf<String?>(null) }
 
     val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
-    val nowLdt = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
-    val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
+    val nowMs = state.now.toEpochMilliseconds()
+    val nowLdt = remember(nowMs, zone) { state.now.toLocalDateTime(zone) }
     val date = nowLdt.date
     val hijri = remember(settings, date) { PrayerCalculator.hijriFor(settings, date) }
     val times = remember(settings, date) {
         PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
     }
-    // أوقات غد — للانتقال الفوري بعد آخر صلاة اليوم (العشاء) بلا تعليق عند الصفر.
-    val tomorrowTimes = remember(settings, date) {
-        PrayerCalculator.adjustedTimes(
-            PrayerCalculator.timesFor(settings, date.plus(DatePeriod(days = 1))),
-            settings
-        )
-    }
-    val widgetPrayers = listOf("imsak", "fajr", "dhuhr", "asr", "maghrib", "isha")
+    val widgetPrayers = remember { listOf("imsak", "fajr", "dhuhr", "asr", "maghrib", "isha") }
     val entries = remember(times) {
         widgetPrayers.mapNotNull { id ->
             val raw = times[id] ?: return@mapNotNull null
@@ -160,32 +153,27 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
             Triple(id, PrayerMeta.label(id), "$t12 $ap")
         }
     }
-    val nextEntryToday = entries.firstOrNull { (id, _, _) ->
-        ((times[id] ?: 0.0) * 3600.0) > nowSeconds
+    // نفس الجدول الموحّد `PrayerSchedule` الذي تستخدمه الودجت الحقيقية والإشعارات
+    // (تقريب الدقيقة نفسه وطوابع مطلقة تعبر منتصف الليل) — لا حساب موازٍ للمعاينة.
+    val widgetOccurrences = remember(settings, date) {
+        PrayerSchedule
+            .occurrences(settings, date.plus(DatePeriod(days = -1)), date.plus(DatePeriod(days = 1)))
+            .filter { it.id in widgetPrayers }
     }
-    // بعد آخر صلاة اليوم: يعدّ إلى أول صلاة من غد بحسب التقويم الفلكي الحقيقي،
-    // فلا يبقى العدّاد معلّقًا عند الصفر حتى منتصف الليل (كما في شاشة «اليوم»).
-    val rolledToTomorrow = nextEntryToday == null
-    val nextId = (nextEntryToday ?: entries.firstOrNull())?.first ?: "fajr"
-    val nextLabel = PrayerMeta.label(nextId)
-    val nextTime = times[nextId] ?: 0.0
-    val nextEffectiveTime = if (rolledToTomorrow) tomorrowTimes[nextId] ?: nextTime else nextTime
-    val remaining = (if (rolledToTomorrow) {
-        (86400 - nowSeconds) + (nextEffectiveTime * 3600.0).toInt()
-    } else {
-        ((nextEffectiveTime * 3600.0) - nowSeconds).toInt()
-    }).coerceAtLeast(0)
+    val nextOcc = widgetOccurrences.firstOrNull { it.epochMs > nowMs + 900L } ?: widgetOccurrences.lastOrNull()
+    val previousOcc = nextOcc?.let { target ->
+        widgetOccurrences.lastOrNull { it.epochMs < target.epochMs }
+    }
+    val nextId = nextOcc?.id ?: "fajr"
+    val nextLabel = nextOcc?.label ?: PrayerMeta.label(nextId)
+    val nextTime = nextOcc?.rawHour ?: times[nextId] ?: 0.0
+    val remaining = nextOcc?.let { ((it.epochMs - nowMs) / 1000L).toInt().coerceAtLeast(0) } ?: 0
     val countdown = PrayerCalculator.countdownText(remaining)
-    val progress = run {
-        val previous = entries.mapNotNull { (id, _, _) -> times[id] }.lastOrNull { it * 3600.0 <= nowSeconds }
-            ?: 0.0
-        val start = previous * 3600.0
-        val end = if (rolledToTomorrow) {
-            86400.0 + nextEffectiveTime * 3600.0
-        } else {
-            nextEffectiveTime * 3600.0
-        }
-        ((nowSeconds - start) / (end - start).coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+    val progress = if (nextOcc != null && previousOcc != null && nextOcc.epochMs > previousOcc.epochMs) {
+        ((nowMs - previousOcc.epochMs).toDouble() /
+            (nextOcc.epochMs - previousOcc.epochMs).toDouble()).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
     }
 
 

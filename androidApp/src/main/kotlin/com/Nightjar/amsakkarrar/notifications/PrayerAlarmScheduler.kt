@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
+import com.karrar.amsakiah.core.state.PrayerSchedule
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 
@@ -27,7 +28,6 @@ class PrayerAlarmScheduler(private val context: Context) {
         // بلا إذن إشعارات لا نجدول أذانًا ولا إشعارًا حيًا (يُعاد الفحص عند
         // منح الإذن لأن الواجهة تستدعي rescheduleAll عبر SettingsChangeBus).
         val notifAllowed = NotificationPermissionGate.isGranted(context)
-        val zone = PrayerCalculator.zoneOf(settings)
         val today = PrayerCalculator.todayDate(settings)
 
         // إلغاء كل ما سبق جدولته (بما فيه منبهات التذكير الملغاة من الإصدارات القديمة)
@@ -48,39 +48,41 @@ class PrayerAlarmScheduler(private val context: Context) {
         var earliestLiveLeadTrigger: Pair<Long, String>? = null
         var earliestLiveBoundaryTrigger: Pair<Long, String>? = null
 
-        for (day in 0..DAYS_AHEAD) {
-            val date = today.plus(DatePeriod(days = day))
-            val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
+        // نفس الجدول الموحّد (`PrayerSchedule`) الذي تبني عليه اللقطة والإشعار والودجت:
+        // تقريب الدقيقة واحد وطوابع مطلقة واحدة، فيقع الأذان في اللحظة المعروضة بالضبط.
+        val dates = (0..DAYS_AHEAD).map { today.plus(DatePeriod(days = it)) }
+        val dayIndex = dates.withIndex().associate { (index, date) -> date to index }
+        val occurrences = PrayerSchedule.occurrences(settings, dates)
+        val now = System.currentTimeMillis()
 
-            PrayerMeta.order.forEachIndexed { index, id ->
-                val raw = times[id] ?: return@forEachIndexed
-                // نفس تقريب اللقطة/العرض إلى الدقيقة حرفيًا: الأذان يقع في اللحظة المعروضة بالضبط.
-                val triggerAt = roundedPrayerEpochMs(date, raw, zone)
-                val now = System.currentTimeMillis()
-                if (triggerAt <= now) return@forEachIndexed
+        for (occ in occurrences) {
+            if (occ.epochMs <= now) continue
+            val id = occ.id
+            val triggerAt = occ.epochMs
 
-                // منبه الأذان لا يُجدول إن بقي أقل من ثانيتين على الموعد (تفادي إطلاق فوري متكرر).
-                val adhanScheduled =
-                    notifAllowed && settings.adhanEnabled && id in adhanIds && triggerAt > now + 2000
-                if (adhanScheduled) {
-                    scheduleAdhan(day, index, id, triggerAt)
+            // منبه الأذان لا يُجدول إن بقي أقل من ثانيتين على الموعد (تفادي إطلاق فوري متكرر).
+            val adhanScheduled =
+                notifAllowed && settings.adhanEnabled && id in adhanIds && triggerAt > now + 2000
+            if (adhanScheduled) {
+                val day = dayIndex[occ.date] ?: continue
+                val index = PrayerMeta.order.indexOf(id).coerceAtLeast(0)
+                scheduleAdhan(day, index, id, triggerAt)
+            }
+            if (notifAllowed && settings.liveNotification && id in liveIds) {
+                // نافذة الظهور المسبقة للإشعار الحي (liveLeadMinutes > 0) — إنذار واحد لأقرب نافذة.
+                if (leadMs > 0) {
+                    val leadAt = triggerAt - leadMs
+                    if (leadAt > now + 2000 && (earliestLiveLeadTrigger == null || leadAt < earliestLiveLeadTrigger!!.first)) {
+                        earliestLiveLeadTrigger = leadAt to id
+                    }
                 }
-                if (notifAllowed && settings.liveNotification && id in liveIds) {
-                    // نافذة الظهور المسبقة للإشعار الحي (liveLeadMinutes > 0) — إنذار واحد لأقرب نافذة.
-                    if (leadMs > 0) {
-                        val leadAt = triggerAt - leadMs
-                        if (leadAt > now + 2000 && (earliestLiveLeadTrigger == null || leadAt < earliestLiveLeadTrigger!!.first)) {
-                            earliestLiveLeadTrigger = leadAt to id
-                        }
-                    }
-                    // حلول وقت الصلاة نفسه: إن لم يكن منبه الأذان سيعمل لهذه الصلاة (الأذان مطفأ
-                    // أو الصلاة غير مختارة له)، نجدول إنذار حدّ دقيقًا يحدّث الإشعار الحي في اللحظة
-                    // نفسها (ينتقل للصلاة التالية أو يختفي إن لم تبدأ نافذتها) بدل انتظار التحديث الدوري.
-                    if (!adhanScheduled && triggerAt > now + 100 &&
-                        (earliestLiveBoundaryTrigger == null || triggerAt < earliestLiveBoundaryTrigger!!.first)
-                    ) {
-                        earliestLiveBoundaryTrigger = triggerAt to id
-                    }
+                // حلول وقت الصلاة نفسه: إن لم يكن منبه الأذان سيعمل لهذه الصلاة (الأذان مطفأ
+                // أو الصلاة غير مختارة له)، نجدول إنذار حدّ دقيقًا يحدّث الإشعار الحي في اللحظة
+                // نفسها (ينتقل للصلاة التالية أو يختفي إن لم تبدأ نافذتها) بدل انتظار التحديث الدوري.
+                if (!adhanScheduled && triggerAt > now + 100 &&
+                    (earliestLiveBoundaryTrigger == null || triggerAt < earliestLiveBoundaryTrigger!!.first)
+                ) {
+                    earliestLiveBoundaryTrigger = triggerAt to id
                 }
             }
         }

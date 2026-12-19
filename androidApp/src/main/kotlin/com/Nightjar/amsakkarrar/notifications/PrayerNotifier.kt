@@ -19,25 +19,30 @@ object PrayerNotifier {
     /**
      * احتياط الصوت: إشعار على قناة تحمل `adhan.mp3` نفسه.
      * يُستدعى فقط إذا فشل تشغيل [AdhanService] أو فتح ملف الصوت.
+     *
+     * الوقت الحالي والصلاة القادمة يُجلبان من المصدر الموحّد عبر [AdhanCardResolver]
+     * بنفس معرّف الصلاة (`prayerId`) — لا فهرسة بالاسم داخل قائمة جزئية.
      */
-    fun showAdhanFallback(context: Context, prayerLabel: String) {
+    fun showAdhanFallback(context: Context, prayerLabel: String, prayerId: String? = null) {
         if (!NotificationPermissionGate.isGranted(context)) return
         NotificationChannels.createAll(context)
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         // بطاقة واحدة لكل حدث: أزل أي نسخة سابقة قبل النشر.
         runCatching { manager.cancel(NotificationDesign.PRAYER_ID) }
-        val snapshot = runCatching { PrayerSnapshotLoader.load(context) }.getOrNull()
-        val entries = snapshot?.entries.orEmpty()
-        val index = entries.indexOfFirst { it.label == prayerLabel }.let { if (it < 0) 0 else it }
-        val current = entries.getOrNull(index)?.time ?: snapshot?.nextTime ?: "--:--"
-        val next = entries.getOrNull((index + 1) % entries.size.coerceAtLeast(1))
+        val times = runCatching {
+            AdhanCardResolver.resolve(context, prayerId, prayerLabel)
+        }.getOrNull() ?: AdhanCardTimes(
+            currentTime = "--:--",
+            nextLabel = "",
+            nextTime = "--:--"
+        )
 
         val notification = NotificationDesign.buildPrayer(
             context = context,
             prayerLabel = prayerLabel,
-            currentTime = current,
-            nextLabel = next?.label ?: snapshot?.afterLabel ?: "",
-            nextTime = next?.time ?: snapshot?.afterTime ?: "--:--",
+            currentTime = times.currentTime,
+            nextLabel = times.nextLabel,
+            nextTime = times.nextTime,
             channel = NotificationChannels.ADHAN_FALLBACK,
             // لا مهلة: قد يكون ملف الأذان طويلًا، ويجب ألا يُزال أثناء الصوت.
             timeoutAfterMs = 0L

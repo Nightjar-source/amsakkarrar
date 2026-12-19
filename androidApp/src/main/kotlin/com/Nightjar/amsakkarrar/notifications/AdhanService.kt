@@ -42,7 +42,10 @@ class AdhanService : Service() {
     private var preview = false
     private var previousAlarmVolume: Int? = null
 
-    /** الصلاة التي يعزف أذانها الآن — لمنع إعادة التشغيل من الصفر. */
+    /** هل نُبقي بطاقة الأذان الاحتياطية بعد إيقاف الخدمة؟ */
+    private var keepCardOnStop = false
+
+    /** الصلاة التي يعزف أذانها الآن (المعرّف أو الاسم) — لمنع إعادة التشغيل من الصفر. */
     private var currentPrayer: String? = null
 
     private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -63,8 +66,10 @@ class AdhanService : Service() {
         }
 
         val prayer = intent?.getStringExtra(EXTRA_PRAYER) ?: "الصلاة"
+        val prayerId = intent?.getStringExtra(EXTRA_PRAYER_ID)?.takeIf { it.isNotBlank() }
         val vibrate = intent?.getBooleanExtra(EXTRA_VIBRATE, false) ?: false
         preview = intent?.action == ACTION_PREVIEW
+        keepCardOnStop = false
 
         // بوابة الإذن: لا أذان حقيقي بلا POST_NOTIFICATIONS (المعاينة اليدوية
         // من الإعدادات مستثناة لأنها لا تعمل إلا بعد منح الإذن في الواجهة).
@@ -78,26 +83,28 @@ class AdhanService : Service() {
 
         // إعادة إرسال الأمر نفسه (منبه مكرر أو إعادة تشغيل النظام للخدمة)
         // يجب ألا تقطع الأذان الجاري وتعيده من الثانية صفر.
-        if (!preview && currentPrayer == prayer && player?.isPlaying == true) {
+        val playbackKey = prayerId ?: prayer
+        if (!preview && currentPrayer == playbackKey && player?.isPlaying == true) {
             // نؤكد حالة الخدمة الأمامية فقط (مطلوب بعد كل startForegroundService).
-            startForegroundSafely(prayer, preview)
+            startForegroundSafely(prayer, prayerId, preview)
             return START_NOT_STICKY
         }
 
-        if (!startForegroundSafely(prayer, preview)) {
-            // بلا خدمة أمامية قد يقتل النظام الصوت بلا إشعار — الأفضل الاحتياط.
-            PrayerNotifier.showAdhanFallback(this, prayer)
-            stopPlayback()
+        if (!startForegroundSafely(prayer, prayerId, preview)) {
+            // بلا خدمة أمامية قد يقتل النظام الصوت بلا إشعار — الأفضل الاحتياط
+            // مع الإبقاء على بطاقة الأذان الاحتياطية ظاهرة بعد إيقاف الخدمة.
+            PrayerNotifier.showAdhanFallback(this, prayer, prayerId)
+            stopPlayback(keepNotification = true)
             return START_NOT_STICKY
         }
 
         if (vibrate && !preview) startVibration()
-        startPlayback(prayer)
+        startPlayback(prayer, prayerId)
 
         return START_NOT_STICKY
     }
 
-    private fun startPlayback(prayer: String) {
+    private fun startPlayback(prayer: String, prayerId: String?) {
         // أي تشغيل سابق في نفس الخدمة (معاينة أثناء أذان) يُحرّر أولًا:
         // وإلا بقي MediaPlayer القديم يعزف مع الجديد.
         releasePlayer()
@@ -112,9 +119,9 @@ class AdhanService : Service() {
             usage = AudioAttributes.USAGE_ALARM
         )
         if (mp == null) {
-            // لم نستطع فتح الملف — نعرض إشعارًا بقناة تحمل الصوت المخصص نفسه.
-            PrayerNotifier.showAdhanFallback(this, prayer)
-            stopPlayback()
+            // لم نستطع فتح الملف — نعرض إشعارًا بقناة تحمل الصوت المخصص نفسه ونبقيه ظاهرًا.
+            PrayerNotifier.showAdhanFallback(this, prayer, prayerId)
+            stopPlayback(keepNotification = true)
             return
         }
 
@@ -124,23 +131,23 @@ class AdhanService : Service() {
         }
         runCatching { mp.setVolume(1.0f, 1.0f) }
         player = mp
-        currentPrayer = prayer
+        currentPrayer = prayerId ?: prayer
         mp.setOnCompletionListener { stopPlayback() }
         mp.setOnErrorListener { _, _, _ ->
-            PrayerNotifier.showAdhanFallback(this, prayer)
-            stopPlayback()
+            PrayerNotifier.showAdhanFallback(this, prayer, prayerId)
+            stopPlayback(keepNotification = true)
             true
         }
 
         runCatching { mp.start() }.onFailure {
-            PrayerNotifier.showAdhanFallback(this, prayer)
-            stopPlayback()
+            PrayerNotifier.showAdhanFallback(this, prayer, prayerId)
+            stopPlayback(keepNotification = true)
             return
         }
 
-        // نجاح المسار الأساسي: أزل أي بطاقة احتياطية سبق نشرها حتى لا يبقى
-        // إشعاران لنفس الحدث (كانت تظهر البطاقة الاحتياطية مع البطاقة الصامتة).
-        PrayerNotifier.clearFallback(this)
+        // نجاح المسار الأساسي: بطاقة التشغيل المنشورة عبر startForeground تستبدل
+        // تلقائيًا أي بطاقة سابقة بنفس المعرّف (PRAYER_ID) — لا حاجة لإلغاء شيء
+        // (كان إلغاء المعرّف نفسه يمحو بطاقة الخدمة الأمامية الجارية).
 
         // حرس وقت: المدة الفعلية + 5 ثوانٍ كهامش.
         val durationMs = runCatching { mp.duration.toLong() }.getOrDefault(0L)
@@ -155,9 +162,9 @@ class AdhanService : Service() {
      * هنا عبر `ServiceCompat` يضمن عدم رمي `MissingForegroundServiceType`
      * ويوحّد السلوك من API 24 حتى 37+.
      */
-    private fun startForegroundSafely(prayer: String, isPreview: Boolean): Boolean =
+    private fun startForegroundSafely(prayer: String, prayerId: String?, isPreview: Boolean): Boolean =
         runCatching {
-            val notification = buildNotification(prayer, isPreview)
+            val notification = buildNotification(prayer, prayerId, isPreview)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -256,7 +263,7 @@ class AdhanService : Service() {
         player = null
     }
 
-    private fun stopPlayback() {
+    private fun stopPlayback(keepNotification: Boolean = false) {
         PlaybackCoordinator.unregister(audioOwner)
         handler.removeCallbacks(watchdog)
         currentPrayer = null
@@ -265,17 +272,22 @@ class AdhanService : Service() {
         abandonAudioFocus()
         runCatching { vibrator?.cancel() }
         vibrator = null
+        if (keepNotification) keepCardOnStop = true
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                // DETACH يُبقي بطاقة الأذان الاحتياطية ظاهرة بعد إيقاف الخدمة.
+                stopForeground(if (keepNotification) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
             } else {
                 @Suppress("DEPRECATION")
-                stopForeground(true)
+                stopForeground(!keepNotification)
             }
         }
-        // ضمان إضافي: لا يبقى إشعار تشغيل بعد الإيقاف حتى لو تجاهله النظام.
-        runCatching {
-            getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+        // ضمان إضافي: لا يبقى إشعار تشغيل بعد الإيقاف حتى لو تجاهله النظام
+        // (ما لم تكن البطاقة المبقاة بطاقة الأذان الاحتياطية).
+        if (!keepNotification) {
+            runCatching {
+                getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+            }
         }
         stopSelf()
     }
@@ -284,20 +296,30 @@ class AdhanService : Service() {
      * بطاقة **واحدة** لكل حدث: خدمة الأذان تنشر بطاقة التشغيل بالمعرّف نفسه
      * [NotificationDesign.PRAYER_ID] الذي نشرته بطاقة الوصول، فتحل محلها بدل
      * أن تظهر بطاقتان متتاليتان (كان سابقًا 4001 + 3101).
+     *
+     * وقت الصلاة الحالية و«الصلاة القادمة» يُستخرجان من المصدر الموحّد
+     * [AdhanCardResolver] (نفس جدول الودجت والإشعار الحي وشاشة اليوم) بمعرّف
+     * الصلاة — لا من فهرس نصّي داخل قائمة جزئية.
      */
-    private fun buildNotification(prayer: String, isPreview: Boolean): Notification {
-        val snapshot = runCatching { PrayerSnapshotLoader.load(this) }.getOrNull()
-        val entries = snapshot?.entries.orEmpty()
-        val index = entries.indexOfFirst { it.label == prayer }.let { if (it < 0) 0 else it }
-        val current = entries.getOrNull(index)?.time ?: snapshot?.nextTime ?: "--:--"
-        val next = entries.getOrNull((index + 1) % entries.size.coerceAtLeast(1))
+    private fun buildNotification(prayer: String, prayerId: String?, isPreview: Boolean): Notification {
+        val times = runCatching {
+            AdhanCardResolver.resolve(
+                context = this,
+                prayerId = if (isPreview) null else prayerId,
+                prayerLabel = prayer
+            )
+        }.getOrNull() ?: AdhanCardTimes(
+            currentTime = "--:--",
+            nextLabel = "",
+            nextTime = "--:--"
+        )
 
         return NotificationDesign.buildPlaying(
             context = this,
             prayerLabel = prayer,
-            currentTime = current,
-            nextLabel = next?.label ?: snapshot?.afterLabel.orEmpty(),
-            nextTime = next?.time ?: snapshot?.afterTime ?: "--:--",
+            currentTime = times.currentTime,
+            nextLabel = times.nextLabel,
+            nextTime = times.nextTime,
             preview = isPreview
         )
     }
@@ -317,9 +339,12 @@ class AdhanService : Service() {
         }
         restoreAlarmVolume()
         abandonAudioFocus()
-        // شبكة أمان: لا يبقى إشعار تشغيل بعد تدمير الخدمة بأي سبب.
-        runCatching {
-            getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+        // شبكة أمان: لا يبقى إشعار تشغيل بعد تدمير الخدمة بأي سبب
+        // (إلا البطاقة الاحتياطية التي أبقتها stopPlayback عمدًا).
+        if (!keepCardOnStop) {
+            runCatching {
+                getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+            }
         }
         super.onDestroy()
     }
@@ -334,6 +359,7 @@ class AdhanService : Service() {
 
     companion object {
         const val EXTRA_PRAYER = "prayer"
+        const val EXTRA_PRAYER_ID = "prayer_id"
         const val EXTRA_VIBRATE = "vibrate"
         const val ACTION_STOP = "com.Nightjar.amsakkarrar.STOP_ADHAN"
         const val ACTION_PREVIEW = "com.Nightjar.amsakkarrar.PREVIEW_ADHAN"

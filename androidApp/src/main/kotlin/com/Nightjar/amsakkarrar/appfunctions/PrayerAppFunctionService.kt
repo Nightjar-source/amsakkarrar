@@ -25,14 +25,15 @@ import com.karrar.amsakiah.core.settings.SettingsStorage
 import com.karrar.amsakiah.core.settings.ThemeMode
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
+import com.karrar.amsakiah.core.state.PrayerSchedule
 import com.karrar.amsakiah.core.state.SettingsChangeBus
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
-import kotlin.math.roundToInt
 
 // ============================================================================
 //  أنواع قابلة للتسلسل (AppFunctionSerializable) — توثيق KDoc سطري لكل خاصية
@@ -256,46 +257,36 @@ abstract class BasePrayerAppFunctionService : AppFunctionService() {
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     suspend fun getNextPrayer(): NextPrayerResult = guarded {
         val settings = currentSettings()
-        val now = PrayerCalculator.nowLocal(settings)
-        val today = now.date
-        val nowSeconds = PrayerCalculator.secondsOfDay(now)
-        // نفس قاعدة الصلاة القادمة في التطبيق: الأوقات الحيّة المختارة ثم الظاهرة،
-        // دون الشروق/الغروب/الإسفار (ليست صلوات تُعدّ للقادم).
-        fun prayerOnly(list: List<String>) = list.filter {
-            it != "sunrise" && it != "sunset" && it != "isfar"
-        }
-        val ids = prayerOnly(PrayerCalculator.liveIds(settings, today)).ifEmpty {
-            prayerOnly(PrayerCalculator.visibleIds(settings, today))
-        }.ifEmpty {
-            listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
-        }
-        val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
-        val nextToday = ids.firstOrNull { id ->
-            val sec = ((times[id] ?: 0.0) * 3600.0).roundToInt()
-            sec > nowSeconds
-        }
-        val nextId = nextToday ?: ids.first()
-        val isTomorrow = nextToday == null
-        val rawHour: Double
-        val remainingSeconds: Int
-        if (isTomorrow) {
-            val tomorrow = today.plus(DatePeriod(days = 1))
-            val tomorrowTimes = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, tomorrow), settings)
-            rawHour = tomorrowTimes[nextId] ?: times[nextId] ?: 0.0
-            val sec = (rawHour * 3600.0).roundToInt()
-            remainingSeconds = ((86400 - nowSeconds) + sec).coerceAtLeast(0)
-        } else {
-            rawHour = times[nextId] ?: 0.0
-            val sec = (rawHour * 3600.0).roundToInt()
-            remainingSeconds = (sec - nowSeconds).coerceAtLeast(0)
-        }
-        val (t12, amPm, t24) = PrayerCalculator.formatHour(rawHour, settings.use24Hour)
+        val zone = PrayerCalculator.zoneOf(settings)
+        val today = PrayerCalculator.todayDate(settings)
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        // نفس المصدر الموحّد `PrayerSchedule` (طوابع مطلقة بتقريب الدقيقة المعروض)
+        // الذي تستخدمه شاشة اليوم والإشعار الحي والودجت وبطاقة الأذان.
+        val occurrences = PrayerSchedule.occurrences(
+            settings,
+            today.plus(DatePeriod(days = -1)),
+            today.plus(DatePeriod(days = 2))
+        )
+        val liveIds = PrayerCalculator.liveIds(settings, today)
+            .filter { PrayerSchedule.isPrayer(it) }
+            .toSet()
+        val next = PrayerSchedule.nextInIds(occurrences, nowMs, liveIds)
+            ?: PrayerSchedule.nextVisiblePrayerAfter(settings, occurrences, nowMs)
+            ?: PrayerSchedule.nextInIds(
+                occurrences,
+                nowMs,
+                setOf("fajr", "dhuhr", "asr", "maghrib", "isha")
+            )
+            ?: occurrences.firstOrNull { it.isPrayer }
+            ?: occurrences.first()
+        val remainingSeconds = (((next.epochMs - nowMs).coerceAtLeast(1L) + 999L) / 1000L).toInt()
+        val (t12, amPm, t24) = PrayerSchedule.formatEpoch(next.epochMs, zone, settings.use24Hour)
         NextPrayerResult(
-            id = nextId,
-            label = PrayerMeta.label(nextId),
+            id = next.id,
+            label = next.label,
             time12 = if (amPm.isBlank()) t12 else "$t12 $amPm",
             time24 = t24,
-            isTomorrow = isTomorrow,
+            isTomorrow = next.date != today,
             remainingSeconds = remainingSeconds,
             remainingText = remainingText(remainingSeconds),
             city = settings.cityName,

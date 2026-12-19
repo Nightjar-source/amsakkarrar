@@ -29,7 +29,14 @@
 7. **الإصدار:** رفع `versionCode` إلى 10833 و`versionName` إلى `1.3.28` في Android وDesktop وWeb (`sw.js` v10).
 8. **ملاحظة CI Web السابقة:** فشل job `154850187478` في run `50208980331` كان فقط في خطوة `Deploy to GitHub Pages` (تزامن نشر Pages مع التشغيل السابق)، بينما نجح البناء نفسه ونجح Android Release وWindows Desktop.
 
-**التالي:** رفع التعديلات إلى `main`، تشغيل CI (`release.yml`)، التحقق من نجاح Android + Windows + Web PWA، ثم وسم الإصدار `v1.3.28` ونشره.
+9. **توحيد «الصلاة القادمة» ومصدر البيانات (بعد CI ناجح للتحديث السابق):**
+   - `PrayerSchedule.kt` (commonMain) هو **المصدر الواحد للحقيقة**: تقريب الدقيقة نفسه المعروض (`roundedEpochMs`)، جدول موحّد بطوابع UTC مطلقة (`occurrences`)، استعلامات `nextAfter`/`previousBefore`/`nextVisiblePrayerAfter`/`nextInIds` مع استبعاد الشروق/الغروب/الإسفار من كل الصلوات.
+   - `PrayerCalculator.nextPrayerId`/`visibleIds`، `PrayerSnapshotLoader.build`، `TodayScreen`، `ArcCalendarScreen`، `WidgetsScreen` (معاينة الودجت)، `PrayerAlarmScheduler`، `PrayerAppFunctionService.getNextPrayer` كلها تعتمد هذا الجدول الموحّد.
+   - **إصلاح خطأ «الصلاة القادمة» في بطاقة الأذان:** `AdhanCardResolver.kt` (جديد) يحسب وقت الصلاة الحالية و«الصلاة القادمة» من نفس الجدول؛ الصلاة الحالية تُطابق بالمعرّف `prayer_id` (مع احتياط بالاسم للمسارات القديمة) و«القادمة» = أول صلاة ظاهرة فعلية بعدها (بلا شروق/غروب/إسفار) — انتهى ظهور الشروق/الغروب أو الصفر أو خطأ نفس اليوم.
+   - `AdhanService` يستقبل `EXTRA_PRAYER_ID` (والمعاينة تُمرّر `null`) ويُبقي بطاقة الأذان الاحتياطية بعد إيقاف الخدمة (`keepCardOnStop` + `STOP_FOREGROUND_DETACH`)؛ `PrayerAlarmScheduler`/`PrayerAlarmReceiver` يمرّران المعرّف؛ `PrayerNotifier.showAdhanFallback` يعتمد `AdhanCardResolver`.
+   - CI `50484274221` (workflow_dispatch على `b20370b`) نجح: Android Release + Windows + Web PWA.
+
+**التالي:** التحقق من بناء تعديلات التوحيد عبر CI بعد الالتزام والدفع، ثم وسم الإصدار `v1.3.28` ونشره.
 
 ---
 

@@ -89,6 +89,7 @@ import com.karrar.amsakiah.core.settings.AppSettings
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
+import com.karrar.amsakiah.core.state.PrayerSchedule
 import com.karrar.amsakiah.core.arc.computeArcPhase
 import com.karrar.amsakiah.core.arc.secondsOf
 import com.karrar.amsakiah.core.weather.WeatherInfo
@@ -178,7 +179,11 @@ fun TodayScreen(
         PrayerCalculator.methodFor(settings.methodCode).isShia
     }
     val visibleIds = remember(settings, date) { PrayerCalculator.visibleIds(settings, date) }
-    val countdownIds = remember(settings, date) { PrayerCalculator.liveIds(settings, date) }
+    val countdownIds = remember(settings, date) {
+        // أوقات العدّاد = الخيارات المختارة ∩ الصلوات الفعلية (بلا شروق/غروب/إسفار)
+        // — نفس قاعدة `PrayerSchedule` في الإشعار الحي والودجت وبطاقة الأذان.
+        PrayerCalculator.liveIds(settings, date).filter { PrayerSchedule.isPrayer(it) }
+    }
 
     val phase = remember(todayTimes, tomorrowTimes, nowSeconds, isShia) {
         computeArcPhase(nowSeconds, todayTimes, tomorrowTimes, isShia, state.settings.use24Hour)
@@ -196,27 +201,34 @@ fun TodayScreen(
     val clock = PrayerCalculator.formatHour(nowLdt.hour + nowLdt.minute / 60.0, state.settings.use24Hour)
 
     // ---- العدّاد: الصلاة التالية تلقائيًا، مع إمكانية اختيار صلاة أخرى باللمس ----
-    val autoIndex = countdownIds.indexOfFirst { id ->
-        secondsOf(todayTimes[id] ?: 0.0) > nowSeconds
-    }.let { if (it < 0) 0 else it }
-    val autoTargetId = countdownIds.getOrNull(autoIndex)
+    // نفس الجدول الموحّد `PrayerSchedule` (طوابع UTC mس بتقريب الدقيقة المعروض)
+    // الذي تستخدمه الإشعارات والودجت وشاشة المسار — فلا يختلف «القادم» ولا المتبقي.
+    val nowMs = state.now.toEpochMilliseconds()
+    val countdownOccurrences = remember(settings, date, countdownIds) {
+        if (countdownIds.isEmpty()) emptyList() else {
+            PrayerSchedule.occurrences(
+                settings,
+                date.plus(DatePeriod(days = -1)),
+                date.plus(DatePeriod(days = 2))
+            ).filter { it.id in countdownIds }
+        }
+    }
+    val autoOcc = PrayerSchedule.nextAfter(countdownOccurrences, nowMs + 900L)
+    val autoTargetId = autoOcc?.id ?: countdownIds.firstOrNull()
+    val autoIndex = countdownIds.indexOf(autoTargetId).let { if (it < 0) 0 else it }
     var manualIndex by remember(countdownIds) { mutableIntStateOf(-1) }
     LaunchedEffect(autoTargetId) { manualIndex = -1 }
 
     val activeIndex = if (manualIndex in countdownIds.indices) manualIndex else autoIndex
     val targetId = countdownIds.getOrNull(activeIndex)
-    val targetTodaySec = targetId?.let { secondsOf(todayTimes[it] ?: 0.0) }
-    val targetIsTomorrow = targetTodaySec != null && nowSeconds >= targetTodaySec
-    val targetSeconds = if (targetId == null) 0 else {
-        if (targetIsTomorrow) secondsOf(tomorrowTimes[targetId] ?: 0.0) else targetTodaySec ?: 0
+    // للمعرّف المختار: أول حدوث له بعد الآن (اليوم أو غدًا) من نفس الجدول الموحّد.
+    val targetOcc = targetId?.let { id ->
+        PrayerSchedule.nextAfter(countdownOccurrences, nowMs) { it.id == id }
     }
-    val remainingSeconds = if (targetId == null) 0 else {
-        if (targetIsTomorrow) {
-            ((86400 - nowSeconds) + targetSeconds).coerceAtLeast(0)
-        } else {
-            (targetSeconds - nowSeconds).coerceAtLeast(0)
-        }
-    }
+    val targetIsTomorrow = targetOcc != null && targetOcc.date != date
+    val remainingSeconds = targetOcc
+        ?.let { ((it.epochMs - nowMs).coerceAtLeast(0L) / 1000L).toInt() }
+        ?: 0
     val (hoursLeft, minutesLeft, secondsLeft) = PrayerCalculator.countdownText(remainingSeconds)
     val targetLabel = targetId?.let { PrayerMeta.label(it) }.orEmpty()
 

@@ -188,18 +188,9 @@ object PrayerCalculator {
      */
     fun visibleIds(settings: AppSettings, date: LocalDate = todayDate(settings)): List<String> {
         val isShia = methodFor(settings.methodCode).isShia
-        // الإسفار لا يظهر إلا عندما يستخرجه المحرك (خطوط العرض العليا صيفًا)
-        val showsIsfar = AstronomicalEngine.calculatePrayerTimes(
-            year = date.year,
-            month = date.monthNumber,
-            day = date.dayOfMonth,
-            lat = settings.latitude,
-            lon = settings.longitude,
-            tzOffset = offsetHours(settings, date),
-            method = methodFor(settings.methodCode),
-            highLatRule = highLatFor(settings.highLatRule),
-            asrMethod = settings.asrMethod
-        ).isfar != null
+        // الإسفار لا يظهر إلا عندما يستخرجه المحرك (خطوط العرض العليا صيفًا) —
+        // نفس مصدر الأوقات الموحد (بما فيه الكاش المحلي) لا حساب موازٍ.
+        val showsIsfar = timesFor(settings, date).isfar != null
         return PrayerMeta.order.filter { id ->
             id in settings.visiblePrayers &&
                 (id != "sunset" || isShia) &&
@@ -245,20 +236,29 @@ object PrayerCalculator {
         }
     }
 
-    /** يعيد (معرّف الصلاة القادمة، الوقت بالثواني من منتصف الليل، هل هي غدًا) */
+    /**
+     * الصلاة القادمة الموحّدة: أول صلاة ظاهرة بعد اللحظة [nowSeconds] من يوم [date]،
+     * من نفس جدول `PrayerSchedule` الذي تستخدمه الإشعارات والودجت والمنبهات
+     * (بنفس تقريب الدقيقة المعروض) — فلا يختلف «القادم» بين شاشة وأخرى.
+     * يُعيد (المعرّف، ثواني اليوم داخل يوم الصلاة).
+     */
     fun nextPrayerId(settings: AppSettings, date: LocalDate, nowSeconds: Int): Pair<String, Int>? {
-        val ids = visibleIds(settings, date).filter { it != "sunrise" && it != "sunset" && it != "isfar" }
-        val today = adjustedTimes(timesFor(settings, date), settings)
-        for (id in ids) {
-            val raw = today[id] ?: continue
-            val sec = (raw * 3600).roundToInt()
-            if (sec > nowSeconds) return id to sec
-        }
-        val tomorrow = date.plus(DatePeriod(days = 1))
-        val nextDay = adjustedTimes(timesFor(settings, tomorrow), settings)
-        val firstId = ids.firstOrNull() ?: "fajr"
-        val raw = nextDay[firstId] ?: nextDay["fajr"] ?: 0.0
-        return firstId to (raw * 3600).roundToInt()
+        val zone = zoneOf(settings)
+        val safe = nowSeconds.coerceIn(0, 86_399)
+        val nowMs = LocalDateTime(
+            date.year, date.monthNumber, date.dayOfMonth,
+            safe / 3600,
+            (safe % 3600) / 60,
+            safe % 60
+        ).toInstant(zone).toEpochMilliseconds()
+        val occurrences = PrayerSchedule.occurrences(
+            settings,
+            date.plus(DatePeriod(days = -1)),
+            date.plus(DatePeriod(days = 2))
+        )
+        val next = PrayerSchedule.nextVisiblePrayerAfter(settings, occurrences, nowMs) ?: return null
+        val local = kotlin.time.Instant.fromEpochMilliseconds(next.epochMs).toLocalDateTime(zone)
+        return next.id to (local.hour * 3600 + local.minute * 60 + local.second)
     }
 
     fun secondsOfDay(now: kotlinx.datetime.LocalDateTime): Int =

@@ -12,6 +12,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val prayerLabel = intent.getStringExtra(EXTRA_PRAYER) ?: return
+        val prayerId = intent.getStringExtra(EXTRA_PRAYER_ID)
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val wakeLock = runCatching {
             pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "amsakkarrar:PrayerAlarmWake")?.apply {
@@ -30,6 +31,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             ACTION_ADHAN -> if (notifAllowed) {
                 val serviceIntent = Intent(context, AdhanService::class.java).apply {
                     putExtra(AdhanService.EXTRA_PRAYER, prayerLabel)
+                    putExtra(AdhanService.EXTRA_PRAYER_ID, prayerId)
                     putExtra(AdhanService.EXTRA_VIBRATE, settings.vibration)
                 }
                 val started = runCatching {
@@ -40,7 +42,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     }
                 }.isSuccess
                 if (!started) {
-                    PrayerNotifier.showAdhanFallback(context, prayerLabel)
+                    PrayerNotifier.showAdhanFallback(context, prayerLabel, prayerId)
                 }
                 // دخول وقت الصلاة يبدأ فترة جديدة: نصفر الإخفاء السابق لكن لا نُطلق صوت الإشعار الحي مع الأذان،
                 // ونترك LiveNotificationManager يلتزم بوقت التفعيل المسبق (مثلاً قبل 15 دقيقة أو دائمي).
