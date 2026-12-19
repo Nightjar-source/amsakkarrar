@@ -1,7 +1,8 @@
-package com.karrar.amsakiah.ui.components
+﻿package com.karrar.amsakiah.ui.components
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.DialogProperties
+import platform.Foundation.currentLocale
 
 actual fun platformDialogProperties(
     dismissOnBackPress: Boolean,

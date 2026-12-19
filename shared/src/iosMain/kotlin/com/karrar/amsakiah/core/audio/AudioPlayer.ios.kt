@@ -1,3 +1,5 @@
+﻿@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.karrar.amsakiah.core.audio
 
 import com.karrar.amsakiah.resources.Res
@@ -15,6 +17,7 @@ import platform.AVFAudio.setActive
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSURL
+import platform.Foundation.create
 import platform.darwin.NSObject
 
 /**
