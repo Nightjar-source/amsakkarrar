@@ -118,7 +118,88 @@ internal object JinanGlyphs {
         )
     }
 
-    /** هلال بأشعّة — لرجب وشعبان وجمادى وربيع وصفر. */
+    /** هلال بأشعّة — لشهر رجب. */
+    private val rajab: ImageVector by lazy {
+        glyph(
+            "rajab",
+            "M13.00,3.40a8.80,8.80 0 1,0 0,17.20a7.00,7.00 0 1,1 0,-17.20Z",
+            "M18.60,4.00h1.40v9.00h-1.40Z",
+            "M17.40,7.30h3.80v1.30h-3.80Z",
+            "M17.60,12.00h3.40v1.30h-3.40Z",
+            "M19.20,0.80a0.90,0.90 0 1,0 0.01,0Z"
+        )
+    }
+
+    /** هلال بثلاث لآلئ — لشعبان. */
+    private val shaban: ImageVector by lazy {
+        glyph(
+            "shaban",
+            "M12.60,3.20a8.80,8.80 0 1,0 0,17.60a7.00,7.00 0 1,1 0,-17.60Z",
+            "M18.40,3.40a1.30,1.30 0 1,0 0.01,0Z",
+            "M20.80,8.20a1.30,1.30 0 1,0 0.01,0Z",
+            "M18.20,13.20a1.30,1.30 0 1,0 0.01,0Z"
+        )
+    }
+
+    /** هلال وقبة صفراء — لصفر. */
+    private val safar: ImageVector by lazy {
+        glyph(
+            "safar",
+            "M12.40,3.60a8.60,8.60 0 1,0 0,16.80a6.80,6.80 0 1,1 0,-16.80Z",
+            "M15.60,9.20h5.60l-2.80,5.80Z",
+            "M18.40,2.60a1.00,1.00 0 1,0 0.01,0Z",
+            "M20.60,6.60a0.80,0.80 0 1,0 0.01,0Z"
+        )
+    }
+
+    /** زهرة ربيعية — لربيع الأول والآخر. */
+    private val rabi: ImageVector by lazy {
+        glyph(
+            "rabi",
+            "M12.00,10.20a4.20,4.20 0 1,0 0.01,0Z",
+            "M12.00,1.80C14.20,5.20 14.20,8.20 12.00,11.00C9.80,8.20 9.80,5.20 12.00,1.80Z",
+            "M12.00,22.20C9.80,18.80 9.80,15.80 12.00,13.00C14.20,15.80 14.20,18.80 12.00,22.20Z",
+            "M1.80,12.00C5.20,9.80 8.20,9.80 11.00,12.00C8.20,14.20 5.20,14.20 1.80,12.00Z",
+            "M22.20,12.00C18.80,14.20 15.80,14.20 13.00,12.00C15.80,9.80 18.80,9.80 22.20,12.00Z"
+        )
+    }
+
+    /** بلّورة ثلجية — لجمادى الأولى والآخرة. */
+    private val jumada: ImageVector by lazy {
+        glyph(
+            "jumada",
+            "M11.20,1.80h1.60v20.40h-1.60Z",
+            "M2.10,6.90l0.80,-1.40l18.00,10.40l-0.80,1.40Z",
+            "M21.10,6.90l-0.80,-1.40l-18.00,10.40l0.80,1.40Z",
+            "M8.60,4.20L12.00,1.20L15.40,4.20L12.00,5.60Z",
+            "M8.60,19.80L12.00,22.80L15.40,19.80L12.00,18.40Z"
+        )
+    }
+
+    /** كعبة مشرّفة — لذي الحجة. */
+    private val dhuAlHijjah: ImageVector by lazy {
+        glyph(
+            "dhuAlHijjah",
+            "M6.00,7.20h12.00v13.60h-12.00Z",
+            "M7.00,8.20h10.00v2.40h-10.00Z",
+            "M10.60,11.60h2.80v9.20h-2.80Z",
+            "M4.40,20.80h15.20v1.60h-15.20Z",
+            "M17.60,2.20a1.50,1.50 0 1,0 0.01,0Z",
+            "M20.00,5.40a1.00,1.00 0 1,0 0.01,0Z"
+        )
+    }
+
+    /** هلال وخيمة — لذي القعدة. */
+    private val dhuAlQidah: ImageVector by lazy {
+        glyph(
+            "dhuAlQidah",
+            "M11.60,3.20a8.40,8.40 0 1,0 0,16.80a6.60,6.60 0 1,1 0,-16.80Z",
+            "M13.60,14.60L19.60,8.20L21.60,20.80H15.60Z",
+            "M17.60,12.40L19.20,17.20L16.20,17.20Z"
+        )
+    }
+
+    /** هلال بأشعّة — للأشهر الأخرى. */
     private val month: ImageVector by lazy {
         glyph(
             "month",
@@ -148,8 +229,14 @@ internal object JinanGlyphs {
         title.contains("شوال") || title.contains("عيد") || title.contains("فطر") || title.contains("أضحى") -> eid
         title.contains("محرم") || title.contains("عاشوراء") || title.contains("طف") || title.contains("كربلاء") -> tear
         title.contains("قدر") || title.contains("ليلة") || title.contains("مصباح") || title.contains("الجمعة") -> lantern
-        title.contains("رجب") || title.contains("شعبان") || title.contains("جمادى") ||
-            title.contains("ربيع") || title.contains("صفر") || title.contains("ذو") || title.contains("شهر") -> month
+        title.contains("رجب") || title.contains("الأصب") -> rajab
+        title.contains("شعبان") -> shaban
+        title.contains("صفر") -> safar
+        title.contains("ربيع") -> rabi
+        title.contains("جمادى") -> jumada
+        title.contains("الحجة") || title.contains("ذو الحجة") -> dhuAlHijjah
+        title.contains("القعدة") || title.contains("ذو القعدة") -> dhuAlQidah
+        title.contains("ذو") || title.contains("شهر") -> month
         else -> key
     }
 }

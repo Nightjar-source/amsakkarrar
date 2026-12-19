@@ -595,3 +595,4 @@ shared/src/commonMain/kotlin/com/karrar/amsakiah/
 - [ ] إرسال APK + الرابطين إلى تلغرام «خاص».
 - [ ] تحديث سجل التقدم.
 | 2026-12-19 | v1.3.29 — المرحلة 1+2+3+4+5 | ترقية Kotlin 2.5.0/activity 1.13.1 وتوثيق الحزم والمهارات؛ سحب الورقة بمقاومة ونابض + تلطيف ارتداد SpringSheet/SpringDialog؛ SharedTransitionLayout/sharedElement + Page Curl للقارئ وافتراضي تكيّفي (كتاب للعريض/عمودي للهاتف)؛ JinanGlyphs لكل باب/قيمة/شهر؛ USER_PRESENT + إرشاد Autostart لـXiaomi/POCO | تجميع محلي + CI release.yml | قيد الرفع |
+| 2026-12-19 | v1.3.29 — أيقونات الأشهر + الإصدار + التحقق | أيقونات متميزة لكل شهر هجري في `JinanGlyphs`؛ رفع الإصدار إلى `1.3.29` (10834) وتحديث `sw.js` إلى v11؛ تنظيف مجلدات البناء المحلية | CI `release.yml` ناجح يدويًا على `e87cd53` (Run 50495767678) ثم بناء وسم `v1.3.29` | قيد الرفع |
