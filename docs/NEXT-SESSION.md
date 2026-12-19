@@ -1991,3 +1991,24 @@ otifInk).
 - CI الوسم `50497092198`: **success** — Build & Release Signed APK + Build Windows Desktop (MSI & Portable) + Build & Deploy Web PWA.
 - GitHub Release «إمساكية كرار 2026 v1.3.29» منشور بأصول: `amsakkarrar-release.apk` (29.06MB)، `amsakkarrar-web-pwa.zip` (29.27MB)، `amsakkarrar-windows-x64.msi` (122.48MB)، `amsakkarrar-windows-x64.zip` (121.5MB)، و`androidApp-release.apk` (29.06MB).
 - **التالي:** لا شيء متبقٍّ في الدفعة الحالية (v1.3.29)؛ كل النقاط منفّذة ومبنية ومختبَرة عبر GitHub Actions فقط.
+
+---
+
+## 🟢 2026-12-19 (متأخر) — v1.3.30: iOS CI + Hero عبر الشاشات + Page Curl شبكي AGSL
+
+**هدف الجلسة:** الدفعة التالية بعد v1.3.29: (1) إضافة iOS CI عبر مشغّل macOS، (2) تعميم العنصر المشترك Hero بين «المفاتيح» وشاشات الوجهة، (3) Page Curl شبكي حقيقي بـAGSL مع احتياط آمن.
+
+1. **iOS CI (`.github/workflows/release.yml`):**
+   - اسم الـworkflow صار «Release Multiplatform (Android + iOS + Windows + Web PWA)».
+   - job جديد `build-ios` على `macos-latest` (بعد `build-release`): JDK 21 + `:shared:linkReleaseFrameworkIosArm64 :shared:linkReleaseFrameworkIosSimulatorArm64`، ثم `xcodebuild -create-xcframework` (مع احتياط zip للمجلدين إن فشل) ورفع `amsakkarrar-ios-xcframework.zip` كـartifact وإلى GitHub Release على الوسوم.
+   - **إصلاح أخطاء iOS المتراكمة (أول تجميع فعلي لهدف iOS):** `AudioPlayer.ios.kt` أُضيف `@file:OptIn(ExperimentalForeignApi::class)` + `import platform.Foundation.create`؛ `PlatformUiHelpers.ios.kt` أُضيف `import platform.Foundation.currentLocale`.
+2. **Hero عبر الشاشات (`ui/hero/KeyHero.kt` + `AppShell.kt` + `KeysScreen.kt`):**
+   - `SharedTransitionLayout` واحد يغلّف محتوى الشل (NavDisplay + الشريط العلوي) مع `LocalAppSharedTransitionScope`.
+   - هوية المفتاح الواحدة `keyHeroSpec` (العنوان/اللون من `KararColors`) و`keyHeroForRoute`، و`HERO_KEY_PREFIX = "key-hero-"`.
+   - بطاقات `KeysScreen` (دائرة 54dp بأيقونة `KararIcons.key(id)`) مصدر `sharedBounds` عبر `LocalHeroAnimatedContentScope` (من `LocalNavAnimatedContentScope`)، والهدف شارة 32dp في `UnifiedTopBar` عبر `KeyHeroBadge` — تشمل Quran/Jinan(+JinanReader)/DailyDeeds/Duas/Qibla/Tasbih/Tasks.
+3. **Page Curl شبكي حقيقي (`ui/motion/PageCurl.kt` + actuals):**
+   - `expect fun Modifier.pageCurl(progress: () -> Float)` + `legacyPageCurl` المشترك (graphicsLayer rotationY/cameraDistance + ظل drawWithContent).
+   - Android 13+ (API 33): `RuntimeShader` AGSL (انحناء أسطواني + إسقاط منظور + بحث ثنائي + إضاءة/لمعة) عبر `RenderEffect.createRuntimeShaderEffect(...).asComposeRenderEffect()` مع `runCatching` والرجوع التلقائي إلى legacy عند فشل أي خطوة.
+   - desktop/ios/wasmJs: `actual = legacyPageCurl`؛ واستُبدل منطق الـPager في `UnifiedReaderScreen.kt` (الورقة الواحدة والمزدوجة) بـ`Modifier.pageCurl { pageOffset }`.
+4. **الإصدار:** Android `versionCode 10835` / `versionName 1.3.30`، Desktop `1.3.30`، Web `1.3.30` و`sw.js` v12 و`index.html`.
+- **CI (workflow_dispatch على `e5504e0`):** Run `50508734636` — **success** بالكامل: Android Release + Windows Desktop (MSI/ZIP) + Web PWA + **Build iOS XCFramework (macos-latest)** (~19 دقيقة).

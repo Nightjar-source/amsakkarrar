@@ -307,3 +307,9 @@ adaptive 1.3.0، navigation3-mp 1.2.0، lifecycle-mp 2.11.0).
 | kotlinx-datetime | 0.7.1 | **0.7.1** (مُبقى) | متوافقة مع material3 1.13.0 على كل الأهداف (راجع بند توحيد التجميع/الربط 0.7.1) |
 
 **المهارات:** تم التحقق من وجود 55 مهارة مثبتة في `.agents/skills` (مهارات Android الرسمية + kotlin-agent-skills + chrisbanes + performance-compose-skills + material-design-3-ui + emilkowalski + liquid-glass) و5 في `.opencode/skills` (ai-masterclass، cartoon-infographic-master، klibs-multiplatform، motion-kit، youtube-documentary-master). حُذف مجلد `.junie/skills` الشارد (أثر سابق لأداة التثبيت).
+
+## تحديث 2026-12-19 — v1.3.30 (iOS CI + Hero + Page Curl)
+- لم تُضف أي اعتمادية جديدة؛ الإصدارات كما هي (Kotlin 2.5.0، Compose Multiplatform 1.13.0، AGP 9.2.1، Gradle 9.4.1، Nav3 1.2.0).
+- iOS أول تجميع فعلي على `macos-latest`: توافق Kotlin/Native 2.5.0 تطلّب `@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)` + `import platform.Foundation.create` في `AudioPlayer.ios.kt` و`import platform.Foundation.currentLocale` في `PlatformUiHelpers.ios.kt`.
+- Page Curl شبكي يستخدم `android.graphics.RuntimeShader`/`RenderEffect` (API 33+) من SDK النظام بلا مكتبات إضافية، مع fallback على `graphicsLayer` لكل المنصات/الإصدارات.
+- رفع الإصدار إلى `1.3.30` (Android versionCode 10835، Desktop 1.3.30، Web 1.3.30 + sw v12).
