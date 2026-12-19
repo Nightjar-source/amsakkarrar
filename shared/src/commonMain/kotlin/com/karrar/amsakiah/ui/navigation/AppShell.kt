@@ -3,6 +3,8 @@ package com.karrar.amsakiah.ui.navigation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -121,7 +123,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import com.karrar.amsakiah.ui.hero.KeyHeroBadge
+import com.karrar.amsakiah.ui.hero.KeyHeroSpec
+import com.karrar.amsakiah.ui.hero.LocalAppSharedTransitionScope
+import com.karrar.amsakiah.ui.hero.LocalHeroAnimatedContentScope
+import com.karrar.amsakiah.ui.hero.keyHeroForRoute
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.state.ToastKind
 import com.karrar.amsakiah.ui.state.ToastMessage
@@ -193,7 +201,7 @@ private var lastBackMark: kotlin.time.TimeMark? = null
  * - **مشغّل أدعية واحد** مرفوع إلى الشل: شريط مدمج ≤ 30dp، ويمكن فصله ليصبح
  *   كرة عائمة تُسحب إلى أي مكان.
  */
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppShell(
     state: AppState,
@@ -467,7 +475,14 @@ fun AppShell(
 
         // المحتوى يملأ الشاشة كاملة فوق الخلفية الموحّدة — الشريط الجانبي العائم
         // يُرسم فوقه كطبقة مستقلة (مثل الشريط السفلي العائم) لا كعمود يحجز مساحة.
-        Box(Modifier.fillMaxSize()) {
+        // SharedTransitionLayout واحد يغلّف NavDisplay والشريط العلوي معًا حتى تسري
+        // عناصر Hero (بطاقة المفتاح ← شارة العنوان) عبر الشاشات دون كسر انتقالات Nav3.
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+            val appSharedScope = this@SharedTransitionLayout
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalAppSharedTransitionScope provides appSharedScope
+            ) {
+            Box(Modifier.fillMaxSize()) {
                 val contentModifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth()
@@ -533,17 +548,23 @@ fun AppShell(
                             }
                         }
                         entry(AppRoute.Keys) {
-                            Box(Modifier.fillMaxSize().clipToBounds()) {
-                                KeysScreen(
-                                    contentPadding = contentPadding,
-                                    onOpenDuas = { openKeysChild(AppRoute.Duas) },
-                                    onOpenQuran = { openKeysChild(AppRoute.Quran) },
-                                    onOpenQibla = { openKeysChild(AppRoute.Qibla) },
-                                    onOpenTasbih = { openKeysChild(AppRoute.Tasbih) },
-                                    onOpenTasks = { openKeysChild(AppRoute.Tasks) },
-                                    onOpenJinan = { openKeysChild(AppRoute.Jinan) },
-                                    onOpenDailyDeeds = { openKeysChild(AppRoute.DailyDeeds) }
-                                )
+                            // نمرّر نطاق AnimatedContent لمدخل المفاتيح عبر Local مخصّص
+                            // حتى تصل أيقونة البطاقة إلى شارة العنوان كعنصر Hero مشترك.
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalHeroAnimatedContentScope provides LocalNavAnimatedContentScope.current
+                            ) {
+                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                    KeysScreen(
+                                        contentPadding = contentPadding,
+                                        onOpenDuas = { openKeysChild(AppRoute.Duas) },
+                                        onOpenQuran = { openKeysChild(AppRoute.Quran) },
+                                        onOpenQibla = { openKeysChild(AppRoute.Qibla) },
+                                        onOpenTasbih = { openKeysChild(AppRoute.Tasbih) },
+                                        onOpenTasks = { openKeysChild(AppRoute.Tasks) },
+                                        onOpenJinan = { openKeysChild(AppRoute.Jinan) },
+                                        onOpenDailyDeeds = { openKeysChild(AppRoute.DailyDeeds) }
+                                    )
+                                }
                             }
                         }
                         entry(AppRoute.Duas) {
@@ -714,6 +735,7 @@ fun AppShell(
                                 },
                                 height = asTopBarHeight,
                                 modifier = Modifier,
+                                heroSpec = keyHeroForRoute(currentRoute),
                                 supportsSearch = supportsSearch,
                                 searchMode = searchMode.value,
                                 searchQuery = searchQuery.value,
@@ -727,6 +749,8 @@ fun AppShell(
                     }
                 }
             }
+            }
+        }
 
         // التنقل الجانبي العائم: طبقة عليا فوق نفس الخلفية (السماء/اللوحة) بلا أي
         // صندوق أو حاجز لوني — يظهر/يختفي بانزلاق نابض من حافة البداية.
@@ -968,6 +992,7 @@ private fun UnifiedTopBar(
     onAction: () -> Unit,
     height: Dp = KararTokens.Size.topBarHeight,
     modifier: Modifier = Modifier,
+    heroSpec: KeyHeroSpec? = null,
     supportsSearch: Boolean = false,
     searchMode: Boolean = false,
     searchQuery: String = "",
@@ -1029,6 +1054,7 @@ private fun UnifiedTopBar(
             },
             label = "topbar-search-mode"
         ) { isSearch ->
+            val searchModeAnimScope = this
             if (isSearch) {
                 // وضع البحث: الحقل يتمدد ليملأ المساحة المتاحة (حاوية منفصلة).
                 GlassSurface(
@@ -1083,12 +1109,23 @@ private fun UnifiedTopBar(
                         shape = RoundedCornerShape(18.dp),
                         elevation = 10.dp
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .padding(horizontal = 18.dp)
+                                .padding(horizontal = 14.dp)
                                 .fillMaxHeight(),
-                            contentAlignment = Alignment.CenterStart
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            // شارة Hero للمفتاح الحالي: نفس مفتاح بطاقة «المفاتيح» ولونها
+                            // فتكمل الأيقونة رحلتها إلى شريط العنوان بسلاسة.
+                            val sharedScope = LocalAppSharedTransitionScope.current
+                            if (heroSpec != null && sharedScope != null) {
+                                KeyHeroBadge(
+                                    spec = heroSpec,
+                                    sharedScope = sharedScope,
+                                    animatedVisibilityScope = searchModeAnimScope
+                                )
+                            }
                             AnimatedContent(
                                 targetState = title,
                                 transitionSpec = {

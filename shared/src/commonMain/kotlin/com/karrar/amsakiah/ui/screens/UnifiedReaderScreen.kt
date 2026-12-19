@@ -1,4 +1,4 @@
-package com.karrar.amsakiah.ui.screens
+﻿package com.karrar.amsakiah.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -43,6 +43,7 @@ import com.karrar.amsakiah.ui.components.systemPrefersEasternDigits
 import com.karrar.amsakiah.ui.motion.effectsSpec
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.pageCurl
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.motion.spatialFluidSpec
 import com.karrar.amsakiah.ui.navigation.LocalAppState
@@ -88,12 +89,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -452,33 +450,8 @@ fun UnifiedReaderScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    cameraDistance = 12f * density
-                                    transformOrigin = TransformOrigin(if (pageOffset > 0) 0f else 1f, 0.5f)
-                                    // تقليب صفحة كتاب حقيقي: دوران حول الكعب + انكماش منظوري خفيف
-                                    rotationY = -46f * pageOffset.coerceIn(-1f, 1f)
-                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                                    val curl = 1f - 0.05f * absOffset
-                                    scaleX = curl
-                                    scaleY = 1f - 0.018f * absOffset
-                                    alpha = 1f - (absOffset * 0.16f)
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                                    if (absOffset > 0.004f) {
-                                        val shade = absOffset * 0.55f
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                if (pageOffset > 0f) {
-                                                    listOf(Color.Transparent, Color.Transparent, Color.White.copy(alpha = shade * 0.18f), Color.Black.copy(alpha = shade))
-                                                } else {
-                                                    listOf(Color.Black.copy(alpha = shade), Color.White.copy(alpha = shade * 0.18f), Color.Transparent, Color.Transparent)
-                                                }
-                                            )
-                                        )
-                                    }
-                                },
+                                // تقليب شبكي AGSL على أندرويد 13+، ومنظور graphicsLayer احتياطيًا لغيره
+                                .pageCurl { pageOffset },
                             horizontalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             // الصفحة الأولى (اليمين في القراءة العربية RTL)
@@ -554,32 +527,8 @@ fun UnifiedReaderScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    cameraDistance = 12f * density
-                                    transformOrigin = TransformOrigin(if (pageOffset > 0) 0f else 1f, 0.5f)
-                                    // Page Curl: الورقة تنقلب حول كعب الكتاب بدوران حقيقي مع ظل انحناء
-                                    rotationY = -54f * pageOffset.coerceIn(-1f, 1f)
-                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                                    scaleX = 1f - 0.06f * absOffset
-                                    scaleY = 1f - 0.02f * absOffset
-                                    alpha = 1f - (absOffset * 0.14f)
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                                    if (absOffset > 0.004f) {
-                                        val shade = absOffset * 0.58f
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                if (pageOffset > 0f) {
-                                                    listOf(Color.Transparent, Color.Transparent, Color.White.copy(alpha = shade * 0.20f), Color.Black.copy(alpha = shade))
-                                                } else {
-                                                    listOf(Color.Black.copy(alpha = shade), Color.White.copy(alpha = shade * 0.20f), Color.Transparent, Color.Transparent)
-                                                }
-                                            )
-                                        )
-                                    }
-                                }
+                                // Page Curl: شبكة AGSL (انحناء + منظور + إضاءة) أو منظور graphicsLayer احتياطيًا
+                                .pageCurl { pageOffset }
                         )
                     }
                 }

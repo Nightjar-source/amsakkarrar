@@ -1,4 +1,4 @@
-name: Release Multiplatform (Android + Windows + Web PWA)
+name: Release Multiplatform (Android + iOS + Windows + Web PWA)
 
 on:
   push:
@@ -84,8 +84,60 @@ jobs:
           body: |
             # إمساكية كرار 2026 — ${{ github.ref_name }}
             - **Android APK:** `amsakkarrar-release.apk`
+            - **iOS Framework (XCFramework):** `amsakkarrar-ios-xcframework.zip` (iosArm64 + iosSimulatorArm64)
             - **Windows Desktop:** `amsakkarrar-windows-x64.zip` / `.msi`
             - **Web PWA:** `amsakkarrar-web-pwa.zip` — ورابط التصفح المباشر عبر GitHub Pages: https://nightjar-source.github.io/amsakkarrar/
+
+  build-ios:
+    name: Build iOS XCFramework
+    runs-on: macos-latest
+    needs: build-release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'zulu'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build iOS release frameworks
+        run: ./gradlew :shared:linkReleaseFrameworkIosArm64 :shared:linkReleaseFrameworkIosSimulatorArm64 --no-daemon --stacktrace
+
+      - name: Package XCFramework
+        run: |
+          set -euo pipefail
+          ARM=shared/build/bin/iosArm64/releaseFramework/SharedApp.framework
+          SIM=shared/build/bin/iosSimulatorArm64/releaseFramework/SharedApp.framework
+          rm -rf amsakkarrar-ios.xcframework amsakkarrar-ios-xcframework.zip
+          if xcodebuild -create-xcframework -framework "$ARM" -framework "$SIM" -output amsakkarrar-ios.xcframework; then
+            zip -r -q amsakkarrar-ios-xcframework.zip amsakkarrar-ios.xcframework
+          else
+            echo "::warning::xcodebuild -create-xcframework failed — uploading raw frameworks instead"
+            zip -r -q amsakkarrar-ios-xcframework.zip "$ARM" "$SIM"
+          fi
+          ls -lh amsakkarrar-ios-xcframework.zip
+
+      - name: Upload iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: amsakkarrar-ios-xcframework
+          path: amsakkarrar-ios-xcframework.zip
+          if-no-files-found: error
+
+      - name: Upload iOS framework to Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: amsakkarrar-ios-xcframework.zip
+          fail_on_unmatched_files: true
 
   build-windows:
     name: Build Windows Desktop (MSI & Portable)
