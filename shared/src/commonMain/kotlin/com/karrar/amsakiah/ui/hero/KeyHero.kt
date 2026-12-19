@@ -1,4 +1,4 @@
-package com.karrar.amsakiah.ui.hero
+﻿package com.karrar.amsakiah.ui.hero
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -47,6 +48,8 @@ data class KeyHeroSpec(
 )
 
 /** هوية المفاتيح السبع — نفس ترتيب وألوان بطاقات [com.karrar.amsakiah.ui.screens.KeysScreen]. */
+@Composable
+@ReadOnlyComposable
 fun keyHeroSpec(id: String): KeyHeroSpec? = when (id) {
     "quran" -> KeyHeroSpec("quran", "القرآن الكريم", KararColors.Mint)
     "jinan" -> KeyHeroSpec("jinan", "مفاتيح الجنان", KararColors.Gold)
@@ -59,6 +62,8 @@ fun keyHeroSpec(id: String): KeyHeroSpec? = when (id) {
 }
 
 /** أي شاشة وجهة تستحق شارة Hero في شريط العنوان (وقارئ الجنان يرث هوية مفاتيح الجنان). */
+@Composable
+@ReadOnlyComposable
 fun keyHeroForRoute(route: AppRoute): KeyHeroSpec? = when (route) {
     AppRoute.Quran -> keyHeroSpec("quran")
     AppRoute.Jinan, is AppRoute.JinanReader -> keyHeroSpec("jinan")
