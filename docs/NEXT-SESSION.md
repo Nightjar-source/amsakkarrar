@@ -46,7 +46,12 @@
    - **مسار الصلوات والبوصلة:** `PrayerHorizonArc` يرسم الشمس بهالة ثلاثية و12 شعاعًا وقرص متدرّج، والقمر ثلاثي الأبعاد بحلقة ضوئية؛ `ArcBackground.sunMoonArcBitmap` بنفس الوضوح للودجت؛ `ShrinesQiblaScreen` يعرض `SkyBodyCalculator.moonRiseSet` في `MoonHorizonTimeChip` («وقت شروق القمر» بهلال فوق الأفق/سهم صاعد، «وقت غروب القمر» بهلال هابط نحو الأفق/سهم هابط) مع «لا يوجد اليوم» عند غيابهما.
    - **توحيد المواعيد:** كل «الصلاة القادمة» تمر عبر `PrayerSchedule` (`nextAfter`/`previousBefore`/`nextVisiblePrayerAfter`/`nextInIds` مع استبعاد `sunrise`/`sunset`/`isfar`)؛ `AdhanCardResolver` يطابق الصلاة الحالية بـ`prayer_id` ثم بالاسم احتياطًا ويختار التالية بأول صلاة ظاهرة بعدها؛ `PrayerAppFunctionService.getNextPrayer` يستخدم `liveIds` المفلترة `isPrayer` ثم `nextInIds` ثم `nextVisiblePrayerAfter` ثم الخمس.
 
-**التالي:** إنشاء ودفع الوسم `v1.3.28` ومتابعة تشغيل النشر (GitHub Release + Pages).
+**نشر v1.3.28 (2026-12-19):**
+- الوسم `v1.3.28` مدفوع على الالتزام `bad3500`.
+- workflow `50487870211` على الوسم: **success** — `155783813400` Build & Release Signed APK، `155785174893` Build & Deploy Web PWA، `155785174908` Build Windows Desktop (MSI & Portable).
+- GitHub Release «إمساكية كرار 2026 v1.3.28» منشور بأصول: `amsakkarrar-release.apk` (30.45MB)، `amsakkarrar-web-pwa.zip` (30.68MB)، `amsakkarrar-windows-x64.msi` (128.35MB)، `amsakkarrar-windows-x64.zip` (127.32MB)، و`androidApp-release.apk` (30.45MB).
+
+**التالي:** لا شيء متبقٍّ في v1.3.28؛ كل بنود طلبات المالك مدقّقة ومثبتة في الكود ومختبَرة عبر CI.
 
 ---
 
