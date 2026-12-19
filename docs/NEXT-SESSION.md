@@ -2012,3 +2012,7 @@ otifInk).
    - desktop/ios/wasmJs: `actual = legacyPageCurl`؛ واستُبدل منطق الـPager في `UnifiedReaderScreen.kt` (الورقة الواحدة والمزدوجة) بـ`Modifier.pageCurl { pageOffset }`.
 4. **الإصدار:** Android `versionCode 10835` / `versionName 1.3.30`، Desktop `1.3.30`، Web `1.3.30` و`sw.js` v12 و`index.html`.
 - **CI (workflow_dispatch على `e5504e0`):** Run `50508734636` — **success** بالكامل: Android Release + Windows Desktop (MSI/ZIP) + Web PWA + **Build iOS XCFramework (macos-latest)** (~19 دقيقة).
+- الوسم `v1.3.30` مدفوع على الالتزام `608970f`.
+- CI الوسم `50511427465`: **success** — Build & Release Signed APK + Build Windows Desktop (MSI & Portable) + Build & Deploy Web PWA + **Build iOS XCFramework**.
+- GitHub Release «إمساكية كرار 2026 v1.3.30» منشور بـ6 أصول: `amsakkarrar-ios-xcframework.zip` (86.74MB)، `amsakkarrar-release.apk` (29.07MB)، `androidApp-release.apk` (29.07MB)، `amsakkarrar-web-pwa.zip` (29.27MB)، `amsakkarrar-windows-x64.msi` (122.5MB)، `amsakkarrar-windows-x64.zip` (121.51MB).
+- **التالي:** لا شيء متبقٍّ في v1.3.30؛ البنود الثلاثة (iOS CI + Hero عبر الشاشات + Page Curl شبكي AGSL مع fallback) منفّذة ومبنية على Android/Desktop/Web/iOS عبر GitHub Actions.
