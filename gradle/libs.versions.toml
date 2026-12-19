@@ -1,7 +1,9 @@
 [versions]
-# Android Gradle Plugin: أحدث إصدار مستقر متوافق مع Gradle 9.4.1 (المستخدم في المشروع)
+# Android Gradle Plugin: أعلى إصدار مستقر متوافق مع Gradle 9.4.1 المثبّت في المشروع
+# (AGP 9.3+ يشترط Gradle 9.6.0 وفق توثيق Android الرسمي — لا نغيّر الغلاف).
 agp = "9.2.1"
-kotlin = "2.4.21"
+# Kotlin: أحدث إصدار مستقر (ديسمبر 2026) — متوافق مع Compose Multiplatform 1.13.0
+kotlin = "2.5.0"
 compose-multiplatform = "1.13.0"
 # Compose BOM لأندرويد: يثبّت androidx.compose.* على المستقر (1.13.1 / material3 1.5.0)
 # مواءمة 2026-12: أحدث BOM مستقر من maven-metadata.xml الرسمي
@@ -9,7 +11,7 @@ compose-bom = "2026.12.00"
 compileSdk = "37"
 minSdk = "24"
 targetSdk = "37"
-androidx-activity-compose = "1.13.0"
+androidx-activity-compose = "1.13.1"
 androidx-lifecycle = "2.11.1"
 datastore = "1.3.0"
 coroutines = "1.11.0"
@@ -30,6 +32,7 @@ work = "2.12.0"
 # AppFunctions (وكلاء الذكاء الاصطناعي والمساعدات الصوتية) + KSP المطلوب للمعالج
 appfunctions = "1.0.0"
 ksp = "2.3.16"
+profileinstaller = "1.4.1"
 
 [libraries]
 # AndroidX
@@ -56,7 +59,7 @@ androidx-glance-material3 = { module = "androidx.glance:glance-material3", versi
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 # Profile Installer (Mandatory for Baseline Profiles on Android 7 to 9)
-androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version = "1.4.1" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 
 # Navigation 3 (Official Stable Release 1.2.1 for Multiplatform & Android)
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }

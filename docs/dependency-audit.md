@@ -292,3 +292,18 @@ adaptive 1.3.0، navigation3-mp 1.2.0، lifecycle-mp 2.11.0).
 - في 1.0.0-rc01 حُذف خيار KSP `appfunctions:aggregateAppFunctions` (لم يُضف)، وأُبقي `appfn:instructions` في `res/xml/app_metadata.xml` كما نصّ توثيق 1.0.0-beta01+.
 - يتطلب Android 16+ (API 36) وقت التشغيل؛ الخدمة موسومة `@RequiresApi(36)` و`tools:targetApi="36"` في المانيفست.
 - **اختبار قبل/بعد:** قبل — لا توجد خدمة AppFunctions ولا رموز `androidx.appfunctions` في التطبيق. بعد — بناء `androidApp` عبر CI يولّد `PrayerAppFunctionService` و`prayer_app_function_service.xml`، ويُتحقق محليًا على جهاز Android 16 بـ`adb shell cmd app_function list-app-functions --package com.Nightjar.amsakkarrar`.
+
+## إضافة 2026-12-19 — ترقية ديسمبر 2026 (المرحلة 1: الحزم والمهارات)
+
+| الحزمة | قبل | بعد | المصدر / القرار |
+| --- | --- | --- | --- |
+| Kotlin (المترجم + Compose Compiler + Serialization plugin) | 2.4.21 | **2.5.0** | maven-metadata.xml الرسمي لـkotlin-gradle-plugin — أحدث إصدار مستقر (ديسمبر 2026) |
+| ndroidx.activity:activity-compose | 1.13.0 | **1.13.1** | dl.google.com maven-metadata.xml — أحدث مستقر |
+| ndroidx.profileinstaller:profileinstaller | 1.4.1 (رقم حرفي) | **1.4.1** عبر ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في libs.versions.toml |
+| AGP | 9.2.1 | **9.2.1** (مُبقى) | أحدث مستقر 9.5.3 يشترط Gradle 9.6.0 وفق توثيق Android الرسمي؛ غلاف المشروع 9.4.1 مثبّت بقرار المالك ولا يُغيَّر |
+| Compose Multiplatform | 1.13.0 | **1.13.0** | أحدث مستقر (1.14.0-alpha01 فقط أحدث منه) |
+| Compose BOM | 2026.12.00 | **2026.12.00** | أحدث مستقر |
+| lifecycle 2.11.1 · navigation3 1.2.2 · multiplatform-nav3 1.2.0 · multiplatform-lifecycle 2.11.0 · adaptive 1.3.0 · glance 1.2.0 · work 2.12.0 · coroutines 1.11.0 · serialization 1.13.0 · datastore 1.3.0 · splashscreen 1.2.0 · appfunctions 1.0.0 · ksp 2.3.16 | — | مطابقة لأحدث مستقر | تحقق maven-metadata.xml (ديسمبر 2026) |
+| kotlinx-datetime | 0.7.1 | **0.7.1** (مُبقى) | متوافقة مع material3 1.13.0 على كل الأهداف (راجع بند توحيد التجميع/الربط 0.7.1) |
+
+**المهارات:** تم التحقق من وجود 55 مهارة مثبتة في `.agents/skills` (مهارات Android الرسمية + kotlin-agent-skills + chrisbanes + performance-compose-skills + material-design-3-ui + emilkowalski + liquid-glass) و5 في `.opencode/skills` (ai-masterclass، cartoon-infographic-master، klibs-multiplatform، motion-kit، youtube-documentary-master). حُذف مجلد `.junie/skills` الشارد (أثر سابق لأداة التثبيت).
