@@ -54,12 +54,12 @@ internal fun DrawScope.drawRealisticMoon(
         return
     }
     val haloPad = radius * 2.1f
-    val saveCount = drawContext.canvas.saveLayer(
+    drawContext.canvas.saveLayer(
         Rect(center.x - haloPad, center.y - haloPad, center.x + haloPad, center.y + haloPad),
         Paint().also { it.alpha = alpha }
     )
     drawRealisticMoonCore(center, radius, hijriDay, showHalo)
-    drawContext.canvas.restoreToCount(saveCount)
+    drawContext.canvas.restore()
 }
 
 private fun DrawScope.drawRealisticMoonCore(
