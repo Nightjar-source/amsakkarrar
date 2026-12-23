@@ -299,7 +299,8 @@ adaptive 1.3.0، navigation3-mp 1.2.0، lifecycle-mp 2.11.0).
 | --- | --- | --- | --- |
 | Kotlin (المترجم + Compose Compiler + Serialization plugin) | 2.4.21 | **2.5.0** | maven-metadata.xml الرسمي لـkotlin-gradle-plugin — أحدث إصدار مستقر (ديسمبر 2026) |
 | ndroidx.activity:activity-compose | 1.13.0 | **1.13.1** | dl.google.com maven-metadata.xml — أحدث مستقر |
-| ndroidx.profileinstaller:profileinstaller | 1.4.1 (رقم حرفي) | **1.4.1** عبر ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في libs.versions.toml |
+| ndroidx.profileinstaller:profileinstaller | 1.4.1 (رقم حرفي) | **1.4.1** عبر 
+ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في libs.versions.toml |
 | AGP | 9.2.1 | **9.2.1** (مُبقى) | أحدث مستقر 9.5.3 يشترط Gradle 9.6.0 وفق توثيق Android الرسمي؛ غلاف المشروع 9.4.1 مثبّت بقرار المالك ولا يُغيَّر |
 | Compose Multiplatform | 1.13.0 | **1.13.0** | أحدث مستقر (1.14.0-alpha01 فقط أحدث منه) |
 | Compose BOM | 2026.12.00 | **2026.12.00** | أحدث مستقر |
@@ -314,38 +315,39 @@ adaptive 1.3.0، navigation3-mp 1.2.0، lifecycle-mp 2.11.0).
 - Page Curl شبكي يستخدم `android.graphics.RuntimeShader`/`RenderEffect` (API 33+) من SDK النظام بلا مكتبات إضافية، مع fallback على `graphicsLayer` لكل المنصات/الإصدارات.
 - رفع الإصدار إلى `1.3.30` (Android versionCode 10835، Desktop 1.3.30، Web 1.3.30 + sw v12).
 
-## ??? 2026-12-22 ? v1.3.31 (?? ?????? ??????? + ????? ????????)
 
-- ??????: klibs.io (`getLatestVersion`/`searchProjects`) + `maven-metadata.xml` ?????? ??? ??????????? ??? ???? ????? ???????????.
-- ?? ??????: Kotlin **2.5.0**? Compose Multiplatform **1.13.0**? AGP **9.2.1**? Gradle Wrapper **9.4.1** (????? ? ?? ???????)? Compose BOM **2026.12.00**? compileSdk/targetSdk 37? minSdk 24? JVM 21.
-- **???????:** ?? ???? ????? ???????? ?? ??????????? ??????? ??? ???? ????? ????? ??????:
+## فحص 2026-12-22 — v1.3.31 (لا ترقيات إلزامية + تنظيف الكتالوج)
 
-| ?????? | ?? ??????? | ???? ????? ??? ????? | ?????? |
+- المصدر: klibs.io (`getLatestVersion`/`searchProjects`) + `maven-metadata.xml` الرسمي لكل المستودعات، عبر وكيل تدقيق الاعتماديات.
+- خط الأساس: Kotlin **2.5.0**، Compose Multiplatform **1.13.0**، AGP **9.2.1**، Gradle Wrapper **9.4.1** (مثبّت — لم يُغيَّر)، Compose BOM **2026.12.00**، compileSdk/targetSdk 37، minSdk 24، JVM 21.
+- **النتيجة:** لا توجد ترقية إلزامية؛ كل الاعتماديات الحالية على أحدث إصدار مستقر متوافق:
+
+| الحزمة | في المشروع | أحدث مستقر عند الفحص | القرار |
 | --- | --- | --- | --- |
-| Kotlin / Compose Compiler / Serialization plugin | 2.5.0 | 2.5.0 | ?? ????? |
-| `org.jetbrains.compose` (CMP) | 1.13.0 | 1.13.0 | ?? ????? (?????? alpha) |
-| Android Gradle Plugin | 9.2.1 | 9.2.1* | ?? ????? (?????? ????? Gradle 9.6+) |
-| `androidx.compose:compose-bom` | 2026.12.00 | 2026.12.00 | ?? ????? |
-| `androidx.activity:activity-compose` | 1.13.1 | 1.13.1 | ?? ????? |
-| `androidx.lifecycle:*` | 2.11.1 | 2.11.1 | ?? ????? |
-| `androidx.navigation3:navigation3-*` | 1.2.2 | 1.2.2 | ?? ????? |
-| `org.jetbrains.androidx.navigation3:navigation3-ui` | 1.2.0 | 1.2.0 | ?? ????? |
-| `androidx.glance:*` | 1.2.0 | 1.2.0 | ?? ????? |
-| `androidx.work:work-runtime-ktx` | 2.12.0 | 2.12.0 | ?? ????? |
-| `androidx.appfunctions:*` / KSP | 1.0.0 / 2.3.16 | 1.0.0 / 2.3.16 | ?? ????? |
-| `org.jetbrains.compose.material3.adaptive:adaptive*` | 1.3.0 | 1.3.0 | ?? ????? |
-| `androidx.compose.material3.adaptive:adaptive*` | 1.3.0 | 1.3.0 | ?? ????? |
-| `org.jetbrains.kotlinx:kotlinx-coroutines*` | 1.11.0 | 1.11.0 | ?? ????? |
-| `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.13.0 | 1.13.0 | ?? ????? |
-| `org.jetbrains.kotlinx:kotlinx-datetime` | 0.7.1 | 0.7.1 (?????? material3 ??? ?? ???????) | ?? ????? ? ?? ??????? ?????? `IrLinkageError` |
-| `androidx.datastore:datastore-preferences` | 1.3.0 | 1.3.0 | ?? ????? |
-| `androidx.core:core-splashscreen` | 1.2.0 | 1.2.0 | ?? ????? |
+| Kotlin / Compose Compiler / Serialization plugin | 2.5.0 | 2.5.0 | ✔️ مثبّت |
+| `org.jetbrains.compose` (CMP) | 1.13.0 | 1.13.0 | ✔️ مثبّت (الأعلى alpha) |
+| Android Gradle Plugin | 9.2.1 | 9.2.1* | ✔️ مثبّت (الأعلى يشترط Gradle 9.6+) |
+| `androidx.compose:compose-bom` | 2026.12.00 | 2026.12.00 | ✔️ مثبّت |
+| `androidx.activity:activity-compose` | 1.13.1 | 1.13.1 | ✔️ مثبّت |
+| `androidx.lifecycle:*` | 2.11.1 | 2.11.1 | ✔️ مثبّت |
+| `androidx.navigation3:navigation3-*` | 1.2.2 | 1.2.2 | ✔️ مثبّت |
+| `org.jetbrains.androidx.navigation3:navigation3-ui` | 1.2.0 | 1.2.0 | ✔️ مثبّت |
+| `androidx.glance:*` | 1.2.0 | 1.2.0 | ✔️ مثبّت |
+| `androidx.work:work-runtime-ktx` | 2.12.0 | 2.12.0 | ✔️ مثبّت |
+| `androidx.appfunctions:*` / KSP | 1.0.0 / 2.3.16 | 1.0.0 / 2.3.16 | ✔️ مثبّت |
+| `org.jetbrains.compose.material3.adaptive:adaptive*` | 1.3.0 | 1.3.0 | ✔️ مثبّت |
+| `androidx.compose.material3.adaptive:adaptive*` | 1.3.0 | 1.3.0 | ✔️ مثبّت |
+| `org.jetbrains.kotlinx:kotlinx-coroutines*` | 1.11.0 | 1.11.0 | ✔️ مثبّت |
+| `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.13.0 | 1.13.0 | ✔️ مثبّت |
+| `org.jetbrains.kotlinx:kotlinx-datetime` | 0.7.1 | 0.7.1 (يلزمها material3 على كل الأهداف) | ✔️ مثبّت — لا يُخفَّض لتفادي `IrLinkageError` |
+| `androidx.datastore:datastore-preferences` | 1.3.0 | 1.3.0 | ✔️ مثبّت |
+| `androidx.core:core-splashscreen` | 1.2.0 | 1.2.0 | ✔️ مثبّت |
 
-\* AGP 9.2.1 ?? ???? ????? ????? ?????? ?? Gradle Wrapper 9.4.1 ??????? ????? ??????.
+\* AGP 9.2.1 هو أحدث إصدار مستقر متوافق مع Gradle Wrapper 9.4.1 المثبّت بقرار المالك.
 
-### ????? ?????? (??? ????? ???????)
+### تنظيف مطبَّق (بلا تغيير إصدارات)
 
-- ????? `androidx.profileinstaller:profileinstaller` (??????? ????????) ????? ??? ??????? ?? ?? ???? ????.
-- ????? `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3` ?? ???????? ??? `shared/build.gradle.kts` (?? ???? ?? ????????? ??? ?? ?????) ????? ????? `multiplatform-lifecycle` ???? ?? ??? ????????.
-- ????? ?????????? ??????? `androidx.compose.material3:material3` ?`androidx.compose.foundation:foundation` ?? `androidApp/build.gradle.kts` ??? ???????? (`libs.androidx.compose.material3` ?`libs.androidx.compose.foundation`) ??? ????? ????? ??? BOM 2026.12.00 ??????.
-- ?? ???? ?? ???????? ????? ?? `commonMain` ????? ????? Android/iOS/Desktop/Web ??? ??.
+- حُذفت `androidx.profileinstaller:profileinstaller` (الإصدار والمكتبة) لأنها غير مستخدمة في أي وحدة بناء.
+- حُذفت `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3` من الكتالوج ومن `shared/build.gradle.kts` (لا توجد أي استيرادات لها في الكود) وحُذف إصدار `multiplatform-lifecycle` الذي لم يعد مستخدمًا.
+- نُقلت الإحداثيات الحرفية `androidx.compose.material3:material3` و`androidx.compose.foundation:foundation` من `androidApp/build.gradle.kts` إلى الكتالوج (`libs.androidx.compose.material3` و`libs.androidx.compose.foundation`) بلا إصدار مستقل لأن BOM 2026.12.00 يديرها.
+- لم تُضف أي اعتمادية جديدة في `commonMain` وبقيت أهداف Android/iOS/Desktop/Web كما هي.
