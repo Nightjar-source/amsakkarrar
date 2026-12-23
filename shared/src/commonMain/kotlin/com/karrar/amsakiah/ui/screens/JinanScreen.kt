@@ -1,11 +1,6 @@
 package com.karrar.amsakiah.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,12 +46,8 @@ import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.jinan.JinanContentData
 import com.karrar.amsakiah.core.jinan.JinanItem
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
-import com.karrar.amsakiah.ui.motion.motionEffects
-import com.karrar.amsakiah.ui.motion.motionSpatial
-import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
-import com.karrar.amsakiah.ui.theme.KararTokens
 
 /**
  * شاشة «مفاتيح الجنان» — أبواب وفصول كأنها «أبواب» تُطوى وتُفتح:
@@ -114,6 +105,67 @@ fun JinanScreen(
     val useTwoCols = !layout.widthSizeClass.let { it == com.karrar.amsakiah.ui.adaptive.AppWidthSizeClass.COMPACT }
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // تمثيل مسطّح للصفوف الظاهرة فقط ثم عرضها داخل LazyColumn: لا تُبنى مئات
+        // العناصر المخفية عند فتح «مفاتيح الجنان» (سبَب التجمد السابق)، ولا طبقات
+        // Offscreen ثقيلة لكل مستوى طي.
+        val rows = remember(filteredParts, isSearching, collapsedIds.toList(), useTwoCols) {
+            buildList<JinanRow> {
+                filteredParts.forEach { part ->
+                    val partId = "part:${part.id}"
+                    val partCollapsed = !isSearching && partId in collapsedIds
+                    add(
+                        JinanRow.Header(
+                            key = partId,
+                            title = part.title,
+                            count = part.chapters.sumOf { c -> c.sections.sumOf { s -> s.items.size } },
+                            level = HeaderLevel.PART,
+                            collapsed = partCollapsed,
+                            toggleId = partId
+                        )
+                    )
+                    if (partCollapsed) return@forEach
+                    part.chapters.forEach { chapter ->
+                        val chapterId = "chapter:${chapter.id}"
+                        val chapterCollapsed = !isSearching && chapterId in collapsedIds
+                        add(
+                            JinanRow.Header(
+                                key = chapterId,
+                                title = chapter.title,
+                                count = chapter.sections.sumOf { s -> s.items.size },
+                                level = HeaderLevel.CHAPTER,
+                                collapsed = chapterCollapsed,
+                                toggleId = chapterId
+                            )
+                        )
+                        if (chapterCollapsed) return@forEach
+                        chapter.sections.forEach { section ->
+                            val sectionId = "section:${section.id}"
+                            val sectionCollapsed = !isSearching && sectionId in collapsedIds
+                            add(
+                                JinanRow.Header(
+                                    key = sectionId,
+                                    title = section.title,
+                                    count = section.items.size,
+                                    level = HeaderLevel.SECTION,
+                                    collapsed = sectionCollapsed,
+                                    toggleId = sectionId
+                                )
+                            )
+                            if (sectionCollapsed) return@forEach
+                            if (useTwoCols) {
+                                section.items.chunked(2).forEachIndexed { index, pair ->
+                                    add(JinanRow.Items("items:$sectionId:$index", pair))
+                                }
+                            } else {
+                                section.items.forEachIndexed { index, item ->
+                                    add(JinanRow.Items("items:$sectionId:$index", listOf(item)))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         LazyColumn(
             modifier = Modifier
                 .widthIn(max = 920.dp)
@@ -126,129 +178,30 @@ fun JinanScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            filteredParts.forEach { part ->
-                val partId = "part:${part.id}"
-                val partCount = part.chapters.sumOf { c -> c.sections.sumOf { s -> s.items.size } }
-                val partCollapsed = !isSearching && partId in collapsedIds
-
-                item(key = partId) {
-                    ExpandableHeader(
-                        title = part.title,
-                        count = partCount,
-                        level = HeaderLevel.PART,
-                        collapsed = partCollapsed,
-                        onToggle = { toggle(partId) }
+            items(
+                items = rows,
+                key = { it.key },
+                contentType = { row -> if (row is JinanRow.Header) row.level else 0 }
+            ) { row ->
+                when (row) {
+                    is JinanRow.Header -> ExpandableHeader(
+                        title = row.title,
+                        count = row.count,
+                        level = row.level,
+                        collapsed = row.collapsed,
+                        onToggle = { toggle(row.toggleId) }
                     )
-                }
-                item(key = "body:$partId") {
-                    AnimatedVisibility(
-                        visible = !partCollapsed,
-                        enter = expandVertically(
-                            expandFrom = Alignment.Top,
-                            animationSpec = motionSpatialFluid()
-                        ) + fadeIn(motionEffects()),
-                        exit = shrinkVertically(
-                            shrinkTowards = Alignment.Top,
-                            animationSpec = motionSpatialFluid()
-                        ) + fadeOut(motionEffects()),
-                        label = "part-$partId"
+                    is JinanRow.Items -> Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // طبقة رسم واحدة للمستوى المطوّي حتى يتداول الرسوم
-                        // على أجهزة ضعيفة بدون إعادة تشكيل المشهد كله.
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
+                        row.items.forEach { item ->
+                            Box(Modifier.weight(1f)) {
+                                JinanItemRow(item) { onOpenReader(item) }
                             }
-                        ) {
-                            part.chapters.forEach { chapter ->
-                                val chapterId = "chapter:${chapter.id}"
-                                val chapterCount = chapter.sections.sumOf { s -> s.items.size }
-                                val chapterCollapsed = !isSearching && chapterId in collapsedIds
-
-                                ExpandableHeader(
-                                    title = chapter.title,
-                                    count = chapterCount,
-                                    level = HeaderLevel.CHAPTER,
-                                    collapsed = chapterCollapsed,
-                                    onToggle = { toggle(chapterId) }
-                                )
-                                AnimatedVisibility(
-                                    visible = !chapterCollapsed,
-                                    enter = expandVertically(
-                                        expandFrom = Alignment.Top,
-                                        animationSpec = motionSpatialFluid()
-                                    ) + fadeIn(motionEffects()),
-                                    exit = shrinkVertically(
-                                        shrinkTowards = Alignment.Top,
-                                        animationSpec = motionSpatialFluid()
-                                    ) + fadeOut(motionEffects()),
-                                    label = "chapter-$chapterId"
-                                ) {
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.graphicsLayer {
-                                            compositingStrategy = CompositingStrategy.Offscreen
-                                        }
-                                    ) {
-                                        chapter.sections.forEach { section ->
-                                            val sectionId = "section:${section.id}"
-                                            val sectionCollapsed = !isSearching && sectionId in collapsedIds
-
-                                            ExpandableHeader(
-                                                title = section.title,
-                                                count = section.items.size,
-                                                level = HeaderLevel.SECTION,
-                                                collapsed = sectionCollapsed,
-                                                onToggle = { toggle(sectionId) }
-                                            )
-                                            AnimatedVisibility(
-                                                visible = !sectionCollapsed,
-                                                enter = expandVertically(
-                                                    expandFrom = Alignment.Top,
-                                                    animationSpec = motionSpatialFluid()
-                                                ) + fadeIn(motionEffects()),
-                                                exit = shrinkVertically(
-                                                    shrinkTowards = Alignment.Top,
-                                                    animationSpec = motionSpatialFluid()
-                                                ) + fadeOut(motionEffects()),
-                                                label = "section-$sectionId"
-                                            ) {
-                                                Column(
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                                    modifier = Modifier.graphicsLayer {
-                                                        compositingStrategy = CompositingStrategy.Offscreen
-                                                    }
-                                                ) {
-                                                    if (useTwoCols) {
-                                                        section.items.chunked(2).forEach { pair ->
-                                                            Row(
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                            ) {
-                                                                Box(Modifier.weight(1f)) {
-                                                                    JinanItemRow(pair[0]) { onOpenReader(pair[0]) }
-                                                                }
-                                                                if (pair.size > 1) {
-                                                                    Box(Modifier.weight(1f)) {
-                                                                        JinanItemRow(pair[1]) { onOpenReader(pair[1]) }
-                                                                    }
-                                                                } else {
-                                                                    Spacer(Modifier.weight(1f))
-                                                                }
-                                                            }
-                                                        }
-                                                    } else {
-                                                        section.items.forEach { item ->
-                                                            JinanItemRow(item) { onOpenReader(item) }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        }
+                        if (useTwoCols && row.items.size == 1) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -266,6 +219,25 @@ fun JinanScreen(
             }
         }
     }
+}
+
+/** صف مسطّح داخل [LazyColumn] — ترويسة باب/فصل/قسم أو صف عناصر (عنصر/عنصران). */
+private sealed interface JinanRow {
+    val key: String
+
+    data class Header(
+        override val key: String,
+        val title: String,
+        val count: Int,
+        val level: HeaderLevel,
+        val collapsed: Boolean,
+        val toggleId: String
+    ) : JinanRow
+
+    data class Items(
+        override val key: String,
+        val items: List<JinanItem>
+    ) : JinanRow
 }
 
 /** مستوى العنوان: باب / فصل / قسم. */

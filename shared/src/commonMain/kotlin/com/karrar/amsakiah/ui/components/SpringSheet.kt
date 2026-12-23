@@ -1,7 +1,6 @@
 package com.karrar.amsakiah.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,14 +44,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.karrar.amsakiah.ui.motion.motionEffects
-import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.spatialFluidSpec
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -85,58 +81,52 @@ fun SpringSheet(
     // «تقليل الحركة»: لا انزلاق، والورقة تظهر/تختفي فورًا.
     val reduceMotion = rememberReduceMotion()
     var composing by remember { mutableStateOf(visible) }
+    // تقدّم الحركة 0..1 يقود الإزاحة/الشفافية معًا؛ لا مؤقت إغلاق ثابت (delay) —
+    // النافذة تبقى حتى ينتهي نابض الخروج فعليًا ثم تُفكّ فورًا.
+    val sheetProgress = remember { Animatable(if (visible) 1f else 0f) }
+    val scrimProgress = remember { Animatable(if (visible) 1f else 0f) }
     // سحب الورقة للأسفل بالإصبع: مقاومة مطاطية ثم نابض يعيدها أو يغلقها (بلا ارتداد عنيف).
-    val dragY = remember { Animatable(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     val dragScope = rememberCoroutineScope()
     val dismissThresholdPx = with(LocalDensity.current) { 104.dp.toPx() }
     val dragBackSpec = spatialFluidSpec<Float>(reduceMotion, dampingRatio = 0.9f, stiffness = 460f)
     LaunchedEffect(visible) {
-        if (visible) dragY.snapTo(0f)
+        if (visible) dragOffset = 0f
     }
     LaunchedEffect(visible, reduceMotion) {
-        if (visible) composing = true else {
-            // يكفي لإكمال نابض الخروج كاملًا (بلا قطع مبكر = بلا وميض/قفزة).
-            delay(if (reduceMotion) 0L else 520L)
+        if (visible) {
+            composing = true
+            launch {
+                scrimProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 220)
+                )
+            }
+            sheetProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.88f, stiffness = 460f)
+            )
+        } else {
+            // التعتيم يسبق الورقة قليلًا (تأخير 56ms) حتى تبدأ الورقة بالانزلاق قبل أن يخبو السواد.
+            launch {
+                scrimProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 170, delayMillis = 56)
+                )
+            }
+            sheetProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.92f, stiffness = 440f)
+            )
             composing = false
         }
     }
 
-    // التعتيم: يدخل بنعومة، وعند الاختفاء يتأخر ~56 مللي ثانية لتبدأ الورقة
-    // بالانزلاق قبل أن يخبو السواد (طلب المالك — بلا وميض مفاجئ).
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = when {
-            reduceMotion -> snap()
-            visible -> tween(durationMillis = 220)
-            else -> tween(durationMillis = 170, delayMillis = 56)
-        },
-        label = "spring-sheet-scrim"
-    )
-    val sheetAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = when {
-            reduceMotion -> snap()
-            visible -> tween(durationMillis = 160)
-            else -> tween(durationMillis = 150, delayMillis = 70)
-        },
-        label = "spring-sheet-alpha"
-    )
-    val sheetOffset by animateFloatAsState(
-        targetValue = if (visible) 0f else 420f,
-        // M3 Expressive: دخول بنابض مائع هادئ بلا ارتداد يقطع الشعور، وخروج أسرع بلا نطّ.
-        animationSpec = when {
-            reduceMotion -> snap()
-            visible -> motionSpatialFluid(
-                dampingRatio = 0.88f,
-                stiffness = 460f
-            )
-            else -> motionSpatialFluid(
-                dampingRatio = 0.92f,
-                stiffness = 440f
-            )
-        },
-        label = "spring-sheet-offset"
-    )
+    // إزاحة الإخفاء بالدينز (وليس 420 بكسل ثابتة!) حتى تخرج الورقة كاملة خارج الشاشة
+    // مهما كان ارتفاعها أو كثافة الجهاز (420px على شاشة 3x = 140dp فقط تسبب قطعًا/قفزة).
+    val hiddenOffsetPx = with(LocalDensity.current) { 760.dp.toPx() }
+    val sheetAlpha = sheetProgress.value.coerceIn(0f, 1f)
+    val sheetOffset = (1f - sheetAlpha) * hiddenOffsetPx
 
     if (!composing) return
 
@@ -150,11 +140,11 @@ fun SpringSheet(
         )
     ) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            // التعتيمة full-bleed — تغطي خلف كل أشرطة النظام والمقطوعات.
+            // التعتيمة full-bleed — تغطي خلف أشرطة النظام والمقطوعات.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = scrimAlpha }
+                    .graphicsLayer { alpha = scrimProgress.value }
                     .background(scrimColor)
                     .clickable(
                         enabled = dismissible && dismissibleFromScrim && visible,
@@ -172,29 +162,42 @@ fun SpringSheet(
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
                     .heightIn(min = minHeight, max = maxHeight + navBottom)
-                    .graphicsLayer { alpha = sheetAlpha; translationY = sheetOffset + dragY.value }
+                    .graphicsLayer { alpha = sheetAlpha; translationY = sheetOffset + dragOffset }
                     .pointerInput(visible, dismissible) {
                         if (!visible || !dismissible) return@pointerInput
                         detectVerticalDragGestures(
                             onVerticalDrag = { change, dragAmount ->
-                                if (dragAmount > 0f || dragY.value > 0f) {
+                                if (dragAmount > 0f || dragOffset > 0f) {
                                     change.consume()
                                     // مقاومة تدريجية بعد 120dp ثم متابعة 1:1 — إحساس ورقة حقيقية.
-                                    val base = dragY.value
-                                    val resisted = if (base > 0f) (base + dragAmount * (0.55f + 0.45f / (1f + base / 320f))).coerceAtLeast(0f)
+                                    val base = dragOffset
+                                    dragOffset = if (base > 0f) (base + dragAmount * (0.55f + 0.45f / (1f + base / 320f))).coerceAtLeast(0f)
                                     else (dragAmount * 0.85f).coerceAtLeast(0f)
-                                    dragScope.launch { dragY.snapTo(resisted) }
                                 }
                             },
                             onDragEnd = {
-                                if (dragY.value > dismissThresholdPx) {
+                                if (dragOffset > dismissThresholdPx) {
                                     onDismissRequest()
                                 } else {
-                                    dragScope.launch { dragY.animateTo(0f, dragBackSpec) }
+                                    dragScope.launch {
+                                        val start = dragOffset
+                                        if (reduceMotion) {
+                                            dragOffset = 0f
+                                        } else {
+                                            Animatable(start).animateTo(0f, dragBackSpec) { dragOffset = value }
+                                        }
+                                    }
                                 }
                             },
                             onDragCancel = {
-                                dragScope.launch { dragY.animateTo(0f, dragBackSpec) }
+                                dragScope.launch {
+                                    val start = dragOffset
+                                    if (reduceMotion) {
+                                        dragOffset = 0f
+                                    } else {
+                                        Animatable(start).animateTo(0f, dragBackSpec) { dragOffset = value }
+                                    }
+                                }
                             }
                         )
                     }

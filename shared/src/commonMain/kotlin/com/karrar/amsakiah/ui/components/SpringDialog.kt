@@ -1,6 +1,8 @@
 package com.karrar.amsakiah.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,15 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.karrar.amsakiah.ui.motion.motionEffects
-import com.karrar.amsakiah.ui.motion.motionSpatial
-import com.karrar.amsakiah.ui.motion.motionSpatialFluid
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
+import com.karrar.amsakiah.ui.motion.spatialFluidSpec
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararTokens
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * نافذة تأكيد/حوار على Spring Motion — full-bleed على كل عائلة أندرويد.
@@ -47,9 +44,9 @@ import kotlinx.coroutines.delay
  *   (scrim) بأنفسنا = full-bleed حقيقية على أي جهاز.
  *
  * الحركة كلها springs وتُعاد مع كل فتح/إغلاق:
- * - الدخول: تلاشٍ بنابض التأثيرات + Scale/Offset مكاني للبطاقة.
+ * - الدخول: تلاشٍ + Scale/Offset مكاني للبطاقة.
  * - الخروج: عكس ذلك — وشرط `composing` يبقي النافذة حتى تنتهي حركة الخروج
- *   كاملة (لا تقاطع أي شيء ويُعاد تشغيلها مع كل فتح).
+ *   فعليًا (Animatable) بلا مؤقت ثابت ولا قطع.
  *
  * ملاحظة: النقر خارج البطاقة يُدار يدويًا عبر التعتيمة (وليس عبر
  * `dismissOnClickOutside`) حتى لا تتداخلان الدعوَتان.
@@ -67,71 +64,43 @@ fun SpringDialog(
     contentPadding: PaddingValues = PaddingValues(24.dp),
     content: @Composable () -> Unit
 ) {
-    // مدة التفريغ أطول من أبطأ منحنى خروج (spatial slow ≈ 470ms).
     // «تقليل الحركة»: لا حركة خروج ننتظرها، والبطاقة تظهر/تختفي فورًا بلا زووم.
     val reduceMotion = rememberReduceMotion()
     var composing by remember { mutableStateOf(visible) }
+    val cardProgress = remember { Animatable(if (visible) 1f else 0f) }
+    val scrimProgress = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible, reduceMotion) {
-        if (visible) composing = true else {
-            // نافذة كاملة على أبطأ نابض (≈ 480ms) + هامش: لا قطع ولا وميض.
-            delay(if (reduceMotion) 0L else 540L)
+        if (visible) {
+            composing = true
+            launch {
+                scrimProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 220)
+                )
+            }
+            cardProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.88f, stiffness = 480f)
+            )
+        } else {
+            // التعتيم يتأخر ~48ms عند الاختفاء حتى تبدأ البطاقة بالانطواء قبل خبو السواد.
+            launch {
+                scrimProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 170, delayMillis = 48)
+                )
+            }
+            cardProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.92f, stiffness = 440f)
+            )
             composing = false
         }
     }
-
-    // ---- التعتيمة: نابض تأثيرات عند الدخول، وتأخير 48 مللي ثانية عند
-    // الاختفاء حتى تبدأ البطاقة بالانطواء/التراجع قبل خبو السواد (بلا وميض). ----
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = when {
-            reduceMotion -> snap()
-            visible -> motionEffects<Float>(KararTokens.Motion.EffectsStiffnessSlow)
-            else -> tween(durationMillis = 170, delayMillis = 48)
-        },
-        label = "spring-dialog-scrim"
-    )
-    // ---- البطاقة: تلاشٍ + زووم بنابض مكاني مرن (ارتداد طفيف للدخول) ----
-    val cardAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = when {
-            reduceMotion -> snap()
-            visible -> motionEffects<Float>()
-            else -> tween(durationMillis = 150, delayMillis = 56)
-        },
-        label = "spring-dialog-alpha"
-    )
-    val cardScale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.88f,
-        animationSpec = when {
-            reduceMotion -> snap()
-            // دخول: نابض سائل لطيف بلا ارتداد يربك البطاقة (نفس إيقاع الأوراق).
-            visible -> motionSpatialFluid(
-                dampingRatio = 0.88f,
-                stiffness = 480f
-            )
-            // خروج أسرع هادئ بلا نطّ.
-            else -> motionSpatialFluid(
-                dampingRatio = 0.92f,
-                stiffness = 440f
-            )
-        },
-        label = "spring-dialog-scale"
-    )
-    val cardOffsetY by animateFloatAsState(
-        targetValue = if (visible) 0f else 44f,
-        animationSpec = when {
-            reduceMotion -> snap()
-            visible -> motionSpatialFluid(
-                dampingRatio = 0.88f,
-                stiffness = 480f
-            )
-            else -> motionSpatialFluid(
-                dampingRatio = 0.92f,
-                stiffness = 440f
-            )
-        },
-        label = "spring-dialog-offset"
-    )
+    val progress = cardProgress.value.coerceIn(0f, 1f)
+    val cardAlpha = progress
+    val cardScale = 0.88f + 0.12f * progress
+    val cardOffsetY = 44f * (1f - progress)
 
     if (!composing) return
 
@@ -150,7 +119,7 @@ fun SpringDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = scrimAlpha }
+                    .graphicsLayer { alpha = scrimProgress.value }
                     .background(scrimColor)
                     .clickable(
                         enabled = dismissible && visible,

@@ -18,8 +18,8 @@ android {
         applicationId = "com.Nightjar.amsakkarrar"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 10835
-        versionName = "1.3.30"
+        versionCode = 10836
+        versionName = "1.3.31"
     }
 
     buildFeatures {
@@ -89,8 +89,8 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(platform(libs.androidx.compose.bom))
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.foundation:foundation")
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.navigation3.runtime)

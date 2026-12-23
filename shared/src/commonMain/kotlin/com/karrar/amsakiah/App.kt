@@ -73,6 +73,7 @@ fun App(onReady: () -> Unit = {}) {
     }
 
     // مزامنة المواقيت أونلاين (API) من ملف الكفيل عند اختيار المستخدم لمصدر API
+    var previousDataSource by remember { mutableStateOf(state.settings.dataSource) }
     LaunchedEffect(
         state.settings.dataSource,
         state.settings.latitude,
@@ -80,6 +81,8 @@ fun App(onReady: () -> Unit = {}) {
         state.settings.methodCode,
         state.settings.asrMethod
     ) {
+        val prevSource = previousDataSource
+        previousDataSource = state.settings.dataSource
         if (state.settings.dataSource == "api") {
             val today = PrayerCalculator.todayDate(state.settings)
             val ok = withContext(Dispatchers.Default) {
@@ -100,6 +103,13 @@ fun App(onReady: () -> Unit = {}) {
                     section = com.karrar.amsakiah.ui.state.ToastSection.GENERAL
                 )
             }
+        } else if (prevSource == "api") {
+            // عند التحويل من الأونلاين إلى الأوفلاين: توست تأكيد واضح (كان غائبًا سابقًا).
+            state.showToast(
+                "تم الانتقال إلى وضع الأوفلاين — المحرك الفلكي يعمل بدون إنترنت",
+                com.karrar.amsakiah.ui.state.ToastKind.SUCCESS,
+                section = com.karrar.amsakiah.ui.state.ToastSection.GENERAL
+            )
         }
     }
 

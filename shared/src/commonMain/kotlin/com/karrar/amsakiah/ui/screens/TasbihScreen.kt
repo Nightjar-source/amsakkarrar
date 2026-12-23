@@ -79,7 +79,6 @@ import com.karrar.amsakiah.core.feedback.playTasbihClick
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.core.feedback.playTasbihComplete
 import com.karrar.amsakiah.ui.state.AppState
-import com.karrar.amsakiah.ui.adaptive.ScreenHorizontalMargin
 import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
@@ -419,12 +418,23 @@ private fun TasbihTabs(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         labels.forEachIndexed { index, label ->
             val isSelected = index == selected
+            val tabSource = remember { MutableInteractionSource() }
+            val tabBg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (isSelected) Sky else Color.Transparent,
+                animationSpec = motionEffects(),
+                label = "tasbih-tab-bg-$index"
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .pressScale(tabSource, 0.94f)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) Sky else Color.Transparent)
-                    .clickable { onSelect(index) }
+                    .background(tabBg)
+                    .clickable(
+                        interactionSource = tabSource,
+                        indication = null,
+                        onClick = { onSelect(index) }
+                    )
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {

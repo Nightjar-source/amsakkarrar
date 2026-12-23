@@ -131,21 +131,6 @@ fun PrayerHorizonArc(
                 Color(0xFFFFC107),
                 animatedIsDay
             )
-            val horizonTint = androidx.compose.ui.graphics.lerp(
-                Color(0xFF1E3A8A).copy(alpha = 0.30f),
-                Color(0xFFFFC107).copy(alpha = 0.18f),
-                animatedIsDay
-            )
-            // وهج الأفق حسب الوقت (دفء الشمس/برودة الليل)
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(horizonTint, Color.Transparent),
-                    startY = horizonY - 18.dp.toPx(),
-                    endY = h
-                ),
-                topLeft = Offset(0f, (horizonY - 18.dp.toPx()).coerceAtLeast(0f)),
-                size = androidx.compose.ui.geometry.Size(w, (h - (horizonY - 18.dp.toPx()).coerceAtLeast(0f)).coerceAtLeast(0f))
-            )
             drawPath(
                 path = inactivePath,
                 color = Color.White.copy(alpha = 0.26f),
@@ -216,7 +201,7 @@ fun PrayerHorizonArc(
             val bodyY = horizonY - bodyWave * amp
             val body = Offset(bodyX, bodyY)
 
-            // الشمس (تظهر نهارًا واضحة بأشعة متوهجة، مع شارة شمس صغيرة دالة على المسار)
+            // الشمس نهارًا فقط — عند موضع الوقت الفعلي على المسار.
             if (animatedIsDay > 0.02f) {
                 val sunR = (if (compact) 7.2.dp else 8.6.dp).toPx()
                 // هالة ثلاثية الطبقات أوضح على كل ألوان السماء
@@ -256,32 +241,23 @@ fun PrayerHorizonArc(
                 )
             }
 
-            // القمر الواقعي ثلاثي الأبعاد (Earthshine + Terminator ناعم + البحار القمرية)
-            // واضح في الليل على المسار ويبقى ظاهرًا يمين القوس ليلًا ونهارًا ليُرى طور القمر دائمًا.
-            val moonCenter = if (animatedIsDay < 0.5f) {
-                body
-            } else {
-                Offset(w - (h * 0.26f).coerceAtMost(24.dp.toPx()) - 4.dp.toPx(), h * 0.44f)
+            // القمر ليلًا فقط — عند موضع الوقت الفعلي على المسار (يتحرك معه).
+            val nightAlpha = (1f - animatedIsDay).coerceIn(0f, 1f)
+            if (nightAlpha > 0.02f) {
+                val moonR = (if (compact) 6.6.dp else 7.8.dp).toPx()
+                drawCircle(
+                    color = Color(0x4093C5FD).copy(alpha = 0.22f * nightAlpha),
+                    radius = moonR * 1.58f,
+                    center = body
+                )
+                drawRealisticMoon(
+                    center = body,
+                    radius = moonR,
+                    hijriDay = hijriDay,
+                    showHalo = true,
+                    alpha = nightAlpha
+                )
             }
-            val moonR = (h * 0.29f).coerceAtMost(25.dp.toPx())
-            drawCircle(
-                color = Color(0x4093C5FD),
-                radius = moonR * 1.58f,
-                center = moonCenter
-            )
-            drawRealisticMoon(
-                center = moonCenter,
-                radius = moonR,
-                hijriDay = hijriDay,
-                showHalo = true
-            )
-            // إبراز حلقة القمر النقية ليكون واضحًا على الخلفية النهارية والليلية
-            drawCircle(
-                color = Color.White.copy(alpha = 0.28f),
-                radius = moonR,
-                center = moonCenter,
-                style = Stroke(width = 0.9.dp.toPx())
-            )
         }
     }
 }

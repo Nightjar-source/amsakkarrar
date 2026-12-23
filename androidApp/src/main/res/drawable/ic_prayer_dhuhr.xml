@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- أيقونة صلاة واقعية مرسومة خصيصًا: مشهد فلكي (أفق/شمس/هلال/نجوم) بدل أيقونة Material عامة. -->
+<!-- أيقونة صلاة مرسومة خصيصًا في الكود: مشهد فلكي (أفق/شمس/هلال/نجوم) — تُولَّد آليًا
+     من PrayerGlyphs.kt عبر assets/scripts/export_svgs.py؛ لا تعدّلها يدويًا. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M8.00,8.80a4.00,4.00 0 1,0 8.00,0a4.00,4.00 0 1,0 -8.00,0Z" />
+        android:pathData="M18.1,10.6L20.3,10.6 M16.31,14.91L17.87,16.47 M12,16.7L12,18.9 M7.69,14.91L6.13,16.47 M5.9,10.6L3.7,10.6 M7.69,6.29L6.13,4.73 M12,4.5L12,2.3 M16.31,6.29L17.87,4.73"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12.50,3.30L11.50,3.30L11.78,0.80L12.22,0.80ZM16.24,5.26L15.54,4.56L17.50,2.98L17.82,3.30ZM17.50,9.30L17.50,8.30L20.00,8.58L20.00,9.03ZM15.54,13.04L16.24,12.34L17.82,14.30L17.50,14.62ZM11.50,14.30L12.50,14.30L12.22,16.80L11.78,16.80ZM7.76,12.34L8.46,13.04L6.50,14.62L6.18,14.30ZM6.50,8.30L6.50,9.30L4.00,9.03L4.00,8.58ZM8.46,4.56L7.76,5.26L6.18,3.30L6.50,2.98Z" />
+        android:pathData="M7.7,10.6a4.3,4.3 0 1,0 8.6,0a4.3,4.3 0 1,0 -8.6,0Z"
+        android:fillColor="#FFFFFFFF" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M2.00,19.40h20.00v1.10h-20.00Z" />
+        android:pathData="M2.4,20.6L21.6,20.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

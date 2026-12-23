@@ -1,7 +1,7 @@
 ﻿// v12 (2026-12-19): إصدار 1.3.30 — كاش جديد بالكامل حتى لا تبقى موارد v11 القديمة.
 // الكاش-الأول على `.wasm` كان يُبقي الملف القديم (شاشة بيضاء) للأبد.
-const CACHE = 'amsakiah-karar-v12';
-const APP_VERSION = '1.3.30';
+const CACHE = 'amsakiah-karar-v13';
+const APP_VERSION = '1.3.31';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

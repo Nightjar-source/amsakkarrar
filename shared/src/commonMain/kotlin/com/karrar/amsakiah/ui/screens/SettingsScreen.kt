@@ -29,23 +29,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -59,11 +54,9 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,10 +69,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -106,7 +97,6 @@ import com.karrar.amsakiah.ui.components.MergedAccordion
 import com.karrar.amsakiah.ui.components.CityPickerSheet
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
-import com.karrar.amsakiah.ui.motion.motionSpatial
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
@@ -1593,6 +1583,7 @@ private fun PrayerSelectionCard(
     onNone: () -> Unit
 ) {
     val allSelected = selected.containsAll(PrayerMeta.order)
+    val allSource = remember { MutableInteractionSource() }
     GlassCard(modifier = Modifier.fillMaxWidth(), corner = 16.dp, contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -1602,13 +1593,18 @@ private fun PrayerSelectionCard(
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
+                    .pressScale(allSource, 0.92f)
+                    .clip(RoundedCornerShape(50))
                     .background(if (allSelected) accent.copy(alpha = 0.16f) else KararColors.CardSoft, RoundedCornerShape(50))
                     .border(
                         1.dp,
                         if (allSelected) accent.copy(alpha = 0.6f) else KararColors.Border,
                         RoundedCornerShape(50)
                     )
-                    .clickable { if (allSelected) onNone() else onAll() }
+                    .clickable(
+                        interactionSource = allSource,
+                        indication = null
+                    ) { if (allSelected) onNone() else onAll() }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -1629,9 +1625,12 @@ private fun PrayerSelectionCard(
         ) {
             PrayerMeta.order.forEach { id ->
                 val on = id in selected
+                val chipSource = remember(id) { MutableInteractionSource() }
                 Box(
                     Modifier
                         .weight(1f)
+                        .pressScale(chipSource, 0.93f)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (on) accent.copy(alpha = 0.18f) else KararColors.CardSoft,
                             RoundedCornerShape(10.dp)
@@ -1641,7 +1640,10 @@ private fun PrayerSelectionCard(
                             if (on) accent.copy(alpha = 0.55f) else KararColors.Border,
                             RoundedCornerShape(10.dp)
                         )
-                        .clickable { onToggle(id) }
+                        .clickable(
+                            interactionSource = chipSource,
+                            indication = null
+                        ) { onToggle(id) }
                         .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1677,6 +1679,7 @@ private fun ThemeModeRow(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ThemeMode.all.forEach { mode ->
                     val selected = current == mode
+                    val modeSource = remember(mode) { MutableInteractionSource() }
                     val icon = when (mode) {
                         ThemeMode.LIGHT -> Icons.Filled.WbSunny
                         ThemeMode.DARK -> Icons.Filled.DarkMode
@@ -1694,9 +1697,13 @@ private fun ThemeModeRow(
                     )
                     Row(
                         modifier = Modifier
+                            .pressScale(modeSource, 0.92f)
                             .clip(RoundedCornerShape(50))
                             .background(bg)
-                            .clickable { onChange(mode) }
+                            .clickable(
+                                interactionSource = modeSource,
+                                indication = null
+                            ) { onChange(mode) }
                             .padding(horizontal = 9.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

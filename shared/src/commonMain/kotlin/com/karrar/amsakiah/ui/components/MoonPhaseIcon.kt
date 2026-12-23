@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,6 +42,27 @@ fun MoonPhaseIcon(
  * يرسم كرة قمرية ثلاثية الأبعاد واقعية بالكامل في موضع [center] ونصف قطر [radius].
  */
 internal fun DrawScope.drawRealisticMoon(
+    center: Offset,
+    radius: Float,
+    hijriDay: Int,
+    showHalo: Boolean = true,
+    alpha: Float = 1f
+) {
+    if (radius <= 0.5f || alpha <= 0.001f) return
+    if (alpha >= 0.999f) {
+        drawRealisticMoonCore(center, radius, hijriDay, showHalo)
+        return
+    }
+    val haloPad = radius * 2.1f
+    val saveCount = drawContext.canvas.saveLayer(
+        Rect(center.x - haloPad, center.y - haloPad, center.x + haloPad, center.y + haloPad),
+        Paint().also { it.alpha = alpha }
+    )
+    drawRealisticMoonCore(center, radius, hijriDay, showHalo)
+    drawContext.canvas.restoreToCount(saveCount)
+}
+
+private fun DrawScope.drawRealisticMoonCore(
     center: Offset,
     radius: Float,
     hijriDay: Int,

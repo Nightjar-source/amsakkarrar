@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""يصدّر أيقونات PrayerGlyphs وKeyGlyphs وDuaGlyphs من Kotlin إلى SVG + صفحة معاينة.
+"""يصدّر أيقونات PrayerGlyphs وKeyGlyphs وJinanGlyphs من Kotlin إلى SVG + صفحة معاينة،
+ويحدّث ملفات VectorDrawable الخاصة بأيقونات الصلوات في أندرويد.
 
 المصدر الرسمي هو ملفات Kotlin:
   - shared/src/commonMain/kotlin/com/karrar/amsakiah/ui/theme/PrayerGlyphs.kt
   - shared/src/commonMain/kotlin/com/karrar/amsakiah/ui/theme/KeyGlyphs.kt
-  - shared/src/commonMain/kotlin/com/karrar/amsakiah/ui/theme/DuaGlyphs.kt
+  - shared/src/commonMain/kotlin/com/karrar/amsakiah/ui/theme/JinanGlyphs.kt
 
 يُشغَّل من جذر المستودع: python assets/scripts/export_svgs.py
 """
-import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 THEME = ROOT / "shared/src/commonMain/kotlin/com/karrar/amsakiah/ui/theme"
 ASSETS = ROOT / "assets"
+DRAWABLE = ROOT / "androidApp/src/main/res/drawable"
 
 PRAYER_LABELS = {
     "imsak": "الإمساك",
@@ -37,77 +38,141 @@ KEY_LABELS = {
     "tasbih": "المسبحة",
     "tasks": "المهام والملاحظات",
 }
+JINAN_LABELS = {
+    "shrine": "زيارة ومرقد",
+    "dua": "دعاء ومناجاة",
+    "tasbih": "صلاة وتسبيح",
+    "ramadan": "شهر رمضان",
+    "eid": "شوال والأعياد",
+    "tear": "محرم وعاشوراء",
+    "lantern": "ليالي القدر والجمعة",
+    "rajab": "شهر رجب",
+    "shaban": "شهر شعبان",
+    "safar": "شهر صفر",
+    "rabi": "ربيع الأول والآخر",
+    "jumada": "جمادى الأولى والآخرة",
+    "dhuAlHijjah": "ذو الحجة",
+    "dhuAlQidah": "ذو القعدة",
+    "month": "الأشهر الأخرى",
+    "key": "باب عام",
+}
 
-# مسارات tasbih مولّدة حسابيًا في Kotlin (خرزات على حلقة) — نُصدّرها هنا بنفس الهندسة.
-def _bead(cx, cy, r=1.65):
-    return f"M{cx - r},{cy}a{r},{r} 0 1,0 {2 * r},0a{r},{r} 0 1,0 {-2 * r},0Z"
-
-
-TASBIH_PATHS = [
-    _bead(12.00, 4.00), _bead(17.20, 5.40), _bead(20.40, 9.60), _bead(20.40, 14.60),
-    _bead(17.20, 18.80), _bead(12.00, 20.20), _bead(6.80, 18.80), _bead(3.60, 14.60),
-    _bead(3.60, 9.60), _bead(6.80, 5.40),
-    "M11.20,21.60h1.60v2.20h-1.60Z",
-    "M10.40,23.00h3.20l-0.70,1.00h-1.80Z",
-]
-
-GLYPH_RE = re.compile(r'GlyphPath\(\s*("(?:[^"\\]|\\.)*")\s*(?:,\s*evenOdd\s*=\s*true\s*)?\)', re.S)
+GLYPH_CALL_RE = re.compile(r'GlyphPath\(([^)]*)\)', re.S)
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+EVENODD_RE = re.compile(r'evenOdd\s*=\s*(true|false)')
+STROKE_RE = re.compile(r'stroke\s*=\s*([0-9.]+)f?')
 
 
 def _join_strings(raw: str) -> str:
-    parts = STRING_RE.findall(raw)
-    return "".join(parts)
+    return "".join(STRING_RE.findall(raw))
 
 
 def parse_glyphs(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     out = {}
-    # كل كتلة: private val name: ImageVector by lazy { ... } — نأخذ ما حتى بداية الكتلة التالية.
+    # كل كتلة: private val name: ImageVector by lazy { ... } — حتى بداية الكتلة التالية.
     blocks = list(re.finditer(
         r'private val (\w+): ImageVector by lazy \{(.*?)(?=\n    private val |\n    fun icon)',
         text, re.S))
-    for i, m in enumerate(blocks):
+    for m in blocks:
         name = m.group(1)
         body = m.group(2)
-        even_odd = bool(re.search(r'evenOdd\s*=\s*true', body))
         paths = []
-        for pm in GLYPH_RE.finditer(body):
-            data = _join_strings(pm.group(1))
-            # قد يحتوي مسار واحد على شكلين (EvenOdd) — نضعه في نفس <path>.
-            paths.append(data)
-        # حتى لو كانGlyphPath عبر دالة مساعدة (tasbih) نستخدم البديل اليدوي.
-        if not paths and name == "tasbih":
-            paths = TASBIH_PATHS
-            even_odd = False
+        for pm in GLYPH_CALL_RE.finditer(body):
+            args = pm.group(1)
+            literals = STRING_RE.findall(args)
+            if not literals:
+                continue
+            data = "".join(literals)
+            em = EVENODD_RE.search(args)
+            even_odd = bool(em and em.group(1) == "true")
+            sm = STROKE_RE.search(args)
+            stroke = float(sm.group(1)) if sm else None
+            paths.append({"d": data, "evenOdd": even_odd, "stroke": stroke})
         if paths:
-            out[name] = {"paths": paths, "evenOdd": even_odd}
+            out[name] = paths
     return out
 
 
-def svg_for(glyph: dict, size: int = 24) -> str:
-    rule = ' fill-rule="evenodd"' if glyph.get("evenOdd") else ""
-    path_tags = "\n".join(f'  <path d="{p}"{rule}/>' for p in glyph["paths"])
+def _fmt(v: float) -> str:
+    s = f"{v:.2f}"
+    return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def svg_for(paths: list, size: int = 24) -> str:
+    tags = []
+    for p in paths:
+        attrs = [f'd="{p["d"]}"']
+        if p["stroke"] is not None:
+            attrs += [
+                'fill="none"',
+                'stroke="currentColor"',
+                f'stroke-width="{_fmt(p["stroke"])}"',
+                'stroke-linecap="round"',
+                'stroke-linejoin="round"',
+            ]
+        elif p["evenOdd"]:
+            attrs.append('fill-rule="evenodd"')
+        tags.append("  <path " + " ".join(attrs) + "/>")
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-        f'width="{size}" height="{size}" fill="currentColor">\n{path_tags}\n</svg>\n'
+        f'width="{size}" height="{size}" fill="currentColor">\n' + "\n".join(tags) + "\n</svg>\n"
+    )
+
+
+def android_vector(name: str, paths: list) -> str:
+    body = []
+    for p in paths:
+        attrs = [f'android:pathData="{p["d"]}"']
+        if p["stroke"] is not None:
+            attrs += [
+                'android:strokeColor="#FFFFFFFF"',
+                f'android:strokeWidth="{_fmt(p["stroke"])}"',
+                'android:strokeLineCap="round"',
+                'android:strokeLineJoin="round"',
+            ]
+        else:
+            attrs.append('android:fillColor="#FFFFFFFF"')
+            if p["evenOdd"]:
+                attrs.append('android:fillType="evenOdd"')
+        body.append("    <path\n        " + "\n        ".join(attrs) + " />")
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<!-- أيقونة صلاة مرسومة خصيصًا في الكود: مشهد فلكي (أفق/شمس/هلال/نجوم) — تُولَّد آليًا\n'
+        '     من PrayerGlyphs.kt عبر assets/scripts/export_svgs.py؛ لا تعدّلها يدويًا. -->\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:width="24dp"\n'
+        '    android:height="24dp"\n'
+        '    android:viewportWidth="24"\n'
+        '    android:viewportHeight="24">\n'
+        + "\n".join(body)
+        + "\n</vector>\n"
     )
 
 
 def export_group(kotlin_file: Path, out_dir: Path, labels: dict) -> dict:
     glyphs = parse_glyphs(kotlin_file)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name, glyph in glyphs.items():
-        (out_dir / f"{name}.svg").write_text(svg_for(glyph), encoding="utf-8")
+    for name, paths in glyphs.items():
+        (out_dir / f"{name}.svg").write_text(svg_for(paths), encoding="utf-8")
     return glyphs
+
+
+def export_android_prayers(prayers: dict) -> None:
+    if not DRAWABLE.exists():
+        return
+    for name, paths in prayers.items():
+        (DRAWABLE / f"ic_prayer_{name}.xml").write_text(
+            android_vector(name, paths), encoding="utf-8"
+        )
 
 
 def preview_html(groups: list, title: str, out_file: Path) -> None:
     rows = []
     for group_title, labels, glyphs in groups:
         cards = []
-        for name, glyph in glyphs.items():
-            inner = svg_for(glyph, 48).replace("<svg ", '<svg class="glyph" ')
+        for name, paths in glyphs.items():
+            inner = svg_for(paths, 48).replace("<svg ", '<svg class="glyph" ')
             cards.append(
                 f'<div class="card"><div class="icon-wrap">{inner}</div>'
                 f'<div class="label">{labels.get(name, name)}</div><code>{name}.svg</code></div>'
@@ -141,7 +206,7 @@ def preview_html(groups: list, title: str, out_file: Path) -> None:
 </head>
 <body>
 <h1>{title}</h1>
-<p class="sub">مولّدة آليًا من المصدر الرسمي في Kotlin بواسطة assets/scripts/export_svgs.py — 24×24، تعبئة صلبة.</p>
+<p class="sub">مولّدة آليًا من المصدر الرسمي في Kotlin بواسطة assets/scripts/export_svgs.py — 24×24، تعبئة/خطوط موحّدة.</p>
 {''.join(rows)}
 </body>
 </html>
@@ -152,11 +217,14 @@ def preview_html(groups: list, title: str, out_file: Path) -> None:
 def main():
     prayers = export_group(THEME / "PrayerGlyphs.kt", ASSETS / "icons/prayers", PRAYER_LABELS)
     keys = export_group(THEME / "KeyGlyphs.kt", ASSETS / "icons/keys", KEY_LABELS)
+    jinan = export_group(THEME / "JinanGlyphs.kt", ASSETS / "icons/jinan", JINAN_LABELS)
+    export_android_prayers(prayers)
     preview_html([
         ("أيقونات أوقات الصلاة (PrayerGlyphs)", PRAYER_LABELS, prayers),
         ("أيقونات شاشة المفاتيح (KeyGlyphs)", KEY_LABELS, keys),
+        ("أيقونات مفاتيح الجنان (JinanGlyphs)", JINAN_LABELS, jinan),
     ], "معاينة أيقونات إمساكية كرار", ASSETS / "icons/prayers/preview.html")
-    print(f"exported {len(prayers)} prayer glyphs and {len(keys)} key glyphs")
+    print(f"exported {len(prayers)} prayer glyphs, {len(keys)} key glyphs, {len(jinan)} jinan glyphs")
 
 
 if __name__ == "__main__":

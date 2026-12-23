@@ -55,9 +55,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.focus.FocusRequester
@@ -81,8 +78,6 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -464,6 +459,7 @@ fun AppShell(
         // الشاشات — والشاشات نفسها شفافة فتنتقل بالسلايد بلا كتل أو تداخل لوني.
         androidx.compose.animation.Crossfade(
             targetState = isToday,
+            animationSpec = tween(durationMillis = if (reduceMotion) 0 else 160),
             label = "shell-backdrop"
         ) { todayBackdrop ->
             if (todayBackdrop) {
@@ -515,10 +511,14 @@ fun AppShell(
                     // تنزلق من الجانب ثم تملأ الشاشة»؛ وبقية التنقل سلايد فوق نفس الخلفية.
                     transitionSpec = {
                         if (currentRoute is AppRoute.JinanReader) readerReveal(reduceMotion)
+                        else if (currentRoute is AppRoute.Today || currentRoute is AppRoute.Calendar)
+                            lightSceneTransition(navDirection, reduceMotion)
                         else sceneTransition(navDirection, reduceMotion)
                     },
                     popTransitionSpec = {
                         if (currentRoute is AppRoute.JinanReader) readerReveal(reduceMotion)
+                        else if (currentRoute is AppRoute.Today || currentRoute is AppRoute.Calendar)
+                            lightSceneTransition(-navDirection, reduceMotion)
                         else sceneTransition(-navDirection, reduceMotion)
                     },
                     predictivePopTransitionSpec = { sceneTransition(-1, reduceMotion) },
@@ -889,6 +889,26 @@ private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTrans
     )
 }
 
+/**
+ * انتقال خفيف مخصّص لتبديل «اليوم ↔ التقويم» (الشاشتان الأثقل محتوى):
+ * انزلاق جانبي قصير + تلاشٍ بمنحنى زمني بدل النابض الطويل، فلا يتراكم
+ * تركيب/رسم شاشتين ثقيلتين مع خلفية السماء لأكثر من نصف ثانية.
+ */
+private fun lightSceneTransition(direction: Int, reduceMotion: Boolean): ContentTransform {
+    if (reduceMotion) {
+        val fade = tween<Float>(durationMillis = KararTokens.Motion.fastMs)
+        return fadeIn(animationSpec = fade).togetherWith(fadeOut(animationSpec = fade))
+    }
+    val sign = if (direction >= 0) 1 else -1
+    return (
+        slideInHorizontally(animationSpec = tween(durationMillis = 220)) { sign * it / 6 } +
+            fadeIn(animationSpec = tween(durationMillis = 190))
+        ).togetherWith(
+        slideOutHorizontally(animationSpec = tween(durationMillis = 190)) { -sign * it / 10 } +
+            fadeOut(animationSpec = tween(durationMillis = 150))
+    )
+}
+
 /** خلفية السماء الحية لشاشة «اليوم»: تمتد عبر كامل جذر AppShell خلف الشريط الجانبي والعلوي بلا أي كتلة سوداء. */
 @Composable
 private fun TodaySkyBackdrop(state: AppState, weather: WeatherInfo?) {
@@ -982,6 +1002,7 @@ private fun AppBackdrop() {
  * حاوية العنوان تلتف حول النص (لا فراغ عملاق) وتتحول لحقل بحث ممتد عند التفعيل.
  * الأزرار تتغيّر أشكالها (دائرة ↔ مربّع مستدير) بنابض مطاطي حسب حالة اللمس.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun UnifiedTopBar(
     title: String,
@@ -1001,6 +1022,9 @@ private fun UnifiedTopBar(
 ) {
     val reduceMotion = rememberReduceMotion()
     val focusRequester = remember { FocusRequester() }
+    val edgeSign = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
+    ) 1 else -1
     LaunchedEffect(searchMode) {
         if (searchMode) focusRequester.requestFocus()
     }
@@ -1017,26 +1041,31 @@ private fun UnifiedTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // زر الرجوع: حاوية منفصلة تظهر/تختفي بنابض مائع.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = canGoBack && !searchMode,
-            enter = androidx.compose.animation.expandHorizontally(
-                animationSpec = spatialFluidSpec(reduceMotion),
-                expandFrom = Alignment.Start
-            ) + scaleIn(initialScale = 0.78f, animationSpec = spatialFluidSpec(reduceMotion)) +
-                fadeIn(animationSpec = effectsSpec(reduceMotion)),
-            exit = androidx.compose.animation.shrinkHorizontally(
-                animationSpec = spatialFluidSpec(reduceMotion),
-                shrinkTowards = Alignment.Start
-            ) + scaleOut(targetScale = 0.78f, animationSpec = spatialFluidSpec(reduceMotion)) +
-                fadeOut(animationSpec = effectsSpec(reduceMotion))
-        ) {
-            ExpressiveIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                label = "رجوع",
-                onClick = onBack,
-                role = ExpressiveButtonRole.Tonal
-            )
+        // زر الرجوع: ينزلق من الحافة الحقيقية مع AnimatedContent (بلا قفزة عرض)
+        // ويظهر/يختفي بنفس منحنى الحركة السائل.
+        AnimatedContent(
+            targetState = canGoBack && !searchMode,
+            transitionSpec = {
+                (
+                    slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { edgeSign * it } +
+                        fadeIn(animationSpec = effectsSpec(reduceMotion)) +
+                        scaleIn(initialScale = 0.82f, animationSpec = spatialFluidSpec(reduceMotion))
+                    ).togetherWith(
+                    slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { edgeSign * it } +
+                        fadeOut(animationSpec = effectsSpec(reduceMotion)) +
+                        scaleOut(targetScale = 0.82f, animationSpec = spatialFluidSpec(reduceMotion))
+                )
+            },
+            label = "topbar-back-edge"
+        ) { showBack ->
+            if (showBack) {
+                ExpressiveIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = "رجوع",
+                    onClick = onBack,
+                    role = ExpressiveButtonRole.Tonal
+                )
+            }
         }
 
         AnimatedContent(
@@ -1164,44 +1193,38 @@ private fun UnifiedTopBar(
             }
         }
 
-        val trailingKey = when {
-            searchMode -> "close"
-            supportsSearch -> "search"
-            else -> actionLabel
-        }
-        AnimatedContent(
-            targetState = trailingKey,
-            transitionSpec = {
-                (scaleIn(initialScale = 0.82f, animationSpec = spatialFluidSpec(reduceMotion)) +
-                    fadeIn(animationSpec = effectsSpec(reduceMotion)))
-                    .togetherWith(
-                        scaleOut(targetScale = 0.82f, animationSpec = spatialFluidSpec(reduceMotion)) +
-                            fadeOut(animationSpec = effectsSpec(reduceMotion))
-                    )
-            },
-            label = "topbar-trailing-action"
-        ) { stateKey ->
-            when (stateKey) {
-                "close" -> ExpressiveIconButton(
-                    icon = Icons.Filled.Close,
-                    label = "إغلاق البحث",
-                    onClick = onSearchToggle,
-                    role = ExpressiveButtonRole.Tonal
-                )
-                "search" -> ExpressiveIconButton(
-                    icon = Icons.Filled.Search,
-                    label = "بحث",
-                    onClick = onSearchToggle,
-                    role = ExpressiveButtonRole.Primary
-                )
-                else -> ExpressiveIconButton(
-                    icon = actionIcon,
-                    label = actionLabel,
-                    onClick = onAction,
-                    role = ExpressiveButtonRole.Primary
-                )
+        // زر الإجراء الخلفي: نفس الحاوية تتحوّل بسلاسة بين بحث ↔ إغلاق
+        // (تغيير اللون والأيقونة داخل زر واحد) بدل استبدال زرين مختلفين.
+        val trailingIcon: ImageVector
+        val trailingLabel: String
+        val trailingRole: ExpressiveButtonRole
+        val trailingClick: () -> Unit
+        when {
+            searchMode -> {
+                trailingIcon = Icons.Filled.Close
+                trailingLabel = "إغلاق البحث"
+                trailingRole = ExpressiveButtonRole.Tonal
+                trailingClick = onSearchToggle
+            }
+            supportsSearch -> {
+                trailingIcon = Icons.Filled.Search
+                trailingLabel = "بحث"
+                trailingRole = ExpressiveButtonRole.Primary
+                trailingClick = onSearchToggle
+            }
+            else -> {
+                trailingIcon = actionIcon
+                trailingLabel = actionLabel
+                trailingRole = ExpressiveButtonRole.Primary
+                trailingClick = onAction
             }
         }
+        ExpressiveIconButton(
+            icon = trailingIcon,
+            label = trailingLabel,
+            onClick = trailingClick,
+            role = trailingRole
+        )
     }
 }
 
@@ -1227,19 +1250,32 @@ private fun ExpressiveIconButton(
         label = "btn-morph"
     )
     val shape = RoundedCornerShape(corner)
-    val containerColor = when (role) {
-        ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.18f)
-        ExpressiveButtonRole.Tonal -> KararColors.CardSoft
-        ExpressiveButtonRole.Standard -> KararColors.CardSoft
-    }
-    val borderColor = when (role) {
-        ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.45f)
-        else -> KararColors.Border
-    }
-    val iconTint = when (role) {
-        ExpressiveButtonRole.Primary -> KararColors.Gold
-        else -> KararColors.TextPrimary.copy(alpha = 0.92f)
-    }
+    val reduceMotion = rememberReduceMotion()
+    val containerColor by animateColorAsState(
+        targetValue = when (role) {
+            ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.18f)
+            ExpressiveButtonRole.Tonal -> KararColors.CardSoft
+            ExpressiveButtonRole.Standard -> KararColors.CardSoft
+        },
+        animationSpec = motionEffects(),
+        label = "expressive-btn-bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when (role) {
+            ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.45f)
+            else -> KararColors.Border
+        },
+        animationSpec = motionEffects(),
+        label = "expressive-btn-border"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = when (role) {
+            ExpressiveButtonRole.Primary -> KararColors.Gold
+            else -> KararColors.TextPrimary.copy(alpha = 0.92f)
+        },
+        animationSpec = motionEffects(),
+        label = "expressive-btn-icon"
+    )
     GlassSurface(
         modifier = Modifier.size(size).pressScale(interactionSource, 0.90f),
         shape = shape,
@@ -1258,12 +1294,27 @@ private fun ExpressiveIconButton(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(21.dp)
-            )
+            // تحوّل الأيقونة (بحث ↔ إغلاق) داخل نفس الزر بتدوير وحركة نابضة خفيفة.
+            AnimatedContent(
+                targetState = icon,
+                transitionSpec = {
+                    (
+                        scaleIn(initialScale = 0.55f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                            fadeIn(animationSpec = effectsSpec(reduceMotion))
+                        ).togetherWith(
+                        scaleOut(targetScale = 0.55f, animationSpec = spatialFluidSpec(reduceMotion)) +
+                            fadeOut(animationSpec = effectsSpec(reduceMotion))
+                    )
+                },
+                label = "expressive-btn-icon"
+            ) { currentIcon ->
+                Icon(
+                    imageVector = currentIcon,
+                    contentDescription = label,
+                    tint = iconTint,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
         }
     }
 }

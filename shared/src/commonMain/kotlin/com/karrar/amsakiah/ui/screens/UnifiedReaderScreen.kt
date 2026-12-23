@@ -3,7 +3,6 @@
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -23,9 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,7 +135,9 @@ fun UnifiedReaderScreen(
     /** تُستدعى بملاحظة المستخدم من القارئ مباشرة — «المهام والملاحظات» تبغيها هنا أيضًا. */
     onSaveNote: ((String) -> Unit)? = null,
     /** عبارة أو كلمة للانتقال مباشرة إليها (مثل يوم معين في أعمال الشهر أو صلاة ليلة معينة). */
-    initialQuery: String? = null
+    initialQuery: String? = null,
+    /** صفحة مصحف المدينة (1..604) للانتقال المباشر إليها عند فتح سورة من فهرس البحث برقم الصفحة. */
+    initialMushafPage: Int? = null
 ) {
     PlatformBackHandler(enabled = true) { onBack() }
 
@@ -339,8 +337,11 @@ fun UnifiedReaderScreen(
                 }
             } else {
             val spreadCount = if (showTwoPages) (pages.size + 1) / 2 else pages.size
-            val initialPageIdx = remember(pages, initialQuery) {
-                if (initialQuery.isNullOrBlank()) 0
+            val initialPageIdx = remember(pages, initialQuery, initialMushafPage) {
+                val byMushafPage = if (initialMushafPage != null) {
+                    pages.indexOfFirst { it.mushafPage == initialMushafPage }.takeIf { it >= 0 }
+                } else null
+                byMushafPage ?: if (initialQuery.isNullOrBlank()) 0
                 else {
                     val qNorm = normSearch(initialQuery)
                     pages.indexOfFirst { page ->
@@ -377,7 +378,9 @@ fun UnifiedReaderScreen(
                         )
                     }
             ) {
-                SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                // نستخدم نطاق SharedTransitionLayout الموحّد من الشل بدل إنشاء نطاق ثانٍ متداخل
+                // (يُبقي انتقالات Hero متجانسة ويتفادى تكدّس الطبقات على wasm).
+                val appSharedScope = com.karrar.amsakiah.ui.hero.LocalAppSharedTransitionScope.current
                 AnimatedContent(
                     targetState = readingLayoutMode to showTwoPages,
                     transitionSpec = {
@@ -388,18 +391,23 @@ fun UnifiedReaderScreen(
                     label = "reader-layout-mode"
                 ) { (mode, twoPages) ->
                 val layoutAnimScope = this
-                val sharedReaderSurface = with(this@SharedTransitionLayout) {
-                    rememberSharedContentState("reader-surface")
-                }
                 Box(
-                    modifier = with(this@SharedTransitionLayout) {
-                        Modifier
-                            .fillMaxSize()
-                            .sharedElement(sharedReaderSurface, layoutAnimScope)
+                    modifier = if (appSharedScope != null) {
+                        with(appSharedScope) {
+                            Modifier
+                                .fillMaxSize()
+                                .sharedElement(
+                                    rememberSharedContentState("reader-surface"),
+                                    layoutAnimScope
+                                )
+                        }
+                    } else {
+                        Modifier.fillMaxSize()
                     }
                 ) {
                 if (mode == 1) {
                     // وضع التمرير العمودي المستمر (LazyColumn) — تمرير Edge-to-Edge بلا قص عند الحواف
+                    // بلا أرقام صفحات في الوضع العمودي (الأرقام للمصحف في وضع الكتاب فقط).
                     LazyColumn(
                         state = verticalListState,
                         modifier = Modifier.fillMaxSize(),
@@ -426,6 +434,7 @@ fun UnifiedReaderScreen(
                                 fontSize = fontSize,
                                 scrollable = false,
                                 easternDigits = useEasternDigits,
+                                showPageNumber = false,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             if (pageIdx < pages.size - 1) {
@@ -509,7 +518,6 @@ fun UnifiedReaderScreen(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize()
                     ) { pageIdx ->
-                        val pageOffset = ((pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction)
                         ReaderBookPage(
                             pageNumber = pageIdx + 1,
                             totalPages = pages.size,
@@ -525,13 +533,9 @@ fun UnifiedReaderScreen(
                                 top = topContentPad,
                                 bottom = bottomContentPad
                             ),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                // Page Curl: شبكة AGSL (انحناء + منظور + إضاءة) أو منظور graphicsLayer احتياطيًا
-                                .pageCurl { pageOffset }
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
-                }
                 }
                 }
                 }
@@ -554,8 +558,17 @@ fun UnifiedReaderScreen(
                             .clickable { jumpDialogVisible = true }
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        val curNum = formatReaderNumber(pagerState.currentPage + 1, useEasternDigits)
-                        val totNum = formatReaderNumber(spreadCount, useEasternDigits)
+                        val curNum = formatReaderNumber(
+                            (pages.getOrNull(if (showTwoPages) pagerState.currentPage * 2 else pagerState.currentPage)?.mushafPage
+                                ?: (pagerState.currentPage + 1)),
+                            useEasternDigits
+                        )
+                        val totNum = formatReaderNumber(
+                            if (quranSurah in 1..114 && pages.lastOrNull()?.mushafPage != null) {
+                                pages.last().mushafPage!!
+                            } else spreadCount,
+                            useEasternDigits
+                        )
                         Text(
                             text = "صفحة $curNum / $totNum · انتقال",
                             color = theme.icon,
@@ -566,7 +579,15 @@ fun UnifiedReaderScreen(
                 }
 
                 if (jumpDialogVisible) {
-                    var pageInput by remember { mutableStateOf("${pagerState.currentPage + 1}") }
+                    val currentMushafPage = pages.getOrNull(
+                        if (showTwoPages) pagerState.currentPage * 2 else pagerState.currentPage
+                    )?.mushafPage
+                    val jumpMax = if (quranSurah in 1..114) {
+                        com.karrar.amsakiah.core.quran.QuranPages.TOTAL_PAGES
+                    } else spreadCount
+                    var pageInput by remember {
+                        mutableStateOf("${currentMushafPage ?: (pagerState.currentPage + 1)}")
+                    }
                     com.karrar.amsakiah.ui.components.SpringDialog(
                         visible = true,
                         onDismissRequest = { jumpDialogVisible = false },
@@ -582,7 +603,7 @@ fun UnifiedReaderScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "الانتقال إلى صفحة (${formatReaderNumber(1, useEasternDigits)} – ${formatReaderNumber(spreadCount, useEasternDigits)})",
+                                text = "الانتقال إلى صفحة (${formatReaderNumber(1, useEasternDigits)} – ${formatReaderNumber(jumpMax, useEasternDigits)})",
                                 color = com.karrar.amsakiah.ui.theme.LocalKararPalette.current.gold,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
@@ -601,9 +622,25 @@ fun UnifiedReaderScreen(
                                     Text("إلغاء")
                                 }
                                 androidx.compose.material3.TextButton(onClick = {
-                                    val target = (pageInput.toIntOrNull() ?: 1).coerceIn(1, spreadCount) - 1
+                                    val requested = (pageInput.toIntOrNull() ?: 1).coerceIn(1, jumpMax)
+                                    val pageIdxTarget = if (quranSurah in 1..114) {
+                                        pages.indexOfFirst { it.mushafPage == requested }
+                                            .takeIf { it >= 0 }
+                                            ?: pages.indexOfFirst { (it.mushafPage ?: 0) >= requested }
+                                                .takeIf { it >= 0 }
+                                            ?: (pages.lastIndex.coerceAtLeast(0))
+                                    } else {
+                                        (requested - 1).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+                                    }
+                                    val target = if (showTwoPages) pageIdxTarget / 2 else pageIdxTarget
                                     jumpDialogVisible = false
-                                    coroutineScope.launch { pagerState.animateScrollToPage(target) }
+                                    coroutineScope.launch {
+                                        if (readingLayoutMode == 0) {
+                                            pagerState.animateScrollToPage(target.coerceIn(0, (spreadCount - 1).coerceAtLeast(0)))
+                                        } else if (pageIdxTarget in pages.indices) {
+                                            verticalListState.animateScrollToItem(pageIdxTarget)
+                                        }
+                                    }
                                 }) {
                                     Text("انتقال")
                                 }
@@ -654,7 +691,8 @@ fun UnifiedReaderScreen(
                         .background(glassBg)
                         .background(glassHighlight)
                         .border(1.dp, theme.barBorder.copy(alpha = 0.72f), barShape)
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RoundIcon(
@@ -675,7 +713,7 @@ fun UnifiedReaderScreen(
                         lineHeight = 18.sp,
                         modifier = Modifier
                             .weight(1f)
-                            .padding(horizontal = 6.dp)
+                            .padding(horizontal = 2.dp)
                     )
                     if (onToggleFavorite != null) {
                         RoundIcon(
@@ -722,12 +760,12 @@ fun UnifiedReaderScreen(
                         scaleOut(targetScale = 0.95f, animationSpec = spatialFluidSpec(reduceMotion)) +
                         fadeOut(animationSpec = effectsSpec(reduceMotion))
                 ) {
-                    val toolsShape = RoundedCornerShape(22.dp)
+                    val toolsShape = RoundedCornerShape(24.dp)
                     Row(
                         modifier = Modifier
-                            .padding(top = 6.dp)
+                            .padding(top = 8.dp)
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(52.dp)
                             .shadow(
                                 elevation = 8.dp,
                                 shape = toolsShape,
@@ -740,7 +778,7 @@ fun UnifiedReaderScreen(
                             .background(glassHighlight)
                             .border(1.dp, theme.barBorder.copy(alpha = 0.72f), toolsShape)
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1068,9 +1106,18 @@ private fun ThemeSwatch(
     selected: Boolean,
     onSelect: () -> Unit
 ) {
+    val swatchSource = androidx.compose.runtime.remember {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
+    val size by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (selected) 32.dp else 28.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "swatch-size"
+    )
     Box(
         modifier = Modifier
-            .size(30.dp)
+            .size(size)
+            .pressScale(swatchSource, 0.88f)
             .clip(CircleShape)
             .background(Brush.verticalGradient(listOf(theme.back, theme.swatchEdge)))
             .border(
@@ -1078,7 +1125,11 @@ private fun ThemeSwatch(
                 if (selected) KararColors.Gold else theme.barBorder,
                 CircleShape
             )
-            .clickable(onClick = onSelect)
+            .clickable(
+                interactionSource = swatchSource,
+                indication = null,
+                onClick = onSelect
+            )
     )
 }
 
@@ -1449,6 +1500,7 @@ private fun ReaderBookPage(
     fontSize: Float,
     scrollable: Boolean = true,
     easternDigits: Boolean = false,
+    showPageNumber: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
@@ -1474,7 +1526,7 @@ private fun ReaderBookPage(
             textAlign = TextAlign.Justify,
             modifier = Modifier.fillMaxWidth()
         )
-        if (totalPages > 1 || mushafPage != null) {
+        if (showPageNumber && (totalPages > 1 || mushafPage != null)) {
             // للقرآن: رقم صفحة المصحف الحقيقي (1..604) كما في مصحف المدينة؛ لبقية النصوص: ترتيب الصفحة.
             val shownNumber = mushafPage ?: pageNumber
             val label = "— ${formatReaderNumber(shownNumber, easternDigits)} —"

@@ -28,13 +28,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,14 +75,11 @@ import com.karrar.amsakiah.ui.motion.pressScale
  *
  * @return السطح، الحد
  */
-private fun floatingNavColors(isDark: Boolean): Pair<Color, Color> =
-    if (isDark) {
-        // داكن شفاف خفيف متناغم مع السماء بدون أي طبقات سوداء أو لطخات داكنة
-        Color(0x1A000000) to Color(0x22FFFFFF)
-    } else {
-        // فاتح شفاف رقيق ناعم
-        Color(0x2AFFFFFF) to Color(0x33FFFFFF)
-    }
+private fun floatingNavColors(palette: com.karrar.amsakiah.ui.theme.KararPalette): Pair<Color, Color> =
+    // سطح زجاجي معتم بنفس لوحة الوضع الحالي: يمنع تشابك نصوص الشاشة خلف الشريط
+    // (كانت الشفافية 10% تجعل المحتوى يبدو متراكبًا مع تسميات الوجهات) ويبقى الأخفّ
+    // من الكتل الصلبة. الحدّ من لوحة الزجاج نفسها.
+    palette.glass to palette.borderStrong
 
 @Composable
 fun LiquidFloatingBottomBar(
@@ -94,7 +94,11 @@ fun LiquidFloatingBottomBar(
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
         androidx.compose.ui.unit.LayoutDirection.Rtl
     val shape = RoundedCornerShape(30.dp)
-    val (containerColor, containerBorder) = floatingNavColors(palette.isDark)
+    val (containerColor, containerBorder) = floatingNavColors(palette)
+    // السحب المستمر: الكبسولة الذهبية تتبع الإصبع لحظيًا ثم تُثبَّت الوجهة عند الرفع.
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var dragIndex by remember { mutableIntStateOf(-1) }
+    val activeOrdinal = if (dragIndex >= 0) dragIndex else current.ordinal
 
     Box(
         modifier = modifier
@@ -120,14 +124,33 @@ fun LiquidFloatingBottomBar(
                     val fromLeft = (ratio * entries.size).toInt()
                     return if (rtl) entries.size - 1 - fromLeft else fromLeft
                 }
+                fun fractionAt(x: Float): Float {
+                    val ratio = (x / size.width).coerceIn(0f, 1f)
+                    // الكسر من حافة البداية (يسار LTR / يمين RTL) بوحدات الفتحات.
+                    val fromStart = if (rtl) (1f - ratio) * entries.size else ratio * entries.size
+                    return (fromStart - 0.5f).coerceIn(0f, (entries.size - 1).toFloat())
+                }
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        val index = indexAt(offset.x)
-                        if (index != current.ordinal) onSelect(entries[index])
+                        dragFraction = fractionAt(offset.x)
+                        dragIndex = indexAt(offset.x)
                     },
                     onHorizontalDrag = { change, _ ->
-                        val index = indexAt(change.position.x)
-                        if (index != current.ordinal) onSelect(entries[index])
+                        change.consume()
+                        dragFraction = fractionAt(change.position.x)
+                        dragIndex = indexAt(change.position.x)
+                    },
+                    onDragEnd = {
+                        val index = dragIndex
+                        dragFraction = null
+                        dragIndex = -1
+                        if (index in entries.indices && index != current.ordinal) {
+                            onSelect(entries[index])
+                        }
+                    },
+                    onDragCancel = {
+                        dragFraction = null
+                        dragIndex = -1
                     }
                 )
             }
@@ -138,9 +161,10 @@ fun LiquidFloatingBottomBar(
             // الـRow يُحلّ من اليمين). مؤشر الـBox يبدأ عند TopStart (0 في LTR، عند W−w في
             // RTL)؛ لذلك الإزاحة المطلوبة = k·w في LTR و = −k·w في RTL.
             val direction = if (rtl) -1f else 1f
+            val targetFraction = dragFraction ?: current.ordinal.toFloat()
             val offsetX by animateFloatAsState(
-                targetValue = direction * current.ordinal * slotWidth.value,
-                animationSpec = motionSpatial(),
+                targetValue = direction * targetFraction * slotWidth.value,
+                animationSpec = if (dragFraction != null) snap<Float>() else motionSpatial(),
                 label = "bar-offset"
             )
             // المؤشر النشط — كبسولة ذهبية صلبة (تباين مضمون فوق أي خلفية) بشكل M3 Expressive.
@@ -162,7 +186,7 @@ fun LiquidFloatingBottomBar(
                 entries.forEach { destination ->
                     NavItem(
                         destination = destination,
-                        selected = destination == current,
+                        selected = destination.ordinal == activeOrdinal,
                         onClick = { onSelect(destination) },
                         modifier = Modifier
                             .weight(1f)
@@ -233,9 +257,14 @@ private fun NavItem(
                 text = destination.shortTitle,
                 color = labelTint,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
                 maxLines = 1,
-                modifier = Modifier.padding(top = 1.dp)
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .padding(top = 1.dp, start = 1.dp, end = 1.dp)
             )
         }
     }
@@ -255,7 +284,12 @@ fun LiquidVerticalRail(
     val palette = LocalKararPalette.current
     val entries = AppDestination.entries
     val density = androidx.compose.ui.platform.LocalDensity.current.density
-    val (containerColor, containerBorder) = floatingNavColors(palette.isDark)
+    val (containerColor, containerBorder) = floatingNavColors(palette)
+    // السحب المستمر: المؤشر يتتبّع الإصبع لحظيًا (بلا قفز مباشر على أول لمسة)
+    // ثم يُثبَّت الاختيار عند رفع الإصبع.
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var dragIndex by remember { mutableIntStateOf(-1) }
+    val activeOrdinal = if (dragIndex >= 0) dragIndex else current.ordinal
 
     Box(
         modifier = modifier
@@ -264,29 +298,53 @@ fun LiquidVerticalRail(
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
             .background(containerColor)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0x16FF7043),
+                        Color(0x14FFB300),
+                        Color(0x168B5CF6)
+                    )
+                )
+            )
             .border(BorderStroke(1.dp, containerBorder), RoundedCornerShape(26.dp))
             .padding(8.dp)
             .pointerInput(entries) {
+                fun indexAt(y: Float): Int =
+                    ((y / size.height) * entries.size).toInt().coerceIn(0, entries.size - 1)
+                fun fractionAt(y: Float): Float =
+                    ((y / size.height) * entries.size - 0.5f).coerceIn(0f, (entries.size - 1).toFloat())
                 detectVerticalDragGestures(
                     onDragStart = { offset ->
-                        val index = ((offset.y / size.height) * entries.size).toInt()
-                            .coerceIn(0, entries.size - 1)
-                        if (index != current.ordinal) onSelect(entries[index])
+                        dragFraction = fractionAt(offset.y)
+                        dragIndex = indexAt(offset.y)
                     },
                     onVerticalDrag = { change, _ ->
-                        val index = ((change.position.y / size.height) * entries.size).toInt()
-                            .coerceIn(0, entries.size - 1)
-                        if (index != current.ordinal) onSelect(entries[index])
+                        change.consume()
+                        dragFraction = fractionAt(change.position.y)
+                        dragIndex = indexAt(change.position.y)
+                    },
+                    onDragEnd = {
+                        val index = dragIndex
+                        dragFraction = null
+                        dragIndex = -1
+                        if (index in entries.indices && index != current.ordinal) {
+                            onSelect(entries[index])
+                        }
+                    },
+                    onDragCancel = {
+                        dragFraction = null
+                        dragIndex = -1
                     }
                 )
             }
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val slotHeight = maxHeight / entries.size
-            val targetY = slotHeight * current.ordinal
+            val targetOrdinal = dragFraction ?: current.ordinal.toFloat()
             val offsetY by animateFloatAsState(
-                targetValue = targetY.value,
-                animationSpec = motionSpatial(),
+                targetValue = slotHeight.value * targetOrdinal,
+                animationSpec = if (dragFraction != null) snap<Float>() else motionSpatial(),
                 label = "rail-offset"
             )
             Box(
@@ -302,7 +360,7 @@ fun LiquidVerticalRail(
                 entries.forEach { destination ->
                     RailItem(
                         destination = destination,
-                        selected = destination == current,
+                        selected = destination.ordinal == activeOrdinal,
                         onClick = { onSelect(destination) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -372,8 +430,12 @@ private fun RailItem(
                 text = destination.shortTitle,
                 color = labelTint,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
                 maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.padding(top = 2.dp)
             )
         }

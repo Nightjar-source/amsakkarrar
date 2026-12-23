@@ -17,20 +17,14 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,13 +45,11 @@ import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
 import com.karrar.amsakiah.ui.motion.effectsSpec
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.motion.spatialSpec
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import com.karrar.amsakiah.ui.platform.PlatformBackHandler
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararColors
-import com.karrar.amsakiah.ui.theme.KararFonts
 import com.karrar.amsakiah.ui.theme.LocalKararPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,6 +67,7 @@ fun QuranScreen(
     onReaderVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     var openedNumber by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+    var openedMushafPage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
     val opened = remember(openedNumber) {
         openedNumber?.let { num -> SURAHS.firstOrNull { it.number == num } }
     }
@@ -82,6 +75,7 @@ fun QuranScreen(
     // معالج الرجوع المحلي: عند فتح سورة، الرجوع يعود لفهرس السور أولاً ولا يخرج لليوم
     PlatformBackHandler(enabled = opened != null) {
         openedNumber = null
+        openedMushafPage = null
     }
 
     LaunchedEffect(opened != null) { onReaderVisibilityChanged(opened != null) }
@@ -114,11 +108,16 @@ fun QuranScreen(
             label = "quran-reader-transform"
         ) { surah ->
             when (surah) {
-                null -> QuranIndex(contentPadding = contentPadding, onOpen = { openedNumber = it.number })
+                null -> QuranIndex(
+                    contentPadding = contentPadding,
+                    onOpen = { openedMushafPage = null; openedNumber = it.number },
+                    onOpenAtPage = { target, page -> openedMushafPage = page; openedNumber = target.number }
+                )
                 else -> QuranReader(
                     state = state,
                     surah = surah,
-                    onClose = { openedNumber = null }
+                    initialMushafPage = openedMushafPage,
+                    onClose = { openedNumber = null; openedMushafPage = null }
                 )
             }
         }
@@ -137,11 +136,24 @@ private fun normalizeDigits(input: String): String = buildString(input.length) {
 }
 
 @Composable
-private fun QuranIndex(contentPadding: PaddingValues, onOpen: (SurahInfo) -> Unit) {
+private fun QuranIndex(
+    contentPadding: PaddingValues,
+    onOpen: (SurahInfo) -> Unit,
+    onOpenAtPage: (SurahInfo, Int) -> Unit
+) {
     val query = LocalSearchQuery.current.value
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val filtered = remember(query) {
-        val q = normalizeDigits(query.trim())
+    val q = remember(query) { normalizeDigits(query.trim()) }
+    // بحث برقم صفحة المصحف الرسمي (1..604): يعرض الصفحة والسور التي تقع ضمنها دون الحاجة لفتح السورة.
+    val pageQuery = remember(q) { q.toIntOrNull()?.takeIf { it in 1..604 } }
+    val pageSurahs = remember(pageQuery) {
+        if (pageQuery == null) emptyList()
+        else SURAHS.filter { surah ->
+            pageQuery in com.karrar.amsakiah.core.quran.QuranPages.surahStartPage(surah.number)..
+                com.karrar.amsakiah.core.quran.QuranPages.surahEndPage(surah.number)
+        }
+    }
+    val filtered = remember(q) {
         if (q.isBlank()) SURAHS
         else SURAHS.filter { surah ->
             surah.name.contains(q, ignoreCase = true) ||
@@ -163,10 +175,22 @@ private fun QuranIndex(contentPadding: PaddingValues, onOpen: (SurahInfo) -> Uni
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (filtered.isEmpty()) {
+            if (pageQuery != null && pageSurahs.isNotEmpty()) {
+                item(
+                    key = "mushaf-page-result-$pageQuery",
+                    span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+                ) {
+                    QuranPageSearchCard(
+                        page = pageQuery,
+                        surahs = pageSurahs,
+                        onOpenAtPage = onOpenAtPage
+                    )
+                }
+            }
+            if (filtered.isEmpty() && pageQuery == null) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Text(
-                        "لا توجد سورة بهذا الاسم — جرّب البحث بالاسم أو الرقم.",
+                        "لا توجد سورة بهذا الاسم — جرّب البحث بالاسم أو الرقم أو برقم الصفحة (1–604).",
                         color = KararColors.TextMuted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 32.dp, horizontal = 8.dp)
@@ -175,6 +199,78 @@ private fun QuranIndex(contentPadding: PaddingValues, onOpen: (SurahInfo) -> Uni
             }
             items(filtered, key = { it.number }) { surah ->
                 RowSurah(surah, onOpen)
+            }
+        }
+    }
+}
+
+/** بطاقة نتيجة البحث برقم صفحة المصحف: رقم الصفحة الرسمي والسور الواقعة فيها وزر فتح مباشر للصفحة. */
+@Composable
+private fun QuranPageSearchCard(
+    page: Int,
+    surahs: List<SurahInfo>,
+    onOpenAtPage: (SurahInfo, Int) -> Unit
+) {
+    val shape = RoundedCornerShape(20.dp)
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        corner = 20.dp,
+        color = KararColors.Gold.copy(alpha = 0.10f),
+        borderColor = KararColors.Gold.copy(alpha = 0.45f),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "صفحة $page",
+                    color = KararColors.Gold,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "من 604",
+                    color = KararColors.TextMuted,
+                    fontSize = 10.sp
+                )
+            }
+            surahs.forEach { surah ->
+                val start = com.karrar.amsakiah.core.quran.QuranPages.surahStartPage(surah.number)
+                val end = com.karrar.amsakiah.core.quran.QuranPages.surahEndPage(surah.number)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "${surah.name} (${surah.number})",
+                            color = KararColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (start == end) "صفحتها الوحيدة $start" else "صفحاتها $start–$end",
+                            color = KararColors.TextMuted,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(KararColors.Gold.copy(alpha = 0.18f))
+                            .border(1.dp, KararColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .clickable { onOpenAtPage(surah, page) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "فتح الصفحة",
+                            color = KararColors.Gold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }
@@ -251,7 +347,12 @@ private fun RowSurah(surah: SurahInfo, onOpen: (SurahInfo) -> Unit) {
  * ولا يُجلب أي شيء من الشبكة. يُعرض عبر القارئ الموحّد نفسه (خيارات + إخفاء).
  */
 @Composable
-private fun QuranReader(state: AppState, surah: SurahInfo, onClose: () -> Unit) {
+private fun QuranReader(
+    state: AppState,
+    surah: SurahInfo,
+    initialMushafPage: Int? = null,
+    onClose: () -> Unit
+) {
     var body by remember(surah.number) {
         mutableStateOf(com.karrar.amsakiah.core.quran.QuranTexts.formattedCached(surah.number))
     }
@@ -295,6 +396,7 @@ private fun QuranReader(state: AppState, surah: SurahInfo, onClose: () -> Unit) 
         subtitle = "${surah.revelation} · ${surah.verses} آية",
         onBack = onClose,
         bodyText = text,
+        initialMushafPage = initialMushafPage,
         isFavorite = 1000 + surah.number in state.settings.favoriteJinanItems,
         onToggleFavorite = {
             state.update { s ->
