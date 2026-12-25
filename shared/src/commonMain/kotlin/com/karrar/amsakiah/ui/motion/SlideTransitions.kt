@@ -15,26 +15,27 @@ import com.karrar.amsakiah.ui.theme.KararTokens
  * - الخارجة تتراجع بثلث العرض إلى الجهة المعاكسة فتبقى طبقة خلفية تحفظ السياق.
  * - `direction >= 0` يعني الشهر التالي، والسالب يعني الشهر السابق.
  * - `SizeTransform(clip = false)` يُبقي الطبقتين ظاهرتين أثناء التقاطع بلا قصّ.
+ *
+ * يُستدعى [ContentTransform] بالترتيب الموضعي (Enter, Exit, ZIndex, SizeTransform)
+ * ليطابق كل إصدارات `androidx.compose.animation` التي يحلّها أندرويد أو CMP.
  */
 fun monthSlideTransition(
     direction: Int,
     rtl: Boolean,
     reduceMotion: Boolean
 ): ContentTransform {
-    // بناء ContentTransform مباشر (واجهة مستقرة في Compose 1.13 على كل الأهداف)
-    // لتجنّب اعتماد امتداد `using` الذي اختلف توقيعه بين إصدارات الحركة.
     fun transform(enterMs: Int, exitMs: Int, enterOffset: (Int) -> Int, exitOffset: (Int) -> Int) =
         ContentTransform(
-            enterTransition = slideInHorizontally(
+            slideInHorizontally(
                 animationSpec = tween<IntOffset>(durationMillis = enterMs, easing = KararTokens.Motion.Fluid),
                 initialOffsetX = enterOffset
             ),
-            exitTransition = slideOutHorizontally(
+            slideOutHorizontally(
                 animationSpec = tween<IntOffset>(durationMillis = exitMs, easing = KararTokens.Motion.Fluid),
                 targetOffsetX = exitOffset
             ),
-            targetContentZIndex = 0f,
-            sizeTransform = SizeTransform(clip = false)
+            0f,
+            SizeTransform(clip = false)
         )
 
     if (reduceMotion) {
