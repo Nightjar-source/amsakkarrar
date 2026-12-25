@@ -5,8 +5,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -30,7 +28,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -49,8 +46,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -69,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -96,15 +90,10 @@ import com.karrar.amsakiah.core.weather.WeatherInfo
 import com.karrar.amsakiah.ui.components.KashidaHeader
 import com.karrar.amsakiah.ui.components.SKY_ARC_STAGE_ASPECT
 import com.karrar.amsakiah.ui.components.SkyArc
-import com.karrar.amsakiah.ui.components.WeatherEffects
-import com.karrar.amsakiah.ui.motion.effectsSpec
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatial
-import com.karrar.amsakiah.ui.motion.spatialSpec
 import com.karrar.amsakiah.ui.motion.spatialFluidSpec
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
-import com.karrar.amsakiah.ui.theme.KararColors
-import com.karrar.amsakiah.ui.theme.KararFonts
 import com.karrar.amsakiah.ui.theme.KararIcons
 import com.karrar.amsakiah.ui.theme.KararTokens
 import com.karrar.amsakiah.ui.theme.OnSky
@@ -195,6 +184,12 @@ fun TodayScreen(
             sunsetHour = todayTimes["maghrib"] ?: 18.25
         )
     }
+    // طور القمر الفلكي الحقيقي من لحظة الجهاز (لا من رقم اليوم الهجري)
+    val nowEpochMs = state.now.toEpochMilliseconds()
+    val moonPhase = remember(nowEpochMs / 60_000L) {
+        com.karrar.amsakiah.core.astronomy.moonDetailsAt(nowEpochMs).phase
+    }
+    val southernHemisphere = settings.latitude < 0.0
 
     val (skyTop, skyBottom, skyGlow) = SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), todayTimes)
     val skyInk = remember(skyTop, skyBottom) { skyInkFor(skyTop, skyBottom) }
@@ -311,26 +306,33 @@ fun TodayScreen(
             ) {
                 Spacer(Modifier.height(topInset))
 
-                // الجزء العلوي فوق المفصل
+                // الجزء العلوي فوق المفصل — القوس بعرض المسرح كاملًا (Edge-to-Edge)
+                // بينما الرأس والعدّاد موسّطان بعرض مريح.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = KararTokens.Size.todayStageMaxWidth)
                         .height(topPaneHeight)
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    TodayHeader(
-                        settings = settings,
-                        weather = weather,
-                        hijri = hijri,
-                        date = date,
-                        isNight = isNight,
-                        onOpenSettings = onOpenSettings,
-                        ink = skyInk
-                    )
-                    val availableW = minOf(screenWidth - 32.dp, KararTokens.Size.todayStageMaxWidth - 32.dp).coerceAtLeast(1.dp)
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = KararTokens.Size.todayStageMaxWidth)
+                            .fillMaxWidth()
+                    ) {
+                        TodayHeader(
+                            settings = settings,
+                            weather = weather,
+                            hijri = hijri,
+                            date = date,
+                            isNight = isNight,
+                            onOpenSettings = onOpenSettings,
+                            ink = skyInk
+                        )
+                    }
+                    val availableW = (screenWidth - startInset - endInset)
+                        .coerceAtLeast(1.dp)
                     val targetArcHeight = minOf(
                         availableW / SKY_ARC_STAGE_ASPECT,
                         (topPaneHeight * 0.46f).coerceAtLeast(120.dp)
@@ -340,11 +342,10 @@ fun TodayScreen(
                         animationSpec = motionSpatialFluid(),
                         label = "tabletop-arc-height"
                     )
-                    val arcWidth = animatedArcHeight * SKY_ARC_STAGE_ASPECT
                     SkyArc(
                         progress = phase.progress,
                         isNight = isNight,
-                        hijriDay = hijri.day,
+                        moonPhase = moonPhase,
                         timeText = clock.first,
                         meridiem = clock.second,
                         leftLabel = phase.leftLabel,
@@ -352,22 +353,31 @@ fun TodayScreen(
                         rightLabel = phase.rightLabel,
                         rightTime = PrayerCalculator.formatHour(phase.rightHour, state.settings.use24Hour).first,
                         subPhaseBadge = phase.badge,
-                        modifier = Modifier.size(width = arcWidth, height = animatedArcHeight)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(animatedArcHeight),
+                        southernHemisphere = southernHemisphere
                     )
                     if (countdownIds.isNotEmpty() && targetId != null) {
-                        CountdownSection(
-                            label = countdownLabel,
-                            hours = hoursLeft,
-                            minutes = minutesLeft,
-                            seconds = secondsLeft,
-                            dotsCount = countdownIds.size,
-                            activeDot = activeIndex,
-                            compact = true,
-                            onDotClick = { manualIndex = it },
-                            onSwipeNext = { manualIndex = (activeIndex + 1).mod(countdownIds.size) },
-                            onSwipePrevious = { manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size) },
-                            ink = skyInk
-                        )
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = KararTokens.Size.todayStageMaxWidth)
+                                .fillMaxWidth()
+                        ) {
+                            CountdownSection(
+                                label = countdownLabel,
+                                hours = hoursLeft,
+                                minutes = minutesLeft,
+                                seconds = secondsLeft,
+                                dotsCount = countdownIds.size,
+                                activeDot = activeIndex,
+                                compact = true,
+                                onDotClick = { manualIndex = it },
+                                onSwipeNext = { manualIndex = (activeIndex + 1).mod(countdownIds.size) },
+                                onSwipePrevious = { manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size) },
+                                ink = skyInk
+                            )
+                        }
                     }
                 }
 
@@ -377,9 +387,9 @@ fun TodayScreen(
                 // الجزء السفلي تحت المفصل — سهل اللمس على السطح الأفقي
                 Column(
                     modifier = Modifier
+                        .widthIn(max = KararTokens.Size.todayStageMaxWidth)
                         .fillMaxWidth()
                         .weight(1f)
-                        .widthIn(max = KararTokens.Size.todayStageMaxWidth)
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -392,7 +402,6 @@ fun TodayScreen(
                         targetId = targetId,
                         targetIsTomorrow = targetIsTomorrow,
                         isNightTime = isNightTime,
-                        hijriDay = hijri.day,
                         compact = true,
                         use24Hour = state.settings.use24Hour,
                         onOpenCalendar = onOpenArcCalendar,
@@ -421,44 +430,58 @@ fun TodayScreen(
             // مسافة الأمان العلوية تحت شريط الحالة
             Spacer(Modifier.height(topInset))
 
-            // المسرح الداخلي: موسّط في الشاشات العريضة/المستطيلة ويمتد انسيابياً
+            // المسرح الداخلي: الرأس والعدّاد وشريط الصلوات موسّطة بعرض مريح،
+            // بينما القوس السماوي يمتدّ من الحافة إلى الحافة (مع احترام الإنسِتس فقط).
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = KararTokens.Size.todayStageMaxWidth)
-                    .padding(start = startInset, end = endInset),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                TodayHeader(
-                    settings = settings,
-                    weather = weather,
-                    hijri = hijri,
-                    date = date,
-                    isNight = isNight,
-                    onOpenSettings = onOpenSettings,
-                    ink = skyInk
-                )
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = KararTokens.Size.todayStageMaxWidth)
+                        .fillMaxWidth()
+                        .padding(start = startInset, end = endInset)
+                ) {
+                    TodayHeader(
+                        settings = settings,
+                        weather = weather,
+                        hijri = hijri,
+                        date = date,
+                        isNight = isNight,
+                        onOpenSettings = onOpenSettings,
+                        ink = skyInk
+                    )
+                }
 
-                // ---- القوس السماوي التفاعلي (توسع وتقلص مائي سلس عند تغير الحجم والدوران والطيّ) ----
-                val availableW = minOf(screenWidth - 32.dp, KararTokens.Size.todayStageMaxWidth - 32.dp).coerceAtLeast(1.dp)
-                val targetArcHeight = (availableW / SKY_ARC_STAGE_ASPECT).coerceAtMost(if (compact) 230.dp else 295.dp)
+                // ---- القوس السماوي التفاعلي: بعرض الشاشة كاملًا (Edge-to-Edge) ----
+                // الارتفاع يشتق من العرض الفعلي بنسبة المسرح الرسمية، ويُحدّ فقط في الوضع
+                // الأفقي حتى لا يدفع المحتوى خارج الشاشة؛ ويتكيف مائيًا مع الدوران والطيّ.
+                val safeArcWidth = (screenWidth - startInset - endInset - 8.dp).coerceAtLeast(1.dp)
+                val isLandscape = screenWidth > screenHeight
+                val targetArcHeight = if (isLandscape) {
+                    (safeArcWidth / SKY_ARC_STAGE_ASPECT)
+                        .coerceAtMost((screenHeight * 0.55f).coerceAtLeast(120.dp))
+                } else {
+                    (safeArcWidth / SKY_ARC_STAGE_ASPECT)
+                        .coerceAtMost((screenHeight * 0.62f).coerceAtLeast(140.dp))
+                }
                 val animatedArcHeight by animateDpAsState(
                     targetValue = targetArcHeight,
                     animationSpec = motionSpatialFluid(),
                     label = "sky-arc-height"
                 )
-                val arcWidth = animatedArcHeight * SKY_ARC_STAGE_ASPECT
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(start = startInset + 4.dp, end = endInset + 4.dp)
                         .height(animatedArcHeight + 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     SkyArc(
                         progress = phase.progress,
                         isNight = isNight,
-                        hijriDay = hijri.day,
+                        moonPhase = moonPhase,
                         timeText = clock.first,
                         meridiem = clock.second,
                         leftLabel = phase.leftLabel,
@@ -466,53 +489,69 @@ fun TodayScreen(
                         rightLabel = phase.rightLabel,
                         rightTime = PrayerCalculator.formatHour(phase.rightHour, state.settings.use24Hour).first,
                         subPhaseBadge = phase.badge,
-                        modifier = Modifier.size(width = arcWidth, height = animatedArcHeight)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(animatedArcHeight),
+                        southernHemisphere = southernHemisphere
                     )
                 }
 
-                if (countdownIds.isEmpty() || targetId == null) {
-                    // سلوك V7: عند إلغاء كل الصلوات يبقى فراغ ثابت دون عدّاد.
-                    Spacer(Modifier.height(100.dp))
-                } else {
-                    CountdownSection(
-                        label = countdownLabel,
-                        hours = hoursLeft,
-                        minutes = minutesLeft,
-                        seconds = secondsLeft,
-                        dotsCount = countdownIds.size,
-                        activeDot = activeIndex,
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = KararTokens.Size.todayStageMaxWidth)
+                        .fillMaxWidth()
+                        .padding(start = startInset, end = endInset)
+                ) {
+                    if (countdownIds.isEmpty() || targetId == null) {
+                        // سلوك V7: عند إلغاء كل الصلوات يبقى فراغ ثابت دون عدّاد.
+                        Spacer(Modifier.height(100.dp))
+                    } else {
+                        CountdownSection(
+                            label = countdownLabel,
+                            hours = hoursLeft,
+                            minutes = minutesLeft,
+                            seconds = secondsLeft,
+                            dotsCount = countdownIds.size,
+                            activeDot = activeIndex,
+                            compact = compact,
+                            onDotClick = { manualIndex = it },
+                            onSwipeNext = {
+                                manualIndex = (activeIndex + 1).mod(countdownIds.size)
+                            },
+                            onSwipePrevious = {
+                                manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size)
+                            },
+                            ink = skyInk
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = KararTokens.Size.todayStageMaxWidth)
+                        .fillMaxWidth()
+                        .padding(start = startInset, end = endInset)
+                ) {
+                    BottomArea(
+                        visibleIds = visibleIds,
+                        todayTimes = todayTimes,
+                        tomorrowTimes = tomorrowTimes,
+                        nowSeconds = nowSeconds,
+                        targetId = targetId,
+                        targetIsTomorrow = targetIsTomorrow,
+                        isNightTime = isNightTime,
                         compact = compact,
-                        onDotClick = { manualIndex = it },
-                        onSwipeNext = {
-                            manualIndex = (activeIndex + 1).mod(countdownIds.size)
-                        },
-                        onSwipePrevious = {
-                            manualIndex = (activeIndex - 1 + countdownIds.size).mod(countdownIds.size)
+                        use24Hour = state.settings.use24Hour,
+                        onOpenCalendar = onOpenArcCalendar,
+                        onPrayerClick = { id ->
+                            if (countdownIds.isNotEmpty()) {
+                                val index = countdownIds.indexOf(id)
+                                if (index >= 0) manualIndex = index
+                            }
                         },
                         ink = skyInk
                     )
                 }
-
-                BottomArea(
-                    visibleIds = visibleIds,
-                    todayTimes = todayTimes,
-                    tomorrowTimes = tomorrowTimes,
-                    nowSeconds = nowSeconds,
-                    targetId = targetId,
-                    targetIsTomorrow = targetIsTomorrow,
-                    isNightTime = isNightTime,
-                    hijriDay = hijri.day,
-                    compact = compact,
-                    use24Hour = state.settings.use24Hour,
-                    onOpenCalendar = onOpenArcCalendar,
-                    onPrayerClick = { id ->
-                        if (countdownIds.isNotEmpty()) {
-                            val index = countdownIds.indexOf(id)
-                            if (index >= 0) manualIndex = index
-                        }
-                    },
-                    ink = skyInk
-                )
             }
 
             // مسافة الأمان السفلية لضمان تدفق ومرور المحتوى كاملاً تحت شريط التنقل واستقراره فوقه بأريحية
@@ -762,13 +801,12 @@ private fun CountdownSection(
             targetState = currentActive,
             transitionSpec = {
                 val isForward = targetState > initialState
-                // انسيابية تقليب الصلوات أفقياً بفيزياء الزنبرك المائية بدون قفزات:
+                // انسيابية تقليب الصلوات أفقياً بفيزياء الزنبرك المائية بدون قفزات
+                // وبلا Fade In/Out: انزلاق متتابع نقي (الداخلة فوق الخارجة).
                 val dir = if (isForward) -1 else 1
-                (slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width / 5 } +
-                    fadeIn(animationSpec = effectsSpec(reduceMotion)))
+                slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width / 3 }
                     .togetherWith(
-                        slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> -dir * width / 5 } +
-                            fadeOut(animationSpec = effectsSpec(reduceMotion))
+                        slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> -dir * width / 3 }
                     )
             },
             label = "prayer-countdown-flip",
@@ -877,10 +915,8 @@ private fun CountdownSingleDigit(digit: Char, compact: Boolean, color: Color) {
         AnimatedContent(
             targetState = digit,
             transitionSpec = {
-                val incoming = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it / 3 } +
-                    fadeIn(animationSpec = effectsSpec(reduceMotion))
-                val outgoing = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it / 3 } +
-                    fadeOut(animationSpec = effectsSpec(reduceMotion))
+                val incoming = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it / 3 }
+                val outgoing = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it / 3 }
                 incoming.togetherWith(outgoing) using SizeTransform(clip = false)
             },
             label = "countdown-single-digit"
@@ -920,7 +956,6 @@ private fun BottomArea(
     targetId: String?,
     targetIsTomorrow: Boolean,
     isNightTime: Boolean,
-    hijriDay: Int,
     compact: Boolean,
     use24Hour: Boolean,
     onOpenCalendar: () -> Unit,
@@ -934,20 +969,26 @@ private fun BottomArea(
                 .padding(horizontal = if (compact) 12.dp else 24.dp),
             horizontalArrangement = Arrangement.Start
         ) {
+            val calendarSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .size(if (compact) 42.dp else 48.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(18.dp))
+                    .pressScale(calendarSource, 0.90f)
                     .background(ink.primary.copy(alpha = 0.06f))
                     .border(1.dp, ink.primary.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-                    .clickable(onClick = onOpenCalendar),
+                    .clickable(
+                        interactionSource = calendarSource,
+                        indication = LocalIndication.current,
+                        onClick = onOpenCalendar
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.CalendarMonth,
                     contentDescription = "أوقات الصلاة شهر — قائمة أوقات الصلاة طوال الشهر الهجري",
                     tint = ink.primary,
-                    modifier = Modifier.size(if (compact) 16.dp else 17.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -995,7 +1036,7 @@ private fun PrayerStrip(
         Modifier
             .fillMaxWidth()
             // ارتفاع ثابت لشريط الصلوات: يبقى القوس بموضعه ولا يرتفع/ينخفض.
-            .height(if (compact) 128.dp else 140.dp)
+            .height(if (compact) 146.dp else 164.dp)
     ) {
         val sidePadding = maxWidth * if (compact) 0.36f else 0.38f
 
@@ -1071,13 +1112,14 @@ private fun PrayerCard(
     ink: SkyInk
 ) {
     val shape = RoundedCornerShape(if (compact) 20.dp else 24.dp)
+    val pressSource = remember { MutableInteractionSource() }
     val scale by animateFloatAsState(
-        targetValue = if (active) 1.08f else 1f,
+        targetValue = if (active) 1.06f else 1f,
         animationSpec = motionSpatialFluid(),
         label = "prayer-card-scale"
     )
     val lift by animateDpAsState(
-        targetValue = if (active) (-8).dp else 0.dp,
+        targetValue = if (active) (-6).dp else 0.dp,
         animationSpec = motionSpatialFluid(),
         label = "prayer-card-lift"
     )
@@ -1099,40 +1141,60 @@ private fun PrayerCard(
 
     Column(
         modifier = Modifier
-            .widthIn(min = if (compact) 88.dp else 100.dp)
+            .widthIn(min = if (compact) 100.dp else 116.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 translationY = lift.toPx()
             }
             .clip(shape)
+            .pressScale(pressSource, 0.94f)
             // نشط: تعبئة كهرمانية مصمتة + حد ذهبي واضح. غير نشط: زجاج السماء.
             .background(if (active) activeFill else SolidColor(OnSky.glass))
             .border(if (active) 1.5.dp else 1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
-            .padding(if (compact) 10.dp else 14.dp),
+            .clickable(
+                interactionSource = pressSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(if (compact) 10.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        // شارة أيقونة واضحة (24dp داخل قرص 38dp) بدل الأيقونة الصغيرة 11dp
+        // الملاصقة للنص — كل وقت صلاة له مشهده الفلكي المميز.
+        Box(
+            modifier = Modifier
+                .size(if (compact) 34.dp else 40.dp)
+                .clip(CircleShape)
+                .background(
+                    if (active) OnSky.gold.copy(alpha = 0.20f)
+                    else ink.primary.copy(alpha = 0.10f)
+                )
+                .border(
+                    1.dp,
+                    if (active) OnSky.gold.copy(alpha = 0.55f)
+                    else ink.primary.copy(alpha = 0.16f),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = KararIcons.prayer(id),
                 contentDescription = null,
-                tint = captionColor,
-                modifier = Modifier.size(11.dp)
-            )
-            Text(
-                text = label,
-                color = captionColor,
-                fontSize = if (compact) 10.sp else 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false
+                tint = if (active) OnSky.gold else ink.primary.copy(alpha = 0.92f),
+                modifier = Modifier.size(if (compact) 21.dp else 25.dp)
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(if (compact) 5.dp else 7.dp))
+        Text(
+            text = label,
+            color = if (active) OnSky.gold else ink.primary.copy(alpha = 0.86f),
+            fontSize = if (compact) 11.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(Modifier.height(3.dp))
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -1140,7 +1202,7 @@ private fun PrayerCard(
             Text(
                 text = time12,
                 color = if (active) OnSky.text else ink.primary,
-                fontSize = if (compact) 12.sp else 14.sp,
+                fontSize = if (compact) 13.sp else 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,

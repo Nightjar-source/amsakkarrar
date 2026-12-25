@@ -1,5 +1,6 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,13 +30,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,11 +51,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.astronomy.HijriDate
@@ -63,10 +68,13 @@ import com.karrar.amsakiah.ui.adaptive.ScreenHorizontalMargin
 import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
+import com.karrar.amsakiah.ui.motion.monthSlideTransition
 import com.karrar.amsakiah.ui.motion.pressScale
+import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararIcons
-import com.karrar.amsakiah.ui.theme.LocalKararPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -87,13 +95,19 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
     val today = PrayerCalculator.todayDate(settings)
     val todayHijri = remember(settings, today) { PrayerCalculator.hijriFor(settings, today) }
 
+    val reduceMotion = rememberReduceMotion()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
     var mode by rememberSaveable { mutableStateOf(CalendarMode.HIJRI) }
     var hijriYear by rememberSaveable { mutableIntStateOf(todayHijri.year) }
     var hijriMonth by rememberSaveable { mutableIntStateOf(todayHijri.monthNum) }
     var gregYear by rememberSaveable { mutableIntStateOf(today.year) }
     var gregMonth by rememberSaveable { mutableIntStateOf(today.monthNumber) }
+    // اتجاه تقليب الشهر لانتقال «السلايد الطبقي»: +1 للتالي، -1 للسابق.
+    var monthFlipDirection by remember { mutableIntStateOf(1) }
 
     fun shiftMonth(delta: Int) {
+        monthFlipDirection = if (delta >= 0) 1 else -1
         if (mode == CalendarMode.HIJRI) {
             var m = hijriMonth + delta
             var y = hijriYear
@@ -122,6 +136,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
     }
 
     fun resetToToday() {
+        monthFlipDirection = 1
         hijriYear = todayHijri.year
         hijriMonth = todayHijri.monthNum
         gregYear = today.year
@@ -141,39 +156,45 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
 
     val firstHijri = remember(settings, monthStart) { PrayerCalculator.hijriFor(settings, monthStart) }
 
-    val days = remember(mode, monthStart, settings, hijriYear, hijriMonth, gregYear, gregMonth) {
-        buildList {
-            var date = monthStart
-            repeat(31) {
-                if (mode == CalendarMode.HIJRI) {
-                    val h = PrayerCalculator.hijriFor(settings, date)
-                    if (h.year != hijriYear || h.monthNum != hijriMonth) return@buildList
-                } else {
-                    if (date.year != gregYear || date.monthNumber != gregMonth) return@buildList
-                }
-                val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
-                val h = PrayerCalculator.hijriFor(settings, date)
-                add(CalendarDay(h.day, date, times, h))
-                date = date.plus(DatePeriod(days = 1))
-            }
-        }
-    }
-
+    // بناء الشهر (حسابات فلكية لكل يوم) يجرى خارج خيط الواجهة مع تخزين مؤقت لكل شهر،
+    // فلا يتجمّد الانتقال إلى شاشة التقويم ولا تقليب الأشهر. نخزّن الأشهر في خريطة
+    // حالة تبقى فيها الصفحة السابقة متاحة طوال انتقال السلايد الطبقي.
+    val monthDaysKey =
+        "$mode-$monthStart-$hijriYear-$hijriMonth-$gregYear-$gregMonth-${settings.hashCode()}"
     val monthTitle = when (mode) {
         CalendarMode.HIJRI -> "${PrayerCalculator.hijriMonths[hijriMonth - 1]} $hijriYear هـ"
         CalendarMode.GREGORIAN -> "${PrayerCalculator.gregorianMonths[gregMonth - 1]} $gregYear م"
     }
-    val monthSubtitle = when (mode) {
-        CalendarMode.HIJRI ->
-            "${PrayerCalculator.gregorianMonths[monthStart.monthNumber - 1]} ${monthStart.year} م — ${days.size} يومًا"
-        CalendarMode.GREGORIAN ->
-            "${firstHijri.monthName} ${firstHijri.year} هـ — ${days.size} يومًا"
+    val currentPage = remember(monthDaysKey, mode, monthStart, monthTitle, firstHijri) {
+        CalendarMonthPage(
+            key = monthDaysKey,
+            mode = mode,
+            monthStart = monthStart,
+            title = monthTitle,
+            firstHijri = firstHijri
+        )
+    }
+    val monthPages = remember { mutableStateMapOf<String, List<CalendarDay>>() }
+    LaunchedEffect(monthDaysKey) {
+        if (monthPages.containsKey(monthDaysKey)) return@LaunchedEffect
+        val computed = withContext(Dispatchers.Default) {
+            buildCalendarMonthDays(
+                mode = mode,
+                monthStart = monthStart,
+                settings = settings,
+                hijriYear = hijriYear,
+                hijriMonth = hijriMonth,
+                gregYear = gregYear,
+                gregMonth = gregMonth
+            )
+        }
+        monthPages[monthDaysKey] = computed
+        // حد أعلى للكاش حتى لا تتضخّم الذاكرة بتقليب شهور كثيرة.
+        if (monthPages.size > 24) {
+            monthPages.keys.firstOrNull { it != monthDaysKey }?.let { monthPages.remove(it) }
+        }
     }
 
-    // شريحتا «المنقضية/المتبقية» — تُحسبان من الأيام المعروضة مقارنةً باليوم الحالي،
-    // فتعملان في التقويمين وفي أي شهر معروض لا في الشهر الجاري فقط.
-    val passedCount = remember(days, today) { days.count { it.date < today } }
-    val remainingCount = days.size - passedCount
 
     // ---- الشكل الثاني: تقويم السنوات ----
     // يُفتح بالضغط على قيمة السنة، ويعرض اثنتي عشرة سنة في شبكة، ويقفز
@@ -215,6 +236,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                         selected = mode == CalendarMode.HIJRI,
                         onClick = {
                             if (mode != CalendarMode.HIJRI) {
+                                monthFlipDirection = 1
                                 // مزامنة العرض الهجري مع الشهر الميلادي المعروض حاليًا
                                 val h = PrayerCalculator.hijriFor(settings, monthStart)
                                 hijriYear = h.year
@@ -229,6 +251,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                         selected = mode == CalendarMode.GREGORIAN,
                         onClick = {
                             if (mode != CalendarMode.GREGORIAN) {
+                                monthFlipDirection = 1
                                 // مزامنة العرض الميلادي مع الشهر الهجري المعروض حاليًا
                                 gregYear = monthStart.year
                                 gregMonth = monthStart.monthNumber
@@ -259,26 +282,38 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MonthArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight) { shiftMonth(-1) }
+                    MonthArrow(Icons.Filled.KeyboardArrowRight) { shiftMonth(-1) }
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            monthTitle,
-                            color = KararColors.TextPrimary,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Black,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            monthSubtitle,
-                            color = KararColors.TextMuted,
-                            fontSize = 10.sp,
-                            textAlign = TextAlign.Center
-                        )
+                        // عنوان الشهر وترويسته ينقلبان معًا بانتقال «سلايد طبقات» أفقي.
+                        AnimatedContent(
+                            targetState = currentPage,
+                            transitionSpec = { monthSlideTransition(monthFlipDirection, rtl, reduceMotion) },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                            label = "calendar-month-title"
+                        ) { page ->
+                            val pageDays = monthPages[page.key].orEmpty()
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    page.title,
+                                    color = KararColors.TextPrimary,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Black,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    calendarMonthSubtitle(page, pageDays),
+                                    color = KararColors.TextMuted,
+                                    fontSize = 10.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
-                    MonthArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft) { shiftMonth(1) }
+                    MonthArrow(Icons.Filled.KeyboardArrowLeft) { shiftMonth(1) }
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -323,16 +358,25 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
         ) {
             item(key = "header") { HeaderCard() }
             item(key = "table") {
-                MonthTableCard(
-                    monthTitle = monthTitle,
-                    hijriSub = monthSubtitle,
-                    cityName = state.settings.cityName,
-                    days = days,
-                    mode = mode,
-                    today = today,
-                    visible = PrayerCalculator.visibleIds(settings, today),
-                    use24Hour = state.settings.use24Hour
-                )
+                // تقليب الشهر: بطاقة الجدول الجديدة تنزلق من حافة الاتجاه فوق القديمة المتراجعة.
+                AnimatedContent(
+                    targetState = currentPage,
+                    transitionSpec = { monthSlideTransition(monthFlipDirection, rtl, reduceMotion) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "calendar-month-table"
+                ) { page ->
+                    val pageDays = monthPages[page.key].orEmpty()
+                    MonthTableCard(
+                        monthTitle = page.title,
+                        hijriSub = calendarMonthSubtitle(page, pageDays),
+                        cityName = state.settings.cityName,
+                        days = pageDays,
+                        mode = page.mode,
+                        today = today,
+                        visible = PrayerCalculator.visibleIds(settings, today),
+                        use24Hour = state.settings.use24Hour
+                    )
+                }
             }
         }
     }
@@ -343,6 +387,26 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
 // =====================================================================
 
 private enum class CalendarMode { HIJRI, GREGORIAN }
+
+/** صفحة شهر واحدة في تقويم الجدول — تحمل كل ما يحتاجه الانتقال الطبقي لعرض القديم والجديد معًا. */
+private data class CalendarMonthPage(
+    val key: String,
+    val mode: CalendarMode,
+    val monthStart: LocalDate,
+    val title: String,
+    val firstHijri: HijriDate
+)
+
+/** السطر التوضيحي تحت عنوان الشهر: التقويم الآخر + عدد الأيام (أو «…» قبل اكتمال الحساب). */
+private fun calendarMonthSubtitle(page: CalendarMonthPage, days: List<CalendarDay>): String {
+    val dayCountLabel = if (days.isEmpty()) "…" else "${days.size} يومًا"
+    return when (page.mode) {
+        CalendarMode.HIJRI ->
+            "${PrayerCalculator.gregorianMonths[page.monthStart.monthNumber - 1]} ${page.monthStart.year} م — $dayCountLabel"
+        CalendarMode.GREGORIAN ->
+            "${page.firstHijri.monthName} ${page.firstHijri.year} هـ — $dayCountLabel"
+    }
+}
 
 /**
  * الشكل الثاني للتقويم: شبكة السنوات.
@@ -380,7 +444,7 @@ private fun YearPicker(
         item(span = { GridItemSpan(maxLineSpan) }) {
             GlassCard(modifier = Modifier.fillMaxWidth(), corner = 24.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MonthArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight) { onRangeShift(-span) }
+                    MonthArrow(Icons.Filled.KeyboardArrowRight) { onRangeShift(-span) }
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -399,7 +463,7 @@ private fun YearPicker(
                             textAlign = TextAlign.Center
                         )
                     }
-                    MonthArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft) { onRangeShift(span) }
+                    MonthArrow(Icons.Filled.KeyboardArrowLeft) { onRangeShift(span) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -790,23 +854,23 @@ private fun PrayerTimeCell(id: String, rawHour: Double, modifier: Modifier = Mod
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     imageVector = KararIcons.prayer(id),
                     contentDescription = null,
-                    tint = KararColors.Gold.copy(alpha = 0.60f),
-                    modifier = Modifier.size(10.dp)
+                    tint = KararColors.Gold.copy(alpha = 0.95f),
+                    modifier = Modifier.size(15.dp)
                 )
                 Text(
                     text = shortLabel(id),
                     color = KararColors.TextSecondary,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     maxLines = 1,
                     softWrap = false
                 )
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -814,7 +878,7 @@ private fun PrayerTimeCell(id: String, rawHour: Double, modifier: Modifier = Mod
                 Text(
                     text = time,
                     color = KararColors.TextPrimary,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
@@ -823,7 +887,7 @@ private fun PrayerTimeCell(id: String, rawHour: Double, modifier: Modifier = Mod
                 Text(
                     text = shortAmPm,
                     color = KararColors.TextMuted,
-                    fontSize = 7.sp,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 1.dp)
                 )
@@ -877,6 +941,31 @@ private data class CalendarDay(
     val times: Map<String, Double>,
     val hijri: HijriDate
 )
+
+/** بناء قائمة أيام الشهر المعروض — دالة خالصة تُستدعى من خيط خلفي وتُخزَّن مؤقتًا. */
+private fun buildCalendarMonthDays(
+    mode: CalendarMode,
+    monthStart: LocalDate,
+    settings: AppSettings,
+    hijriYear: Int,
+    hijriMonth: Int,
+    gregYear: Int,
+    gregMonth: Int
+): List<CalendarDay> = buildList {
+    var date = monthStart
+    repeat(31) {
+        if (mode == CalendarMode.HIJRI) {
+            val h = PrayerCalculator.hijriFor(settings, date)
+            if (h.year != hijriYear || h.monthNum != hijriMonth) return@buildList
+        } else {
+            if (date.year != gregYear || date.monthNumber != gregMonth) return@buildList
+        }
+        val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
+        val h = PrayerCalculator.hijriFor(settings, date)
+        add(CalendarDay(h.day, date, times, h))
+        date = date.plus(DatePeriod(days = 1))
+    }
+}
 
 /**
  * الجدول الكامل (نموذج المرجع `calendar_hub`):

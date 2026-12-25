@@ -1,48 +1,45 @@
 package com.karrar.amsakiah.ui.motion
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
+import com.karrar.amsakiah.ui.theme.KararTokens
 
 /**
- * **Motion Design للأزرار** — ضغطة ناعمة بلا تقطيع:
+ * **Motion Design للأزرار — Material 3 Expressive (Press Feedback)**:
  *
- * - انكماش خفيف (0.94) بنابض «سائل» ثم عودة فورية — بلا ارتداد ولا قفزات.
- * - إضاءة تلقائية: عند اللمس تُظلَّل الكبسولة قليلًا (0.85) وحين تحوم الفأرة
- *   تُضاء قليلًا (1.05) — كل شيء بنفس النابض، بلا تبديل لون مفاجئ.
+ * - انكماش سريع (`0.92`) بنابض Spatial السريع الرسمي (`stiffness = 650`, `damping = 0.75`)
+ *   بدل النابض البطيء/المرتد بعنف — استجابة فورية عند اللمس وعودة ناعمة عند الرفع.
+ * - لا تلاشٍ/تعتيم دائم للعنصر في حالة السكون (كان `alpha = 0.98` يجعل العناصر باهتة
+ *   على الويب)؛ طبقة الحالة (State Layer) يتولاها `clickable`/`indication` نفسه.
  * - يُقرأ من `InteractionSource` نفسه الذي يملكه `clickable` — صفر تعارض.
  */
 @Composable
 fun Modifier.pressScale(
     source: InteractionSource,
-    scaleTo: Float = 0.94f
+    scaleTo: Float = 0.92f
 ): Modifier {
-    if (rememberReduceMotion()) return this
+    // نقرأ الحالة دائمًا (بلا Early Return في Composable) حتى يبقى ترتيب
+    // الفتحات ثابتًا لو غيّر المستخدم «تقليل الحركة» أثناء التشغيل.
+    val reduceMotion = rememberReduceMotion()
     val pressed by source.collectIsPressedAsState()
-    val hovered by source.collectIsHoveredAsState()
-    val animatedScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) scaleTo else 1f,
-        // M3 Expressive: نابض مطاطي حيّ (ارتداد خفيف) بدل التخميد الجاف.
-        animationSpec = motionSpatialFluid(stiffness = 520f, dampingRatio = 0.58f),
+    val animatedScale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) scaleTo else 1f,
+        // M3 Expressive: نابض Spatial السريع (Fast Spatial Spring) — استجابة فورية
+        // عند اللمس وعودة ناعمة عند الرفع بلا ارتداد مبالغ.
+        animationSpec = motionSpatial(
+            stiffness = KararTokens.Motion.SpatialStiffnessFast,
+            dampingRatio = KararTokens.Motion.SpatialDampingFast
+        ),
         label = "press-scale"
-    )
-    val animatedAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = when {
-            pressed -> 0.88f
-            hovered -> 1f
-            else -> 0.98f
-        },
-        animationSpec = motionEffects(),
-        label = "press-light"
     )
     return this.graphicsLayer {
         scaleX = animatedScale
         scaleY = animatedScale
-        alpha = animatedAlpha
     }
 }

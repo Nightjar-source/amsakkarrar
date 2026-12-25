@@ -741,31 +741,51 @@ object ArcBackground {
     }
 
     /**
-     * حساب لون النص الأكثر تبايناً تلقائياً (WCAG / Material 3) فوق لون الخلفية المعطى.
+     * حساب لون النص الأكثر تبايناً تلقائياً وفق معادلة WCAG 2.1 / Material Design 3
+     * (السطوع النسبي الخطّي — وليس قيم sRGB الخام).
      */
     fun contrastingTextColorArgb(
         bgArgb: Int,
         lightArgb: Int = 0xFFFFFFFF.toInt(),
-        darkArgb: Int = 0xFF0F172A.toInt()
+        darkArgb: Int = 0xFF0B1220.toInt()
     ): Int {
-        val r = android.graphics.Color.red(bgArgb) / 255.0
-        val g = android.graphics.Color.green(bgArgb) / 255.0
-        val b = android.graphics.Color.blue(bgArgb) / 255.0
-        val lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        return if (lum > 0.42) darkArgb else lightArgb
+        val bgLum = com.karrar.amsakiah.ui.theme.wcagRelativeLuminance(
+            android.graphics.Color.red(bgArgb),
+            android.graphics.Color.green(bgArgb),
+            android.graphics.Color.blue(bgArgb)
+        )
+        val lightLum = com.karrar.amsakiah.ui.theme.wcagRelativeLuminance(
+            android.graphics.Color.red(lightArgb),
+            android.graphics.Color.green(lightArgb),
+            android.graphics.Color.blue(lightArgb)
+        )
+        val darkLum = com.karrar.amsakiah.ui.theme.wcagRelativeLuminance(
+            android.graphics.Color.red(darkArgb),
+            android.graphics.Color.green(darkArgb),
+            android.graphics.Color.blue(darkArgb)
+        )
+        val lightRatio = com.karrar.amsakiah.ui.theme.wcagContrastRatio(lightLum, bgLum)
+        val darkRatio = com.karrar.amsakiah.ui.theme.wcagContrastRatio(darkLum, bgLum)
+        return if (darkRatio >= lightRatio) darkArgb else lightArgb
     }
 
     /**
      * رسم مسار الشمس الجيبي مع نقاط وأوقات الصلوات الظاهرة والقمر الواقعي المضيء (مثل الصورة الأولى).
+     * الشمس والقمر يُرسمان بنفس دالتي القوس والطور ([drawSunGlyph]/[drawMoonGlyph])
+     * والطور الفلكي الحقيقي [moonPhase] الموحّد مع التطبيق.
      */
     fun sunMoonArcBitmap(
         nowSeconds: Int,
         sunriseHour: Double,
         sunsetHour: Double,
-        hijriDay: Int,
+        moonPhase: Double,
         entries: List<com.Nightjar.amsakkarrar.notifications.PrayerEntry> = emptyList(),
         widthPx: Int = 520,
-        heightPx: Int = 150
+        heightPx: Int = 150,
+        isDarkInk: Boolean = false,
+        primaryArgb: Int = if (isDarkInk) 0xFF0B1220.toInt() else 0xFFF8FAFC.toInt(),
+        accentArgb: Int = if (isDarkInk) 0xFF422400.toInt() else 0xFFFFD700.toInt(),
+        southernHemisphere: Boolean = false
     ): Bitmap {
         val out = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -774,7 +794,9 @@ object ArcBackground {
         val horizonY = hF * 0.56f
 
         // 1) مسار نظيف بدون خط مستقيم أفقي (حسب طلب المستخدم)
-        val nightBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x16000000 }
+        val nightBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDarkInk) 0x180B1220 else 0x16000000
+        }
         canvas.drawRect(0f, horizonY, wF, hF, nightBg)
 
         // 2) المنحنى الجيبي لمسار الشمس والصلوات (مسافة واضحة تفصله عن القمر يمينًا)
@@ -803,7 +825,7 @@ object ArcBackground {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 3f
-                color = 0x55FFFFFF
+                color = if (isDarkInk) 0x4D0B1220 else 0x55FFFFFF
             }
         )
         canvas.drawPath(
@@ -812,7 +834,7 @@ object ArcBackground {
                 style = Paint.Style.STROKE
                 strokeWidth = 4.8f
                 strokeCap = Paint.Cap.ROUND
-                color = 0xFFFFC107.toInt()
+                color = if (isDarkInk) 0xFF8A5200.toInt() else 0xFFFFC107.toInt()
             }
         )
 
@@ -820,30 +842,31 @@ object ArcBackground {
         canvas.drawLine(
             0f, horizonY, wF, horizonY,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x28FFFFFF
+                color = if (isDarkInk) 0x330B1220 else 0x28FFFFFF
                 strokeWidth = 1.5f
             }
         )
 
-        // نقاط وأوقات الصلوات على المنحنى (حسب ضبط الإعدادات)
+        // نقاط وأوقات الصلوات على المنحنى (حسب ضبط الإعدادات وألوان الحبر المتباينة)
         val shown = entries.take(6)
         if (shown.isNotEmpty()) {
+            val shadowColor = if (isDarkInk) 0x66FFFFFF else 0xCC000000.toInt()
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFF8FAFC.toInt()
+                color = primaryArgb
                 textSize = hF * 0.11f
                 textAlign = Paint.Align.CENTER
                 isFakeBoldText = true
-                setShadowLayer(4f, 0f, 1f, 0xCC000000.toInt())
+                setShadowLayer(if (isDarkInk) 3f else 4f, 0f, 1f, shadowColor)
             }
             val nextLabelPaint = Paint(labelPaint).apply {
-                color = 0xFFFFD700.toInt()
+                color = accentArgb
             }
             shown.forEachIndexed { idx, entry ->
                 val t = if (shown.size == 1) 0.5f else idx.toFloat() / (shown.size - 1).toFloat()
                 val x = arcLeft + wF * 0.02f + t * (arcSpan - wF * 0.04f)
                 val wave = kotlin.math.cos((t - 0.5f) * 1.45f * kotlin.math.PI).toFloat()
                 val y = horizonY - wave * arcAmp
-                val dotColor = if (entry.isNext) 0xFFFFD700.toInt() else 0xE6F8FAFC.toInt()
+                val dotColor = if (entry.isNext) accentArgb else primaryArgb
                 canvas.drawCircle(x, y, if (entry.isNext) 5.8f else 4.0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotColor })
                 val shortTime = entry.time.replace(" صباحاً", "").replace(" مساءً", "").replace(" ص", "").replace(" م", "")
                 val textY = if (y < horizonY) y - 10f else y + hF * 0.15f
@@ -851,191 +874,281 @@ object ArcBackground {
             }
         }
 
-        // الشمس الواضحة المتوهّجة بأشعتها على المسار (هالة ثلاثية + 12 شعاعاً + قرص متدرّج ساطع)
+        // الشمس الواضحة المتوهّجة — نفس رسم القوس الموحّد (SunGlyph)
         val sunT = 0.16f + dayFrac * (0.84f - 0.16f)
         val sunX = arcLeft + sunT * arcSpan
         val sunWave = kotlin.math.cos((sunT - 0.5f) * 1.45f * kotlin.math.PI).toFloat()
         val sunY = horizonY - sunWave * arcAmp
         val sunR = (hF * 0.088f).coerceIn(10f, 16f)
-        // هالة خارجية ناعمة
-        canvas.drawCircle(
-            sunX, sunY, sunR * 2.35f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    sunX, sunY, sunR * 2.35f,
-                    intArrayOf(0x66FFE082, 0x33FFA000, 0x00000000),
-                    floatArrayOf(0f, 0.5f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-            }
-        )
-        // 12 شعاعاً متبادل الطول
-        val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        for (deg in 0 until 360 step 30) {
-            val rad = deg * kotlin.math.PI / 180.0
-            val longRay = deg % 90 == 0
-            val dx = kotlin.math.sin(rad).toFloat()
-            val dy = kotlin.math.cos(rad).toFloat()
-            rayPaint.strokeWidth = if (longRay) 2.8f else 2.0f
-            rayPaint.color = if (longRay) 0xF0FFF59D.toInt() else 0xC0FFD54F.toInt()
-            canvas.drawLine(
-                sunX + dx * sunR * 1.18f,
-                sunY - dy * sunR * 1.18f,
-                sunX + dx * sunR * (if (longRay) 1.78f else 1.50f),
-                sunY - dy * sunR * (if (longRay) 1.78f else 1.50f),
-                rayPaint
-            )
-        }
-        // قرص الشمس المتدرّج (أبيض ساطع ← ذهبي ← كهرماني)
-        canvas.drawCircle(
-            sunX, sunY, sunR,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    sunX - sunR * 0.25f, sunY - sunR * 0.25f, sunR * 1.15f,
-                    intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFF59D.toInt(), 0xFFFFCA28.toInt(), 0xFFF57C00.toInt()),
-                    floatArrayOf(0f, 0.35f, 0.72f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-            }
-        )
-        canvas.drawCircle(
-            sunX, sunY, sunR,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 1.4f
-                color = 0xAAFFFDE7.toInt()
-            }
-        )
+        drawSunGlyph(canvas, sunX, sunY, sunR)
 
         // 3) القمر الواقعي الواضح ثلاثي الأبعاد (Earthshine أزرق + بحار القمر + حافة مضيئة جليّة)
         val moonR = hF * 0.27f
         val moonCx = wF - moonR - 14f
         val moonCy = hF * 0.45f
-        val geom = com.karrar.amsakiah.core.astronomy.moonGeometry(hijriDay, 1f)
+        drawMoonGlyph(canvas, moonCx, moonCy, moonR, moonPhase, southernHemisphere)
+
+        return out
+    }
+
+    // ========================================================================
+    //  أيقونات الشمس والقمر الموحّدة (نسخ بصرية مطابقة لـ SunGlyph / MoonPhaseIcon)
+    // ========================================================================
+
+    /** صورة شمس شفافة الخلفية للأيقونة بجانب اسم الشهر — نفس رسم SunGlyph في القوس. */
+    fun sunGlyphBitmap(sizePx: Int): Bitmap {
+        val size = sizePx.coerceAtLeast(8)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val c = size / 2f
+        drawSunGlyph(canvas, c, c, size * 0.27f)
+        return out
+    }
+
+    /** صورة قمر شفافة الخلفية بطوره الفلكي الحقيقي — نفس رسم MoonPhaseIcon في القوس. */
+    fun moonGlyphBitmap(
+        phase: Double,
+        sizePx: Int,
+        southernHemisphere: Boolean = false
+    ): Bitmap {
+        val size = sizePx.coerceAtLeast(8)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val c = size / 2f
+        drawMoonGlyph(canvas, c, c, size * 0.42f, phase, southernHemisphere)
+        return out
+    }
+
+    /** الشمس: هالتها الثلاثية + 16 شعاعًا متبادل الطول + قرص متدرّج (مطابق لـ drawRealisticSun). */
+    private fun drawSunGlyph(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
+        val sr = radius
+        val scale = sr / 15f
+        canvas.drawCircle(cx, cy, sr * 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18FFA500 })
+        canvas.drawCircle(cx, cy, sr * 1.9f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x38FFB703 })
+        canvas.drawCircle(cx, cy, sr * 1.35f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FDBA74 })
+
+        val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        for (deg in 0 until 360 step 22) {
+            val rad = deg * kotlin.math.PI / 180.0
+            val isLong = deg % 45 == 0
+            val dx = kotlin.math.sin(rad).toFloat()
+            val dy = kotlin.math.cos(rad).toFloat()
+            val startMul = 1.15f
+            val endMul = if (isLong) 1.62f else 1.38f
+            rayPaint.strokeWidth = (if (isLong) 1.6f else 1.1f) * scale
+            rayPaint.color = if (isLong) 0xD9FDE047.toInt() else 0x99FBBF24.toInt()
+            canvas.drawLine(
+                cx + dx * sr * startMul,
+                cy - dy * sr * startMul,
+                cx + dx * sr * endMul,
+                cy - dy * sr * endMul,
+                rayPaint
+            )
+        }
+
+        val diskR = sr * 0.88f
+        canvas.drawCircle(
+            cx,
+            cy,
+            diskR,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    cx - sr * 0.25f, cy - sr * 0.25f, diskR,
+                    intArrayOf(0xFFFFFFFF.toInt(), 0xFFFEF9C3.toInt(), 0xFFFDE047.toInt(), 0xFFF59E0B.toInt(), 0xFFEA580C.toInt()),
+                    floatArrayOf(0f, 0.25f, 0.55f, 0.80f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+    }
+
+    /**
+     * القمر: ضوء أرضي + بحار وفوهات + جزء مضاء بحد ظل ناعم (مطابق لرسم MoonPhaseIcon).
+     * يعتمد على [phase] الفلكي 0..1 بدل اليوم الهجري.
+     */
+    private fun drawMoonGlyph(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        phase: Double,
+        southernHemisphere: Boolean
+    ) {
+        val r = radius
+        if (r <= 0.5f) return
+        val geom = com.karrar.amsakiah.core.astronomy.moonGeometry(phase, 1f)
         val k = geom.illuminationRatio
 
-        // هالة خارجية واضحة حول القمر
-        canvas.drawCircle(
-            moonCx,
-            moonCy,
-            moonR * 1.7f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    moonCx, moonCy, moonR * 1.7f,
-                    intArrayOf(0x55E2ECFF, 0x2293C5FD, 0x00000000),
-                    floatArrayOf(0f, 0.55f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-            }
-        )
-
-        val moonClip = Path().apply { addCircle(moonCx, moonCy, moonR, Path.Direction.CW) }
         canvas.save()
-        canvas.clipPath(moonClip)
+        if (southernHemisphere) canvas.scale(-1f, 1f, cx, cy)
 
-        // الجانب المظلم بضياء الأرض الأزرق الداكن
+        // الهالة
         canvas.drawCircle(
-            moonCx,
-            moonCy,
-            moonR,
+            cx, cy, r * 1.95f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    moonCx, moonCy - moonR * 0.12f, moonR * 1.15f,
-                    intArrayOf(0xFF394D7A.toInt(), 0xFF283966.toInt(), 0xFF172240.toInt()),
-                    floatArrayOf(0f, 0.65f, 1f),
+                    cx, cy, r * 1.95f,
+                    intArrayOf(0x30DCE6FA, 0x168EA8D8, 0x064A6494, 0x00000000),
+                    floatArrayOf(0f, 0.50f, 0.80f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
         )
 
-        // بحار على الجانب المظلم
-        val darkMariaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30111D3B }
-        canvas.drawOval(RectF(moonCx - moonR * 0.65f, moonCy - moonR * 0.30f, moonCx - moonR * 0.05f, moonCy + moonR * 0.38f), darkMariaPaint)
-        canvas.drawCircle(moonCx + moonR * 0.18f, moonCy - moonR * 0.18f, moonR * 0.25f, darkMariaPaint)
+        val fullSphere = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(fullSphere)
+
+        // الجانب المظلم (Earthshine)
+        val darkCenterX = cx + (if (geom.isWaxing) -r * 0.12f else r * 0.12f)
+        canvas.drawCircle(
+            cx, cy, r,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    darkCenterX, cy - r * 0.12f, r * 1.15f,
+                    intArrayOf(0xFF394D7A.toInt(), 0xFF2B3C67.toInt(), 0xFF202F54.toInt(), 0xFF172240.toInt()),
+                    floatArrayOf(0f, 0.55f, 0.85f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        drawMoonMariaCanvas(canvas, cx, cy, r, dark = true)
 
         if (!geom.isNewMoon) {
-            val rx = geom.rx * moonR
-            val litPath = Path().apply {
-                val outer = RectF(moonCx - moonR, moonCy - moonR, moonCx + moonR, moonCy + moonR)
-                val inner = RectF(moonCx - rx, moonCy - moonR, moonCx + rx, moonCy + moonR)
-                if (geom.isFullMoon) {
-                    addCircle(moonCx, moonCy, moonR, Path.Direction.CW)
-                } else {
-                    addArc(outer, 270f, if (geom.isWaxing) 180f else -180f)
-                    val crescent = geom.isWaxing == (k < 0.5f)
-                    arcTo(inner, 90f, if (crescent) -180f else 180f)
-                    close()
-                }
-            }
-            val litShift = if (geom.isWaxing) moonR * 0.24f else -moonR * 0.24f
+            val baseRx = max(r * 0.004f, geom.rx * r)
+            val litPath = buildMoonLitPath(cx, cy, r, baseRx, geom.isWaxing, geom.isFullMoon, k)
+            val litShift = if (geom.isWaxing) r * 0.25f else -r * 0.25f
             canvas.drawPath(
                 litPath,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = RadialGradient(
-                        moonCx + litShift, moonCy - moonR * 0.15f, moonR * 1.35f,
-                        intArrayOf(0xFFF6F5EE.toInt(), 0xFFD9DCE2.toInt(), 0xFF9EA6B8.toInt()),
-                        floatArrayOf(0f, 0.58f, 1f),
+                        cx + litShift, cy - r * 0.15f, r * 1.35f,
+                        intArrayOf(0xFFFFFDF4.toInt(), 0xFFF0F0EB.toInt(), 0xFFD8DCE4.toInt(), 0xFFB8BFCB.toInt(), 0xFF9AA5BA.toInt()),
+                        floatArrayOf(0f, 0.40f, 0.72f, 0.92f, 1f),
                         Shader.TileMode.CLAMP
                     )
                 }
             )
-            // البحار القمرية في الجزء المضاء فقط
             canvas.save()
             canvas.clipPath(litPath)
-            val litMariaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3A687285 }
-            canvas.drawCircle(moonCx + moonR * 0.24f, moonCy - moonR * 0.18f, moonR * 0.24f, litMariaPaint)
-            canvas.drawCircle(moonCx - moonR * 0.18f, moonCy + moonR * 0.28f, moonR * 0.20f, litMariaPaint)
-            canvas.drawCircle(moonCx + moonR * 0.48f, moonCy + moonR * 0.15f, moonR * 0.16f, litMariaPaint)
+            drawMoonMariaCanvas(canvas, cx, cy, r, dark = false)
             canvas.restore()
 
-            // تدرج حد الظل الناعم
+            // تدرّج حد الظل الناعم (Feathered Terminator)
             if (!geom.isFullMoon) {
+                val factors = floatArrayOf(0.18f, 0.12f, 0.06f)
+                val alphas = floatArrayOf(0.16f, 0.24f, 0.30f)
+                for (i in factors.indices) {
+                    val delta = r * factors[i]
+                    val softRx = max(r * 0.004f, baseRx + (if (k < 0.5f) delta else -delta))
+                    val feather = buildMoonLitPath(cx, cy, r, softRx, geom.isWaxing, false, k)
+                    val color = if (k < 0.5f) {
+                        android.graphics.Color.argb((alphas[i] * 255f).toInt(), 0x28, 0x39, 0x66)
+                    } else {
+                        android.graphics.Color.argb((alphas[i] * 0.65f * 255f).toInt(), 0xD4, 0xD8, 0xE0)
+                    }
+                    canvas.drawPath(feather, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+                }
                 val crescent = geom.isWaxing == (k < 0.5f)
                 val termPath = Path().apply {
-                    addArc(RectF(moonCx - rx, moonCy - moonR, moonCx + rx, moonCy + moonR), 90f, if (crescent) -180f else 180f)
+                    arcTo(
+                        RectF(cx - baseRx, cy - r, cx + baseRx, cy + r),
+                        90f,
+                        if (crescent) -180f else 180f,
+                        true
+                    )
                 }
                 canvas.drawPath(
                     termPath,
                     Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE
-                        strokeWidth = max(2f, moonR * 0.14f)
-                        color = 0x3D2B3C67
+                        strokeWidth = max(1.5f, r * 0.11f)
+                        color = android.graphics.Color.argb((0.28f * 255f).toInt(), 0x31, 0x44, 0x72)
                     }
                 )
             }
         }
 
-        // تعتيم حافة الكرة ثلاثي الأبعاد
+        // التعتيم الحافي ثلاثي الأبعاد
         canvas.drawCircle(
-            moonCx,
-            moonCy,
-            moonR,
+            cx, cy, r,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    moonCx, moonCy, moonR,
-                    intArrayOf(0x00000000, 0x00000000, 0x55080E1E),
-                    floatArrayOf(0f, 0.78f, 1f),
+                    cx, cy, r,
+                    intArrayOf(0x000D1528, 0x000D1528, 0x280D1528, 0x66080E1E),
+                    floatArrayOf(0f, 0.76f, 0.92f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
         )
         canvas.restore()
+        canvas.restore()
+    }
 
-        // حافة ضوئية رفيعة حول القمر لتعزيز وضوحه على الخلفيات النهارية والليلية
-        canvas.drawCircle(
-            moonCx,
-            moonCy,
-            moonR,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 1.8f
-                color = 0x55FFFFFF
+    private fun buildMoonLitPath(
+        cx: Float,
+        cy: Float,
+        r: Float,
+        rx: Float,
+        isWaxing: Boolean,
+        isFullMoon: Boolean,
+        k: Float
+    ): Path = Path().apply {
+        if (isFullMoon) {
+            addCircle(cx, cy, r, Path.Direction.CW)
+            return@apply
+        }
+        moveTo(cx, cy - r)
+        arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 270f, if (isWaxing) 180f else -180f, false)
+        val crescent = isWaxing == (k < 0.5f)
+        arcTo(RectF(cx - rx, cy - r, cx + rx, cy + r), 90f, if (crescent) -180f else 180f, false)
+        close()
+    }
+
+    private fun drawMoonMariaCanvas(canvas: Canvas, cx: Float, cy: Float, r: Float, dark: Boolean) {
+        val maria = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (dark) 0x32111D3B else 0x3D6E7687
+        }
+        val deep = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (dark) 0x260C152E else 0x30586173
+        }
+        val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (dark) 0x10B0C4DE else 0x46FFFFFF
+        }
+        canvas.drawOval(RectF(cx - r * 0.68f, cy - r * 0.34f, cx - r * 0.06f, cy + r * 0.38f), maria)
+        canvas.drawCircle(cx - r * 0.20f, cy - r * 0.32f, r * 0.28f, deep)
+        canvas.drawOval(RectF(cx + r * 0.02f, cy - r * 0.44f, cx + r * 0.44f, cy - r * 0.08f), deep)
+        canvas.drawOval(RectF(cx + r * 0.14f, cy - r * 0.12f, cx + r * 0.60f, cy + r * 0.28f), maria)
+        canvas.drawOval(RectF(cx + r * 0.56f, cy - r * 0.26f, cx + r * 0.78f, cy - r * 0.02f), deep)
+        canvas.drawCircle(cx + r * 0.48f, cy + r * 0.22f, r * 0.20f, maria)
+        canvas.drawCircle(cx + r * 0.20f, cy + r * 0.30f, r * 0.18f, deep)
+        canvas.drawCircle(cx - r * 0.22f, cy + r * 0.28f, r * 0.22f, maria)
+
+        val tychoX = cx - r * 0.08f
+        val tychoY = cy + r * 0.58f
+        if (!dark) {
+            val ray = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x33FFFFFF
+                strokeWidth = max(0.6f, r * 0.018f)
             }
-        )
-
-        return out
+            for (rayDeg in intArrayOf(22, 65, 118, 155, 210, 268, 320)) {
+                val rad = rayDeg * kotlin.math.PI / 180.0
+                canvas.drawLine(
+                    tychoX, tychoY,
+                    tychoX + r * 0.46f * kotlin.math.cos(rad).toFloat(),
+                    tychoY + r * 0.46f * kotlin.math.sin(rad).toFloat(),
+                    ray
+                )
+            }
+        }
+        canvas.drawCircle(tychoX, tychoY, r * 0.08f, deep)
+        canvas.drawCircle(tychoX, tychoY, r * 0.036f, highlight)
+        canvas.drawCircle(cx - r * 0.20f, cy + r * 0.05f, r * 0.075f, deep)
+        canvas.drawCircle(cx - r * 0.20f, cy + r * 0.05f, r * 0.032f, highlight)
+        canvas.drawCircle(cx - r * 0.44f, cy + r * 0.12f, r * 0.055f, deep)
+        canvas.drawCircle(cx - r * 0.44f, cy + r * 0.12f, r * 0.025f, highlight)
     }
 }

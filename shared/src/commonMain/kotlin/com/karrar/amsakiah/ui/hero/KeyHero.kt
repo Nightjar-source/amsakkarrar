@@ -33,6 +33,12 @@ import com.karrar.amsakiah.ui.theme.KararIcons
 /** بادئة مفاتيح العناصر المشتركة — تُستعمل في الطرفين (المصدر والهدف). */
 const val HERO_KEY_PREFIX = "key-hero-"
 
+/** بادئة عنصر عنوان القارئ المشترك بين قائمة/بطاقة الفتح وعنوان القارئ الموحّد. */
+const val READER_TITLE_HERO_PREFIX = "reader-title-hero-"
+
+/** مفتاح عنوان القارئ الموحّد المشتق من هوية المحتوى (سورة/دعاء/زيارة/مفتاح). */
+fun readerTitleHeroKey(contentHeroKey: String): String = "$READER_TITLE_HERO_PREFIX$contentHeroKey"
+
 /** نطاق الانتقال المشترك الذي يغلّف محتوى الشل (خلف NavDisplay والشريط العلوي معًا). */
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalAppSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
@@ -73,6 +79,27 @@ fun keyHeroForRoute(route: AppRoute): KeyHeroSpec? = when (route) {
     AppRoute.Tasbih -> keyHeroSpec("tasbih")
     AppRoute.Tasks -> keyHeroSpec("tasks")
     else -> null
+}
+
+/**
+ * مُعدِّل عنوان القارئ المشترك (Shared-Transition): يربط عنوان البطاقة/الصف في الفهرس
+ * بعنوان القارئ الموحّد في الشريط العلوي عبر `sharedBounds` مع إعادة القياس
+ * (`RemeasureToBounds`) حتى يبقى النص حادًّا أثناء انتقال الحدود.
+ *
+ * يُرجع `Modifier` فارغًا حين لا يوجد نطاق مشترك (مثل المعاينات المستقلة).
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun rememberReaderTitleHeroModifier(contentHeroKey: String): Modifier {
+    val sharedScope = LocalAppSharedTransitionScope.current ?: return Modifier
+    val animScope = LocalHeroAnimatedContentScope.current ?: return Modifier
+    return with(sharedScope) {
+        Modifier.sharedBounds(
+            sharedContentState = rememberSharedContentState(readerTitleHeroKey(contentHeroKey)),
+            animatedVisibilityScope = animScope,
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds
+        )
+    }
 }
 
 /**

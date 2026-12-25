@@ -14,8 +14,6 @@ actual fun platformDialogProperties(
 
 actual fun Modifier.platformImeNestedScroll(): Modifier = this
 
-actual inline fun <R> platformSync(lock: Any, block: () -> R): R = synchronized(lock, block)
-
 actual fun systemPrefersEasternDigits(): Boolean = runCatching {
     java.text.DecimalFormatSymbols.getInstance(java.util.Locale.getDefault()).zeroDigit == '\u0660'
 }.getOrDefault(false)

@@ -3,6 +3,7 @@ package com.Nightjar.amsakkarrar.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.karrar.amsakiah.core.AndroidAppContext
 
 /**
  * يُستدعى عند سحب الإشعار الحي أو إخفائه من قبل النظام/المستخدم.
@@ -15,6 +16,7 @@ class LiveDismissReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_DISMISS) {
+            AndroidAppContext.init(context.applicationContext)
             LiveNotificationManager.onUserDismissed(context.applicationContext)
         }
     }

@@ -17,11 +17,6 @@ expect fun platformDialogProperties(
 expect fun Modifier.platformImeNestedScroll(): Modifier
 
 /**
- * قفل متوافق مع كل المنصات (بما فيها WasmJS) لحماية الخرائط المؤقتة في الذاكرة.
- */
-expect inline fun <R> platformSync(lock: Any, block: () -> R): R
-
-/**
  * يتحقق مما إذا كانت لغة/إعدادات أرقام النظام الأصلية تستخدم الأرقام العربية الشرقية (٠١٢٣…).
  */
 expect fun systemPrefersEasternDigits(): Boolean

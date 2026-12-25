@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.text.FontFamily
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -36,7 +35,6 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -55,7 +53,6 @@ import com.Nightjar.amsakkarrar.notifications.PrayerSnapshot
 import com.Nightjar.amsakkarrar.notifications.PrayerSnapshotLoader
 import com.Nightjar.amsakkarrar.widget.ArcBackground
 import com.Nightjar.amsakkarrar.notifications.SettingsLoader
-import com.karrar.amsakiah.core.astronomy.HijriDate
 import com.karrar.amsakiah.core.jinan.DailyDeed
 import com.karrar.amsakiah.core.jinan.DailyDeedSource
 import com.karrar.amsakiah.core.jinan.dailyDeeds
@@ -328,9 +325,15 @@ private fun PrayerBoxCell(entry: PrayerEntry, active: Boolean, modifier: GlanceM
     val timeOnly = entry.time.substringBefore(" ")
     val periodOnly = entry.time.substringAfter(" ", "").trim()
     val tintColor = if (active) inkAccent() else inkSecondary()
+    val zone = LocalWidgetInk.current?.bottom
+    val cellBackground = if (active) {
+        zone?.activeSurfaceTintColor ?: WidgetActive
+    } else {
+        zone?.surfaceTintColor ?: WidgetCard
+    }
     Column(
         modifier = modifier
-            .background(if (active) WidgetActive else WidgetCard)
+            .background(cellBackground)
             .cornerRadius(if (compact) 10.dp else 14.dp)
             .padding(vertical = if (compact) 4.dp else 6.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
@@ -781,13 +784,18 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
             )
         }
         Spacer(GlanceModifier.height(if (tier == WidgetTier.COMPACT) 3.dp else 5.dp))
-        // مسار الشمس الجيبي فوق القمر الواقعي — بنسبة عرض/ارتفاع صحيحة حتى لا ينضغط القمر
+        // مسار الشمس الجيبي فوق القمر الواقعي — بنفس رسم وطور القوس السماوي وحبر الخلفية الفعلي
+        val journeyZone = LocalWidgetInk.current ?: WidgetInk.forWidget(context, snapshot = snapshot)
         val arcBmp = ArcBackground.sunMoonArcBitmap(
             nowSeconds = snapshot.nowSeconds,
             sunriseHour = snapshot.sunriseHour,
             sunsetHour = snapshot.sunsetHour,
-            hijriDay = snapshot.hijriDay,
-            entries = entries
+            moonPhase = snapshot.moonPhase,
+            entries = entries,
+            isDarkInk = journeyZone.isDarkInk,
+            primaryArgb = journeyZone.primary,
+            accentArgb = journeyZone.accent,
+            southernHemisphere = snapshot.settings.latitude < 0.0
         )
         androidx.glance.Image(
             provider = androidx.glance.ImageProvider(arcBmp),
@@ -808,12 +816,18 @@ private fun JourneyWidgetContent(context: Context, snapshot: PrayerSnapshot, app
                 rowEntries.forEachIndexed { idx, entry ->
                     val active = entry.isNext
                     val labelColor = if (active) inkAccent() else inkSecondary()
+                    val journeyZone = LocalWidgetInk.current?.bottom
+                    val journeyCellBg = if (active) {
+                        journeyZone?.activeSurfaceTintColor
+                    } else {
+                        journeyZone?.surfaceTintColor
+                    }
                     val timePart = entry.time.substringBefore(" ")
                     val periodPart = entry.time.substringAfter(" ", "").trim()
                     Column(
                         modifier = GlanceModifier
                             .defaultWeight()
-                            .background(if (active) Color(0x40F59E0B) else Color(0x1EFFFFFF))
+                            .background(journeyCellBg ?: Color(0x40F59E0B))
                             .cornerRadius(10.dp)
                             .padding(horizontal = 4.dp, vertical = if (tier == WidgetTier.COMPACT) 3.dp else 5.dp),
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
@@ -1066,8 +1080,9 @@ private fun DeedStatCell(
     accent: Color,
     modifier: GlanceModifier = GlanceModifier
 ) {
+    val cellTint = LocalWidgetInk.current?.bottom?.surfaceTintColor ?: WidgetCard
     Column(
-        modifier = modifier.background(WidgetCard).cornerRadius(10.dp).padding(vertical = 4.dp, horizontal = 2.dp),
+        modifier = modifier.background(cellTint).cornerRadius(10.dp).padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
     ) {
         Text(

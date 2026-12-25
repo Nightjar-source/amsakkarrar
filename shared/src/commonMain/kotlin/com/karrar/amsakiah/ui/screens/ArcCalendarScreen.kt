@@ -1,8 +1,13 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +25,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -28,12 +32,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,23 +48,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
+import com.karrar.amsakiah.ui.motion.monthSlideTransition
+import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.pressScale
+import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararIcons
 import com.karrar.amsakiah.ui.theme.LocalKararPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -93,13 +106,32 @@ fun ArcCalendarScreen(
 
     var year by rememberSaveable { mutableIntStateOf(todayHijri.year) }
     var month by rememberSaveable { mutableIntStateOf(todayHijri.monthNum) }
+    // اتجاه تقليب الشهر لانتقال «السلايد الطبقي»: +1 للتالي، -1 للسابق.
+    var monthFlipDirection by remember { mutableIntStateOf(1) }
+    val reduceMotion = rememberReduceMotion()
 
-    val days = remember(settings, year, month, today) {
-        buildMonth(settings, year, month, today)
+    // بناء الشهر (30 يوماً × حساب فلكي) خارج خيط الواجهة: أول إطار للانتقال
+    // يظهر فوراً بلا تجمّد، ثم تصل البطاقات من الخلفية — ويُخزَّن كل شهر مرة واحدة.
+    // الخريطة حالة سنابشوت فتبقى الصفحة السابقة حيّة أثناء انتقال السلايد الطبقي.
+    val monthCache = remember { mutableStateMapOf<String, List<ArcCalendarDay>>() }
+    val currentMonthPage = remember(year, month, settings.hashCode(), today) {
+        ArcCalendarMonthPage(
+            key = "${settings.hashCode()}-$year-$month-$today",
+            year = year,
+            month = month
+        )
     }
-    val passed = days.count { it.date < today }
-    val remaining = days.size - passed
-    val monthTitle = PrayerCalculator.hijriMonths[month - 1]
+    LaunchedEffect(currentMonthPage) {
+        if (monthCache.containsKey(currentMonthPage.key)) return@LaunchedEffect
+        val computed = withContext(Dispatchers.Default) {
+            buildMonth(settings, currentMonthPage.year, currentMonthPage.month, today)
+        }
+        monthCache[currentMonthPage.key] = computed
+        // حد أعلى للكاش حتى لا تتضخّم الذاكرة بتقليب شهور كثيرة.
+        if (monthCache.size > 24) {
+            monthCache.keys.firstOrNull { it != currentMonthPage.key }?.let { monthCache.remove(it) }
+        }
+    }
 
     // سطر التاريخ الموحد تحت العنوان — اشتقاق واحد من PrayerCalculator (اليوم + zoneOf)
     val weekdayName = PrayerCalculator.weekDays[today.dayOfWeek.ordinal]
@@ -107,45 +139,10 @@ fun ArcCalendarScreen(
         "${PrayerCalculator.gregorianMonths[today.monthNumber - 1]} ${today.year} م · " +
         "${todayHijri.day} ${todayHijri.monthName} ${todayHijri.year} هـ"
 
-    val todayIndex = days.indexOfFirst { it.date == today }
-    // تمرير أولي قابل للحفظ عبر تغير التوجيه والطيّ (Step 6.2 من adaptive)
-    val gridState = rememberLazyGridState(
-        initialFirstVisibleItemIndex = if (todayIndex >= 0) (todayIndex - 1).coerceAtLeast(0) else 0
-    )
-    LaunchedEffect(days) {
-        if (days.isEmpty()) return@LaunchedEffect
-        val idx = days.indexOfFirst { it.date == today }
-        gridState.scrollToItem(if (idx >= 0) (idx - 1).coerceAtLeast(0) else 0)
-    }
 
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawBehind {
-                // خلفية كاملة الحافة — لا فجوات لونية تحت الشل أو تحت شريط التنقل السفلي
-                drawRect(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom)))
-                val radius = size.maxDimension * 0.62f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(palette.tealGlow, Color.Transparent),
-                        center = Offset(size.width * 0.12f, size.height * 0.10f),
-                        radius = radius
-                    ),
-                    radius = radius,
-                    center = Offset(size.width * 0.12f, size.height * 0.10f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(palette.indigoGlow, Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.82f),
-                        radius = radius
-                    ),
-                    radius = radius,
-                    center = Offset(size.width * 0.88f, size.height * 0.82f)
-                )
-            }
-    ) {
+    // الخلفية تأتي من AppBackdrop الموحّد في AppShell (نفس التدرّج والتوهجات) —
+    // لا نرسم نسخة ثانية فوقه لتخفيف إطارات الرسم أثناء الانزلاق والتمرير.
+    Box(modifier = Modifier.fillMaxSize()) {
         val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         val topInset = contentPadding.calculateTopPadding()
         val bottomInset = contentPadding.calculateBottomPadding()
@@ -156,6 +153,11 @@ fun ArcCalendarScreen(
         val zone = remember(settings.timeZoneId) { PrayerCalculator.zoneOf(settings) }
         val nowLdt = remember(state.now.toEpochMilliseconds(), zone) { state.now.toLocalDateTime(zone) }
         val nowSeconds = PrayerCalculator.secondsOfDay(nowLdt)
+        val nowMillis = state.now.toEpochMilliseconds()
+        // طور القمر الفلكي الحقيقي لهذه اللحظة (لا رقم اليوم الهجري)
+        val moonPhase = remember(nowMillis / 60_000L) {
+            com.karrar.amsakiah.core.astronomy.moonDetailsAt(nowMillis).phase
+        }
         val todayTimes = remember(settings, today) {
             PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
         }
@@ -175,92 +177,118 @@ fun ArcCalendarScreen(
             label = "arc-cal-top-pad"
         )
 
-        LazyVerticalGrid(
-            // أعمدة محدّدة حسب فئة العرض الرسمية (لا تمدّد/مطّ للبطاقات على الشاشات العريضة)
-            columns = com.karrar.amsakiah.ui.adaptive.adaptiveCardColumns(),
-            state = gridState,
+        // تقليب الشهر «سلايد انزلاقي طبقات»: شبكة الشهر الجديد تنزلق بعرضها الكامل فوق
+        // شبكة الشهر السابق التي تتراجع لثلث الشاشة للجهة المقابلة (بلا تلاشٍ).
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        AnimatedContent(
+            targetState = currentMonthPage,
+            transitionSpec = { monthSlideTransition(monthFlipDirection, rtl, reduceMotion) },
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 14.dp + startInset,
-                end = 14.dp + endInset,
-                top = animatedTopReserve,
-                bottom = bottomInset + 24.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // شريط مسار الصلوات الخفيف + الشارتان العائمتان (منقضية / متبقية) أعلى القائمة بدون تداخل
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    com.karrar.amsakiah.ui.components.PrayerHorizonArc(
-                        visibleIds = visibleTodayIds,
-                        todayTimes = todayTimes,
-                        nowSeconds = nowSeconds,
-                        targetId = nextPrayerId,
-                        hijriDay = todayHijri.day,
-                        use24Hour = settings.use24Hour,
-                        compact = true
-                    )
-                    Row(
+            contentAlignment = Alignment.TopCenter,
+            label = "arc-calendar-month"
+        ) { page ->
+            val pageDays = monthCache[page.key].orEmpty()
+            val pagePassed = pageDays.count { it.date < today }
+            val pageRemaining = pageDays.size - pagePassed
+            val pageTitle = PrayerCalculator.hijriMonths[page.month - 1]
+            val pageTodayIndex = pageDays.indexOfFirst { it.date == today }
+            // تمرير أولي قابل للحفظ عبر تغير التوجيه والطيّ (Step 6.2 من adaptive)
+            val pageGridState = rememberLazyGridState(
+                initialFirstVisibleItemIndex = if (pageTodayIndex >= 0) (pageTodayIndex - 1).coerceAtLeast(0) else 0
+            )
+            LaunchedEffect(pageDays) {
+                if (pageDays.isEmpty()) return@LaunchedEffect
+                val idx = pageDays.indexOfFirst { it.date == today }
+                pageGridState.scrollToItem(if (idx >= 0) (idx - 1).coerceAtLeast(0) else 0)
+            }
+            LazyVerticalGrid(
+                // أعمدة محدّدة حسب فئة العرض الرسمية (لا تمدّد/مطّ للبطاقات على الشاشات العريضة)
+                columns = com.karrar.amsakiah.ui.adaptive.adaptiveCardColumns(),
+                state = pageGridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 14.dp + startInset,
+                    end = 14.dp + endInset,
+                    top = animatedTopReserve,
+                    bottom = bottomInset + 24.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // شريط مسار الصلوات الخفيف + الشارتان العائمتان (منقضية / متبقية) أعلى القائمة بدون تداخل
+                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "$monthTitle $year هـ",
-                            color = palette.gold,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                        com.karrar.amsakiah.ui.components.PrayerHorizonArc(
+                            visibleIds = visibleTodayIds,
+                            todayTimes = todayTimes,
+                            nowSeconds = nowSeconds,
+                            targetId = nextPrayerId,
+                            moonPhase = moonPhase,
+                            use24Hour = settings.use24Hour,
+                            compact = true,
+                            southernHemisphere = settings.latitude < 0.0
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.surfaceHigh.copy(alpha = 0.85f))
-                                    .border(1.dp, palette.border, CircleShape)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            Text(
+                                text = "$pageTitle ${page.year} هـ",
+                                color = palette.gold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "منقضية: $passed",
-                                    color = palette.textMuted,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.surfaceHigh.copy(alpha = 0.85f))
-                                    .border(1.dp, palette.gold.copy(alpha = 0.45f), CircleShape)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "متبقية: $remaining",
-                                    color = palette.gold,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(palette.surfaceHigh.copy(alpha = 0.85f))
+                                        .border(1.dp, palette.border, CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = if (pageDays.isEmpty()) "منقضية: …" else "منقضية: $pagePassed",
+                                        color = palette.textMuted,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(palette.surfaceHigh.copy(alpha = 0.85f))
+                                        .border(1.dp, palette.gold.copy(alpha = 0.45f), CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = if (pageDays.isEmpty()) "متبقية: …" else "متبقية: $pageRemaining",
+                                        color = palette.gold,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            items(days, key = { it.date.toString() }) { day ->
-                DayCard(
-                    day = day,
-                    isToday = day.date == today,
-                    isPassed = day.date < today,
-                    weekday = PrayerCalculator.weekDays.getOrNull(day.date.dayOfWeek.ordinal).orEmpty(),
-                    visibleIds = PrayerCalculator.visibleIds(settings, day.date),
-                    use24Hour = settings.use24Hour,
-                    onSelect = null
-                )
+                items(pageDays, key = { it.date.toString() }) { day ->
+                    DayCard(
+                        day = day,
+                        isToday = day.date == today,
+                        isPassed = day.date < today,
+                        weekday = PrayerCalculator.weekDays.getOrNull(day.date.dayOfWeek.ordinal).orEmpty(),
+                        visibleIds = PrayerCalculator.visibleIds(settings, day.date),
+                        use24Hour = settings.use24Hour,
+                        onSelect = null
+                    )
+                }
             }
         }
 
@@ -282,25 +310,14 @@ fun ArcCalendarScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(palette.surface)
-                        .border(1.dp, palette.border, CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "رجوع",
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
+                CalendarHeaderIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    description = "رجوع",
+                    onClick = onBack
+                )
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = "تقويم مواقيت الصلاة",
@@ -318,38 +335,75 @@ fun ArcCalendarScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                // سهم الشهر السابق
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(palette.surface)
-                        .border(1.dp, palette.border, CircleShape)
-                        .clickable {
-                            if (month == 1) { month = 12; year -= 1 } else month -= 1
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("›", color = palette.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(4.dp))
+                // سهم الشهر السابق — أيقونة متجهية مركّزة في منتصف الزر بدل محرف نصي مائل.
+                CalendarHeaderIconButton(
+                    icon = Icons.Filled.KeyboardArrowRight,
+                    description = "الشهر السابق",
+                    onClick = {
+                        monthFlipDirection = -1
+                        if (month == 1) { month = 12; year -= 1 } else month -= 1
+                    }
+                )
                 // سهم الشهر التالي
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(palette.surface)
-                        .border(1.dp, palette.border, CircleShape)
-                        .clickable {
-                            if (month == 12) { month = 1; year += 1 } else month += 1
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("‹", color = palette.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
+                CalendarHeaderIconButton(
+                    icon = Icons.Filled.KeyboardArrowLeft,
+                    description = "الشهر التالي",
+                    onClick = {
+                        monthFlipDirection = 1
+                        if (month == 12) { month = 1; year += 1 } else month += 1
+                    }
+                )
             }
         }
+    }
+}
+
+/** صفحة شهر في تقويم القوس — مفتاح التخزين المؤقت والسنة/الشهر لانتقال السلايد الطبقي. */
+private data class ArcCalendarMonthPage(
+    val key: String,
+    val year: Int,
+    val month: Int
+)
+
+/**
+ * زر أيقوني موحّد لرأس تقويم القوس: هدف لمس 44dp، خلفية/حد بلوحة الشاشة،
+ * وتحوّل زاوية M3 Expressive عند الضغط مع نابض Spatial السريع.
+ */
+@Composable
+private fun CalendarHeaderIconButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    val palette = LocalKararPalette.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else 22.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "arc-cal-header-corner"
+    )
+    val shape = RoundedCornerShape(corner)
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(shape)
+            .pressScale(source, 0.90f)
+            .background(palette.surface, shape)
+            .border(1.dp, palette.border, shape)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = palette.textPrimary,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 
@@ -485,28 +539,28 @@ private fun PrayerCell(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     imageVector = KararIcons.prayer(id),
                     contentDescription = null,
-                    tint = palette.gold.copy(alpha = 0.85f),
-                    modifier = Modifier.size(9.dp)
+                    tint = palette.gold.copy(alpha = 0.95f),
+                    modifier = Modifier.size(15.dp)
                 )
                 Text(
                     label,
-                    color = palette.textMuted,
-                    fontSize = 8.sp,
+                    color = palette.textPrimary.copy(alpha = 0.82f),
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     time,
                     color = palette.textPrimary,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Ltr)
@@ -515,7 +569,7 @@ private fun PrayerCell(
                     Text(
                         " $amPm",
                         color = palette.textMuted,
-                        fontSize = 7.sp,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
@@ -537,13 +591,12 @@ private fun MonthNavChip(label: String, next: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text(
-            // chevron موجه: السابق = لليمين (RTL)، التالي = لليسار
-            text = if (next) "‹" else "›",
-            color = palette.gold,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center
+        Icon(
+            // chevron متجهي موجه: السابق = لليمين (RTL)، التالي = لليسار
+            imageVector = if (next) Icons.Filled.KeyboardArrowLeft else Icons.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = palette.gold,
+            modifier = Modifier.size(16.dp)
         )
         Text(label, color = palette.textPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }

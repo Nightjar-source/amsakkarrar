@@ -11,7 +11,7 @@ package com.karrar.amsakiah.core.jinan
  *
  * سقف 36 شهرًا (٣ سنوات) — ذاكرة صغيرة، ويمسح عند امتلائه ويُعاد من الصفر.
  */
-import com.karrar.amsakiah.ui.components.platformSync
+import com.karrar.amsakiah.core.platform.platformSync
 
 object MonthAlmanacCache {
 

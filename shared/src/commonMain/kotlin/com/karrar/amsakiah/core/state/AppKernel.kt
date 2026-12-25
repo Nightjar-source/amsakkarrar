@@ -24,7 +24,7 @@ import kotlinx.serialization.json.jsonObject
  * النواة التشغيلية للدولة والعمليات — BUSINESS LOGIC خالصة بلا أي اعتماديات UI.
  *
  * قواعد القطع (UI-Free Core):
- * - لا استورد `androidx.compose.*` ولا أي Compose runtime/foundation.
+ * - لا تستورد Compose runtime/foundation.
  * - لا يوجد هنا أي مرجع للألوان، الخطوط، الشاشات، Compose Icons.
  * - الأنواع والأساليب في هذا الملف قابلة للتعديل وقابلة للاختبار على كل
  *   المنصات (بما فيها iOS/Desktop) بناءً على kotlinx.coroutines لوحدها.

@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -83,13 +82,14 @@ private fun arcPoint(t: Float): Pair<Float, Float> {
  * 1. مسار ظل أسود + مسار منقّط رقيق.
  * 2. هالة «mist» ضبابية خلف شريط التقدم (تدرّج نهاري/ليلي).
  * 3. شريط تقدم متدرّج + توهّج خارجي.
- * 4. الشمس أو القمر بطوره حسب اليوم الهجري، مع هالة.
+ * 4. الشمس أو القمر بطوره الفلكي الحقيقي، مع هالة.
  * 5. الوقت الحالي في المنتصف + «الوقت الحالي» + شارة المرحلة الفرعية.
  * 6. طرفا القوس مع اسم الوقت ووقته.
  *
  * @param progress نسبة التقدم 0..1 (من اليسار إلى اليمين).
  * @param isNight هل الفترة الحالية ليلية (تتحكم بالشمس/القمر وتدرّج القوس).
- * @param hijriDay اليوم الهجري (1..30) لحساب طور القمر.
+ * @param moonPhase طور القمر الفلكي الحقيقي 0..1 (0 ولادة، 0.5 بدر، 1 محاق).
+ * @param southernHemisphere هل الراصد في نصف الكرة الجنوبي (يقلب جهة إضاءة القمر).
  * @param leftLabel اسم الطرف الأيسر (الشروق/المغرب...).
  * @param leftTime وقت الطرف الأيسر بصيغة 12 ساعة.
  * @param rightLabel اسم الطرف الأيمن (الغروب/المغرب/الشروق/الفجر).
@@ -100,7 +100,7 @@ private fun arcPoint(t: Float): Pair<Float, Float> {
 fun SkyArc(
     progress: Float,
     isNight: Boolean,
-    hijriDay: Int,
+    moonPhase: Double,
     timeText: String,
     meridiem: String,
     leftLabel: String,
@@ -109,7 +109,8 @@ fun SkyArc(
     rightTime: String,
     modifier: Modifier = Modifier,
     subPhaseBadge: String? = null,
-    bottomLabel: String = "الوقت الحالي"
+    bottomLabel: String = "الوقت الحالي",
+    southernHemisphere: Boolean = false
 ) {
     val measurer = rememberTextMeasurer()
     // نصوص القوس فوق سماء ملوّنة في الوضعين ⇒ حبر «على السماء» الثابت.
@@ -128,18 +129,20 @@ fun SkyArc(
 
     Box(modifier = modifier) {
         Canvas(Modifier.fillMaxSize()) {
-            // ---- مقياس viewBox داخل المساحة (xMidYMid meet) ----
-            // نُدخل الهامش الجانبي داخل المعادلة نفسها (لا حشو خارجي)، فتنكمش
-            // الهندسة قليلًا ويبقى للنصّين الطرفيين متّسع حقيقي داخل مساحة الرسم.
-            // s صغيرة (1.12.2) + inset مكافئ لـ DrawScope.inset أفقياً.
+            // ---- تكيّف Edge-to-Edge حقيقي: مقياس أفقي ورأسي مستقلّان ----
+            // الهامش الجانبي داخل المعادلة نفسها (لا حشو خارجي) فيبقى للنصّين
+            // الطرفيين متّسع دائمًا؛ والتمدد الأفقي يملأ عرض الشاشة كاملًا حتى في
+            // الوضع الأفقي/الشاشات العريضة بينما يبقى رأس القوس والقرص دائريّين.
             val edgeMargin = SKY_ARC_EDGE_MARGIN_UNITS
             val effectiveW = VB_W + edgeMargin * 2f
-            val s = min(size.width / effectiveW, size.height / VB_H)
-            val ox0 = (size.width - effectiveW * s) / 2f - (VB_X - edgeMargin) * s
-            val oy0 = (size.height - VB_H * s) / 2f - VB_Y * s
+            val sx = size.width / effectiveW
+            val sy = size.height / VB_H
+            val s = min(sx, sy)
+            val ox0 = -(VB_X - edgeMargin) * sx
+            val oy0 = -VB_Y * sy
 
-            fun px(x: Float) = ox0 + x * s
-            fun py(y: Float) = oy0 + y * s
+            fun px(x: Float) = ox0 + x * sx
+            fun py(y: Float) = oy0 + y * sy
 
             fun unitSp(units: Float): TextUnit =
                 (units * s / (density * fontScale)).sp
@@ -299,62 +302,16 @@ fun SkyArc(
             val body = Offset(px(ux), py(uy))
 
             if (!isNight) {
-                // هالة الشمس الواقعية متدرجة الطبقات + 16 شعاعًا بتبادل الأطوال + قرص شمسي عميق التوهج
-                val sr = 15f * s
-                drawCircle(
-                    color = Color(0x18FFA500), // هالة الانتشار البعيدة
-                    radius = sr * 2.8f,
-                    center = body
-                )
-                drawCircle(
-                    color = Color(0x38FFB703), // هالة الإكليل الوسطى
-                    radius = sr * 1.9f,
-                    center = body
-                )
-                drawCircle(
-                    color = Color(0x66FDBA74), // هالة الإكليل القريبة
-                    radius = sr * 1.35f,
-                    center = body
-                )
-                // 16 شعاعًا شمسيًا متبادلة الأطوال لتعطي تأثير لمعان حي وانكسار ضوئي واقعي
-                for (deg in 0 until 360 step 22) {
-                    val rad = deg * kotlin.math.PI / 180.0
-                    val isLongRay = deg % 45 == 0
-                    val dx = sin(rad).toFloat() * sr
-                    val dy = cos(rad).toFloat() * sr
-                    val startMul = 1.15f
-                    val endMul = if (isLongRay) 1.62f else 1.38f
-                    drawLine(
-                        color = if (isLongRay) Color(0xFFFDE047).copy(alpha = 0.85f) else Color(0xFFFBBF24).copy(alpha = 0.60f),
-                        start = Offset(body.x + dx * startMul, body.y - dy * startMul),
-                        end = Offset(body.x + dx * endMul, body.y - dy * endMul),
-                        strokeWidth = (if (isLongRay) 1.6f else 1.1f) * s,
-                        cap = StrokeCap.Round
-                    )
-                }
-                // قرص الشمس بتدرّج لوني عالي الديناميكية (من الأبيض الناصع في المركز للأصفر الذهبي فالبرتقالي المتوهج)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0f to Color(0xFFFFFFFF),
-                            0.25f to Color(0xFFFEF9C3),
-                            0.55f to Color(0xFFFDE047),
-                            0.80f to Color(0xFFF59E0B),
-                            1f to Color(0xFFEA580C)
-                        ),
-                        center = Offset(body.x - sr * 0.25f, body.y - sr * 0.25f),
-                        radius = sr * 0.88f
-                    ),
-                    radius = sr * 0.88f,
-                    center = body
-                )
+                // الشمس بنفس الرسم الموحّد المستخدم في ويدجت الشمس/القمر (SunGlyph)
+                drawRealisticSun(center = body, radius = 15f * s)
             } else {
                 // القمر الفلكي الموحّد ثلاثي الأبعاد مع الضياء الأزرق وتضاريس البحار وحد الظل الناعم
                 drawRealisticMoon(
                     center = body,
-                    radius = 15f * s,
-                    hijriDay = hijriDay,
-                    showHalo = true
+                    radius = 17.5f * s,
+                    phase = moonPhase,
+                    showHalo = true,
+                    southernHemisphere = southernHemisphere
                 )
             }
 

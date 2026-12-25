@@ -1,6 +1,6 @@
 package com.karrar.amsakiah.core.jinan
 
-import com.karrar.amsakiah.ui.components.platformSync
+import com.karrar.amsakiah.core.platform.platformSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

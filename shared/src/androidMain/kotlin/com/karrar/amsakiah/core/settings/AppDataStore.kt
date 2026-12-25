@@ -36,6 +36,11 @@ object AppDataStore {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cache = ConcurrentHashMap<String, Any>()
     private const val MIGRATED = "__karar_datastore_migrated_v1"
+    private const val LIVE_PREFS = "karar_live_state"
+    private const val SP_DISMISSED_UNTIL = "dismissed_until"
+
+    @Volatile
+    private var initialized = false
 
     // مفاتيح DataStore الرسمية
     private val KEY_SETTINGS = stringPreferencesKey("app_settings_json")
@@ -45,18 +50,45 @@ object AppDataStore {
 
     /** تحميل مسبق متزامن + ترحيل لمرة واحدة — يُستدعى من MainActivity قبل setContent. */
     fun initialize(context: Context) {
-        runBlocking(Dispatchers.IO) {
-            runCatching {
-                val prefs = context.appDataStore.data.first()
-                prefs[KEY_SETTINGS]?.let { cache[KEY_SETTINGS.name] = it }
-                prefs[KEY_WIDGET_STYLE]?.let { cache[KEY_WIDGET_STYLE.name] = it }
-                prefs[KEY_DISMISSED_UNTIL]?.let { cache[KEY_DISMISSED_UNTIL.name] = it }
-                prefs[KEY_LOCATION_ASKED]?.let { cache[KEY_LOCATION_ASKED.name] = it }
-                if (prefs[booleanPreferencesKey(MIGRATED)] != true) {
-                    migrateLegacy(context)
-                    context.appDataStore.edit { it[booleanPreferencesKey(MIGRATED)] = true }
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            val appContext = context.applicationContext
+            runBlocking(Dispatchers.IO) {
+                runCatching {
+                    val prefs = appContext.appDataStore.data.first()
+                    prefs[KEY_SETTINGS]?.let { cache[KEY_SETTINGS.name] = it }
+                    prefs[KEY_WIDGET_STYLE]?.let { cache[KEY_WIDGET_STYLE.name] = it }
+                    prefs[KEY_DISMISSED_UNTIL]?.let { cache[KEY_DISMISSED_UNTIL.name] = it }
+                    prefs[KEY_LOCATION_ASKED]?.let { cache[KEY_LOCATION_ASKED.name] = it }
+                    if (prefs[booleanPreferencesKey(MIGRATED)] != true) {
+                        migrateLegacy(appContext)
+                        appContext.appDataStore.edit { it[booleanPreferencesKey(MIGRATED)] = true }
+                    }
                 }
             }
+            // SharedPreferences هو مصدر الحقيقة لوقت إخفاء الإشعار الحي: يُكتب
+            // متزامنًا من مستقبل السحب في الخلفية حتى لا يضيع عند قتل العملية قبل
+            // اكتمال كتابة DataStore غير المتزامنة.
+            runCatching {
+                val sp = appContext.getSharedPreferences(LIVE_PREFS, Context.MODE_PRIVATE)
+                if (sp.contains(SP_DISMISSED_UNTIL)) {
+                    val spValue = sp.getLong(SP_DISMISSED_UNTIL, 0L)
+                    val dsValue = cache[KEY_DISMISSED_UNTIL.name] as? Long ?: 0L
+                    val value = if (spValue != dsValue) spValue else dsValue
+                    cache[KEY_DISMISSED_UNTIL.name] = value
+                    if (spValue != dsValue) {
+                        runBlocking(Dispatchers.IO) {
+                            runCatching { appContext.appDataStore.edit { it[KEY_DISMISSED_UNTIL] = value } }
+                        }
+                    }
+                } else {
+                    (cache[KEY_DISMISSED_UNTIL.name] as? Long)?.takeIf { it != 0L }?.let {
+                        sp.edit().putLong(SP_DISMISSED_UNTIL, it).commit()
+                    }
+                }
+            }
+            initialized = true
         }
     }
 
@@ -209,10 +241,34 @@ object AppDataStore {
     }
 
     // ---- حالة إخفاء الإشعار ----
-    fun readDismissedUntil(): Long = cache[KEY_DISMISSED_UNTIL.name] as? Long ?: 0L
+    fun readDismissedUntil(): Long {
+        cache[KEY_DISMISSED_UNTIL.name]?.let { return it as Long }
+        val ctx = AndroidAppContext.optional() ?: return 0L
+        // قراءة متزامنة من SharedPreferences عند بدء عملية جديدة (مستقبل/عامل خلفية)
+        // حتى لا ينسى التطبيق أن المستخدم سحب الإشعار فيعيد نشره.
+        val spValue = runCatching {
+            ctx.getSharedPreferences(LIVE_PREFS, Context.MODE_PRIVATE)
+                .getLong(SP_DISMISSED_UNTIL, 0L)
+        }.getOrDefault(0L)
+        cache[KEY_DISMISSED_UNTIL.name] = spValue
+        if (spValue != 0L) return spValue
+        return runCatching {
+            runBlocking(Dispatchers.IO) {
+                ctx.appDataStore.data.first()[KEY_DISMISSED_UNTIL] ?: 0L
+            }
+        }.getOrDefault(0L).also { cache[KEY_DISMISSED_UNTIL.name] = it }
+    }
+
     fun writeDismissedUntil(value: Long) {
         cache[KEY_DISMISSED_UNTIL.name] = value
-        scope.launch { runCatching { AndroidAppContext.require().appDataStore.edit { it[KEY_DISMISSED_UNTIL] = value } } }
+        val ctx = AndroidAppContext.optional()
+        // كتابة متزامنة مضمونة قبل انتهاء onReceive (حتى لو قُتلت العملية فورًا).
+        runCatching {
+            ctx?.getSharedPreferences(LIVE_PREFS, Context.MODE_PRIVATE)
+                ?.edit()?.putLong(SP_DISMISSED_UNTIL, value)?.commit()
+        }
+        if (ctx == null) return
+        scope.launch { runCatching { ctx.appDataStore.edit { it[KEY_DISMISSED_UNTIL] = value } } }
     }
 
     // ---- علامة سؤال الموقع ----

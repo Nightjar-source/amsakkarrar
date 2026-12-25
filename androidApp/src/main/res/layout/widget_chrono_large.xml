@@ -33,10 +33,6 @@
         android:layoutDirection="ltr"
         android:layout_marginTop="2dp"
         android:includeFontPadding="false"
-        android:shadowColor="#66FFD700"
-        android:shadowDx="0"
-        android:shadowDy="0"
-        android:shadowRadius="8"
         android:textColor="#FFFFD700"
         android:textSize="32sp"
         android:textStyle="bold" />
@@ -51,32 +47,35 @@
         android:orientation="horizontal">
 
         <TextView
+            android:id="@+id/widget_chrono_unit_hour"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
             android:text="ساعة"
-            android:textColor="#99B9C0D4"
+            android:textColor="#E2E8F0"
             android:textSize="7sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_chrono_unit_min"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
             android:text="دقيقة"
-            android:textColor="#99B9C0D4"
+            android:textColor="#E2E8F0"
             android:textSize="7sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_chrono_unit_sec"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
             android:text="ثانية"
-            android:textColor="#99B9C0D4"
+            android:textColor="#E2E8F0"
             android:textSize="7sp"
             android:textStyle="bold" />
     </LinearLayout>

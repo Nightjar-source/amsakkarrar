@@ -80,6 +80,7 @@ import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,6 +115,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.entryProvider
@@ -246,9 +248,9 @@ fun AppShell(
 
     // التوجيه المباشر لشاشة محددة عند فتح التطبيق من ودجت أعمال اليوم أو من
     // AppFunctions (المساعدات الصوتية/وكلاء AI) أو أي إشعار يحمل open_route.
-    val requestedOpenRoute = com.karrar.amsakiah.core.state.SettingsChangeBus.pendingOpenRoute
+    val requestedOpenRoute = com.karrar.amsakiah.ui.state.AppNavigationRequests.pendingOpenRoute
     LaunchedEffect(requestedOpenRoute) {
-        val route = com.karrar.amsakiah.core.state.SettingsChangeBus.consumePendingOpenRoute() ?: return@LaunchedEffect
+        val route = com.karrar.amsakiah.ui.state.AppNavigationRequests.consumePendingOpenRoute() ?: return@LaunchedEffect
         val stack: List<AppRoute> = when (route) {
             "today" -> listOf(AppRoute.Today)
             "calendar" -> listOf(AppRoute.Calendar)
@@ -457,16 +459,11 @@ fun AppShell(
         // خلفية واحدة full-bleed لكل الشل (خلف الشريط الجانبي وأشرطة النظام والشاشات):
         // سماء «اليوم» الحية خلف القوس والشريط الجانبي معًا، أو خلفية اللوحة لبقية
         // الشاشات — والشاشات نفسها شفافة فتنتقل بالسلايد بلا كتل أو تداخل لوني.
-        androidx.compose.animation.Crossfade(
-            targetState = isToday,
-            animationSpec = tween(durationMillis = if (reduceMotion) 0 else 160),
-            label = "shell-backdrop"
-        ) { todayBackdrop ->
-            if (todayBackdrop) {
-                TodaySkyBackdrop(state = state, weather = weather)
-            } else {
-                AppBackdrop()
-            }
+        // بلا Crossfade: تبديل الخلفية فوري بلا تركيب مزدوج ولا تلاشٍ يبطئ الانتقال.
+        if (isToday) {
+            TodaySkyBackdrop(state = state, weather = weather)
+        } else {
+            AppBackdrop()
         }
 
         // المحتوى يملأ الشاشة كاملة فوق الخلفية الموحّدة — الشريط الجانبي العائم
@@ -507,20 +504,11 @@ fun AppShell(
                     // الخفة: بلا SizeTransform — لا يُعاد قياس/قصّ المشهد بين الشاشات،
                     // والشاشات هنا كلها بعرض واحد أصلًا، فإلغاؤه يوفّر طبقة قصّ لكل إطار.
                     sizeTransform = null,
-                    // فتح قارئ الجنان: ظهور ناعم بتلاشٍ وتكبير طفيف بدل «كتلة لونية
-                    // تنزلق من الجانب ثم تملأ الشاشة»؛ وبقية التنقل سلايد فوق نفس الخلفية.
-                    transitionSpec = {
-                        if (currentRoute is AppRoute.JinanReader) readerReveal(reduceMotion)
-                        else if (currentRoute is AppRoute.Today || currentRoute is AppRoute.Calendar)
-                            lightSceneTransition(navDirection, reduceMotion)
-                        else sceneTransition(navDirection, reduceMotion)
-                    },
-                    popTransitionSpec = {
-                        if (currentRoute is AppRoute.JinanReader) readerReveal(reduceMotion)
-                        else if (currentRoute is AppRoute.Today || currentRoute is AppRoute.Calendar)
-                            lightSceneTransition(-navDirection, reduceMotion)
-                        else sceneTransition(-navDirection, reduceMotion)
-                    },
+                    // انتقال موحّد: انزلاق متتابع نقي (الداخلة فوق الخارجة) بلا أي تلاشٍ،
+                    // في كل الشاشات بما فيها «أوقات الصلاة شهر» التي تُبنى بياناتها خارج
+                    // خيط الواجهة حتى لا يقطع الحسابُ الثقيل حركةَ الدخول.
+                    transitionSpec = { sceneTransition(navDirection, reduceMotion) },
+                    popTransitionSpec = { sceneTransition(-navDirection, reduceMotion) },
                     predictivePopTransitionSpec = { sceneTransition(-1, reduceMotion) },
                     entryProvider = entryProvider {
                         entry(AppRoute.Today) {
@@ -609,12 +597,16 @@ fun AppShell(
                                     openKeysChild(AppRoute.JinanReader(item.id, item.title))
                                 }
                             }
-                            Box(Modifier.fillMaxSize().clipToBounds()) {
-                                TasksScreen(
-                                    state = state,
-                                    contentPadding = contentPadding,
-                                    onOpenJinanReader = openReader
-                                )
+                            CompositionLocalProvider(
+                                LocalHeroAnimatedContentScope provides LocalNavAnimatedContentScope.current
+                            ) {
+                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                    TasksScreen(
+                                        state = state,
+                                        contentPadding = contentPadding,
+                                        onOpenJinanReader = openReader
+                                    )
+                                }
                             }
                         }
                         entry(AppRoute.Fiqh) {
@@ -643,13 +635,17 @@ fun AppShell(
                             )
                         ) {
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
-                            Box(Modifier.fillMaxSize().clipToBounds()) {
-                                JinanScreen(
-                                    contentPadding = contentPadding,
-                                    onOpenReader = { item ->
-                                        openKeysChild(AppRoute.JinanReader(item.id, item.title))
-                                    }
-                                )
+                            CompositionLocalProvider(
+                                LocalHeroAnimatedContentScope provides LocalNavAnimatedContentScope.current
+                            ) {
+                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                    JinanScreen(
+                                        contentPadding = contentPadding,
+                                        onOpenReader = { item ->
+                                            openKeysChild(AppRoute.JinanReader(item.id, item.title))
+                                        }
+                                    )
+                                }
                             }
                         }
                         entry<AppRoute.JinanReader>(
@@ -657,41 +653,49 @@ fun AppShell(
                         ) { route ->
                             val favIds = state.settings.favoriteJinanItems
                             val isFav = route.contentId in favIds
-                            Box(Modifier.fillMaxSize().clipToBounds()) {
-                                UnifiedReaderScreen(
-                                    contentId = route.contentId,
-                                    title = route.title,
-                                    subtitle = route.title,
-                                    onBack = ::back,
-                                    isFavorite = isFav,
-                                    onToggleFavorite = {
-                                        state.update { s ->
-                                            val next = if (isFav) s.favoriteJinanItems - route.contentId else s.favoriteJinanItems + route.contentId
-                                            s.copy(favoriteJinanItems = next)
-                                        }
-                                    },
-                                    onSaveNote = { note ->
-                                        state.update { s -> s.copy(notes = s.notes + note) }
-                                        state.showToast(
-                                            "حُفظت في «المهام والملاحظات»",
-                                            ToastKind.SUCCESS,
-                                            section = com.karrar.amsakiah.ui.state.ToastSection.JINAN
-                                        )
-                                    },
-                                    initialQuery = route.initialQuery
-                                )
+                            CompositionLocalProvider(
+                                LocalHeroAnimatedContentScope provides LocalNavAnimatedContentScope.current
+                            ) {
+                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                    UnifiedReaderScreen(
+                                        contentId = route.contentId,
+                                        title = route.title,
+                                        subtitle = route.title,
+                                        onBack = ::back,
+                                        isFavorite = isFav,
+                                        onToggleFavorite = {
+                                            state.update { s ->
+                                                val next = if (isFav) s.favoriteJinanItems - route.contentId else s.favoriteJinanItems + route.contentId
+                                                s.copy(favoriteJinanItems = next)
+                                            }
+                                        },
+                                        onSaveNote = { note ->
+                                            state.update { s -> s.copy(notes = s.notes + note) }
+                                            state.showToast(
+                                                "حُفظت في «المهام والملاحظات»",
+                                                ToastKind.SUCCESS,
+                                                section = com.karrar.amsakiah.ui.state.ToastSection.JINAN
+                                            )
+                                        },
+                                        initialQuery = route.initialQuery
+                                    )
+                                }
                             }
                         }
                         entry(AppRoute.DailyDeeds) {
                             LaunchedEffect(Unit) { state.prepareJinanContent() }
-                            Box(Modifier.fillMaxSize().clipToBounds()) {
-                                DailyDeedsScreen(
-                                    state = state,
-                                    contentPadding = contentPadding,
-                                    onOpenReader = { item, query ->
-                                        openKeysChild(AppRoute.JinanReader(item.id, item.title, query))
-                                    }
-                                )
+                            CompositionLocalProvider(
+                                LocalHeroAnimatedContentScope provides LocalNavAnimatedContentScope.current
+                            ) {
+                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                    DailyDeedsScreen(
+                                        state = state,
+                                        contentPadding = contentPadding,
+                                        onOpenReader = { item, query ->
+                                            openKeysChild(AppRoute.JinanReader(item.id, item.title, query))
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -856,57 +860,30 @@ fun AppShell(
 }
 
 /**
- * انتقالات «سلايد طباقات» ناعمة — مثل انزلاق الصفحات في iOS، بنابض سائل:
- * الداخلة تنزلق كاملة من جهة الاتجاه فوق الخارجة، والخارجة تتراجع ثلث الشاشة
- * بلطف (لا تلاشٍ مفاجئ ولا قطع). الرجوع معكوس حرفيًا للدفع بنفس المنحنى.
+ * انتقال «انزلاق متتابع» نقي — بلا أي Fade In/Out:
+ * - الداخلة تنزلق كاملة من حافة الاتجاه (100%) وتستقر فوق الخارجة.
+ * - الخارجة تتراجع إلى الجهة المعاكسة (ثلث العرض) كطبقة خلفية متأخرة، فيبقى
+ *   السياق البصري للشاشة السابقة ولا تظهر فجوة أو شفافية.
+ * - زمن قصير بمنحنى Fluid الرسمي (`cubic-bezier(0.22, 1, 0.36, 1)`) حتى لا
+ *   تتراكم شاشتان ثقيلتان معًا أطول من اللازم؛ والرجوع معكوس حرفيًا.
  */
-private fun readerReveal(reduceMotion: Boolean): ContentTransform {
-    if (reduceMotion) {
-        val fade = tween<Float>(durationMillis = KararTokens.Motion.fastMs)
-        return fadeIn(animationSpec = fade).togetherWith(fadeOut(animationSpec = fade))
-    }
-    return (
-        fadeIn(animationSpec = effectsSpec(reduceMotion)) +
-            scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion))
-        ).togetherWith(
-        fadeOut(animationSpec = effectsSpec(reduceMotion)) +
-            scaleOut(targetScale = 1.03f, animationSpec = spatialFluidSpec(reduceMotion))
-    )
-}
-
 private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTransform {
     if (reduceMotion) {
-        val fade = tween<Float>(durationMillis = KararTokens.Motion.fastMs)
-        return fadeIn(animationSpec = fade).togetherWith(fadeOut(animationSpec = fade))
+        val immediate = tween<IntOffset>(durationMillis = 0)
+        return slideInHorizontally(animationSpec = immediate) { 0 }
+            .togetherWith(slideOutHorizontally(animationSpec = immediate) { 0 })
     }
     val sign = if (direction >= 0) 1 else -1
-    return (
-        slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { sign * it } +
-            fadeIn(animationSpec = effectsSpec(reduceMotion))
-        ).togetherWith(
-        slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { -sign * it / 2 } +
-            fadeOut(animationSpec = effectsSpec(reduceMotion))
+    val incomingSpec = tween<IntOffset>(
+        durationMillis = 260,
+        easing = KararTokens.Motion.Fluid
     )
-}
-
-/**
- * انتقال خفيف مخصّص لتبديل «اليوم ↔ التقويم» (الشاشتان الأثقل محتوى):
- * انزلاق جانبي قصير + تلاشٍ بمنحنى زمني بدل النابض الطويل، فلا يتراكم
- * تركيب/رسم شاشتين ثقيلتين مع خلفية السماء لأكثر من نصف ثانية.
- */
-private fun lightSceneTransition(direction: Int, reduceMotion: Boolean): ContentTransform {
-    if (reduceMotion) {
-        val fade = tween<Float>(durationMillis = KararTokens.Motion.fastMs)
-        return fadeIn(animationSpec = fade).togetherWith(fadeOut(animationSpec = fade))
-    }
-    val sign = if (direction >= 0) 1 else -1
-    return (
-        slideInHorizontally(animationSpec = tween(durationMillis = 220)) { sign * it / 6 } +
-            fadeIn(animationSpec = tween(durationMillis = 190))
-        ).togetherWith(
-        slideOutHorizontally(animationSpec = tween(durationMillis = 190)) { -sign * it / 10 } +
-            fadeOut(animationSpec = tween(durationMillis = 150))
+    val outgoingSpec = tween<IntOffset>(
+        durationMillis = 220,
+        easing = KararTokens.Motion.Fluid
     )
+    return slideInHorizontally(animationSpec = incomingSpec) { sign * it }
+        .togetherWith(slideOutHorizontally(animationSpec = outgoingSpec) { -sign * it / 3 })
 }
 
 /** خلفية السماء الحية لشاشة «اليوم»: تمتد عبر كامل جذر AppShell خلف الشريط الجانبي والعلوي بلا أي كتلة سوداء. */
@@ -1252,10 +1229,12 @@ private fun ExpressiveIconButton(
     val shape = RoundedCornerShape(corner)
     val reduceMotion = rememberReduceMotion()
     val containerColor by animateColorAsState(
-        targetValue = when (role) {
-            ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.18f)
-            ExpressiveButtonRole.Tonal -> KararColors.CardSoft
-            ExpressiveButtonRole.Standard -> KararColors.CardSoft
+        targetValue = when {
+            // M3 Expressive: طبقة حالة (State Layer) أوضح عند الضغط فوق التغيّر الشكلي.
+            pressed && role == ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.32f)
+            pressed -> KararColors.Gold.copy(alpha = 0.16f)
+            role == ExpressiveButtonRole.Primary -> KararColors.Gold.copy(alpha = 0.18f)
+            else -> KararColors.CardSoft
         },
         animationSpec = motionEffects(),
         label = "expressive-btn-bg"

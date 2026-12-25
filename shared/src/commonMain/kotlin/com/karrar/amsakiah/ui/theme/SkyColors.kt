@@ -2,16 +2,193 @@ package com.karrar.amsakiah.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
 /**
- * حساب لون النص الأكثر تبايناً تلقائياً وفق معايير Material 3 و WCAG
+ * التباين وفق معادلة WCAG 2.1 / Material Design 3 (السطوع النسبي الخطّي).
+ */
+fun wcagRelativeLuminance(r: Int, g: Int, b: Int): Float {
+    fun linear(channel: Int): Float {
+        val c = channel.coerceIn(0, 255) / 255f
+        return if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+    }
+    return 0.2126f * linear(r) + 0.7152f * linear(g) + 0.0722f * linear(b)
+}
+
+/** نسبة التباين WCAG 2.1 بين لونين (1.0 .. 21.0). */
+fun wcagContrastRatio(l1: Float, l2: Float): Float {
+    val hi = max(l1, l2)
+    val lo = min(l1, l2)
+    return (hi + 0.05f) / (lo + 0.05f)
+}
+
+fun contrastRatio(foreground: Color, background: Color): Float =
+    wcagContrastRatio(foreground.luminance(), background.luminance())
+
+/** دمج لون أمامي شفاف فوق خلفية مصمتة لحساب السطوع الحقيقي لما يراه المستخدم. */
+fun blendOver(foreground: Color, background: Color, alpha: Float): Color {
+    val a = alpha.coerceIn(0f, 1f)
+    return Color(
+        red = foreground.red * a + background.red * (1f - a),
+        green = foreground.green * a + background.green * (1f - a),
+        blue = foreground.blue * a + background.blue * (1f - a),
+        alpha = 1f
+    )
+}
+
+private fun pickAccessible(
+    candidates: List<Color>,
+    background: Color,
+    minRatio: Float = 4.5f,
+    fallback: Color
+): Color = candidates.firstOrNull { contrastRatio(it, background) >= minRatio } ?: fallback
+
+/**
+ * لوحة حبر متباينة (Material Design 3 Expressive) للخلفيات المتغيرة حسب الوقت.
+ *
+ * كل دور نصّي يُفحص فعليًا ضد الخلفية بمعادلة WCAG 2.1 (≥ 4.5:1):
+ * - فوق السماء الفاتحة / نهار الظهيرة / الشروق / العصر (`isDarkInk = true`):
+ *   حبر داكن عميق (`#0B1220`) مع لون تمييز برونزي/كهرماني داكن (`#5C3400`..`#2D1800`)
+ *   بدل الأصفر `#FFD700` غير المقروء على السماء الزرقاء.
+ * - فوق السماء الداكنة / الليل / الشفق (`isDarkInk = false`):
+ *   حبر أبيض نقي (`#FFFFFF`) مع ذهب ساطع (`#FFD700` ويتدرّج للأفتح عند الحاجة).
+ */
+data class SkyInkPalette(
+    val isDarkInk: Boolean,
+    val primary: Color,
+    val secondary: Color,
+    val muted: Color,
+    val accent: Color,
+    val accentAlt: Color,
+    val accentCool: Color,
+    val surfaceTint: Color,
+    val activeSurfaceTint: Color,
+    val borderTint: Color
+)
+
+/** اشتقاق لوحة حبر M3 Expressive مقروءة فوق أي لون خلفية معطى. */
+fun resolveSkyInk(background: Color): SkyInkPalette {
+    val opaqueBg = if (background.alpha < 0.99f) {
+        blendOver(background, Color(0xFF0B1220), background.alpha)
+    } else {
+        background
+    }
+    val lightPrimary = Color(0xFFFFFFFF)
+    val darkPrimary = Color(0xFF0B1220)
+    val useDark = contrastRatio(darkPrimary, opaqueBg) >= contrastRatio(lightPrimary, opaqueBg)
+    return if (useDark) {
+        val primary = pickAccessible(
+            listOf(Color(0xFF0B1220), Color(0xFF020617), Color(0xFF000000)),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = Color(0xFF000000)
+        )
+        val secondary = pickAccessible(
+            listOf(Color(0xFF1E293B), Color(0xFF0F172A), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val muted = pickAccessible(
+            listOf(Color(0xFF334155), Color(0xFF1E293B), Color(0xFF0F172A), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        // تمييز كهرماني/برونزي غني وفق M3 Expressive على الأسطح الفاتحة — لا أصفر باهت.
+        val accent = pickAccessible(
+            listOf(Color(0xFF5C3400), Color(0xFF422400), Color(0xFF2D1800), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val accentAlt = pickAccessible(
+            listOf(Color(0xFF7C2D12), Color(0xFF5C1F0A), Color(0xFF3B1206), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val accentCool = pickAccessible(
+            listOf(Color(0xFF004E75), Color(0xFF003854), Color(0xFF002438), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        SkyInkPalette(
+            isDarkInk = true,
+            primary = primary,
+            secondary = secondary,
+            muted = muted,
+            accent = accent,
+            accentAlt = accentAlt,
+            accentCool = accentCool,
+            surfaceTint = Color(0x66FFFFFF),
+            activeSurfaceTint = Color(0xCCFFE8A3),
+            borderTint = Color(0x88FFFFFF)
+        )
+    } else {
+        val primary = lightPrimary
+        val secondary = pickAccessible(
+            listOf(Color(0xFFE2E8F0), Color(0xFFF1F5F9), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val muted = pickAccessible(
+            listOf(Color(0xFFCBD5E1), Color(0xFFE2E8F0), Color(0xFFF1F5F9), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val accent = pickAccessible(
+            listOf(Color(0xFFFFD700), Color(0xFFFFE45C), Color(0xFFFFF2A8), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val accentAlt = pickAccessible(
+            listOf(Color(0xFFFBBF24), Color(0xFFFCD34D), Color(0xFFFDE68A), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        val accentCool = pickAccessible(
+            listOf(Color(0xFF7DD3FC), Color(0xFFBAE6FD), Color(0xFFE0F2FE), primary),
+            opaqueBg,
+            minRatio = 4.5f,
+            fallback = primary
+        )
+        SkyInkPalette(
+            isDarkInk = false,
+            primary = primary,
+            secondary = secondary,
+            muted = muted,
+            accent = accent,
+            accentAlt = accentAlt,
+            accentCool = accentCool,
+            surfaceTint = Color(0x26000000),
+            activeSurfaceTint = Color(0x33FFB432),
+            borderTint = Color(0x2EFFFFFF)
+        )
+    }
+}
+
+/**
+ * حساب لون النص الأكثر تبايناً تلقائياً وفق معايير Material 3 و WCAG 2.1
  * لضمان مقروئية تامة فوق الخلفية السماوية المتغيرة (نهاراً وليلاً).
  */
 fun contrastingTextColor(
     background: Color,
     lightContent: Color = Color.White,
-    darkContent: Color = Color(0xFF0F172A)
-): Color = if (background.luminance() > 0.42f) darkContent else lightContent
+    darkContent: Color = Color(0xFF0B1220)
+): Color =
+    if (contrastRatio(darkContent, background) >= contrastRatio(lightContent, background)) {
+        darkContent
+    } else {
+        lightContent
+    }
 
 /**
  * ألوان «على السماء» الثابتة — لا تتبع الوضع الفاتح/الداكن.

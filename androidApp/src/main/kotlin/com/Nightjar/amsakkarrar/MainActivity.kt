@@ -19,6 +19,7 @@ import com.karrar.amsakiah.App
 import com.karrar.amsakiah.core.AndroidAppContext
 import com.karrar.amsakiah.core.audio.SoundTestBridge
 import com.karrar.amsakiah.core.state.SettingsChangeBus
+import com.karrar.amsakiah.ui.state.AppNavigationRequests
 import com.karrar.amsakiah.ui.startup.StartupGate
 import com.Nightjar.amsakkarrar.notifications.AdhanService
 import com.Nightjar.amsakkarrar.notifications.LiveNotificationManager
@@ -135,7 +136,7 @@ class MainActivity : ComponentActivity() {
         WidgetUpdater.updateAll(this)
         WidgetRefreshWorker.syncPeriodic(this)
         SettingsChangeBus.addListener(settingsChangeListener)
-        intent?.getStringExtra("open_route")?.let { SettingsChangeBus.setPendingOpenRoute(it) }
+        intent?.getStringExtra("open_route")?.let { AppNavigationRequests.setPendingOpenRoute(it) }
 
         setContent {
             App()
@@ -148,7 +149,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra("open_route")?.let { SettingsChangeBus.setPendingOpenRoute(it) }
+        intent.getStringExtra("open_route")?.let { AppNavigationRequests.setPendingOpenRoute(it) }
     }
 
     override fun onDestroy() {

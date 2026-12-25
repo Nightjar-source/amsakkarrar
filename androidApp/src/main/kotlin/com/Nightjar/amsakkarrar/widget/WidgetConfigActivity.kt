@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,11 +47,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.core.astronomy.moonDetailsAt
 import com.karrar.amsakiah.ui.components.GlassCard
+import com.karrar.amsakiah.ui.components.MoonPhaseIcon
+import com.karrar.amsakiah.ui.components.SunGlyph
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTheme
 import com.karrar.amsakiah.ui.theme.SkyTheme
@@ -327,6 +331,16 @@ private fun currentClockSnapshot(): Triple<String, String, Int> {
 @Composable
 private fun StylePreview(style: String) {
     val (countdown, clock, secondsOfDay) = rememberLiveClock()
+    // شمس/قمر المعاينة بنفس الرسم والطور الفلكي الحقيقي المستخدم في الودجت الرئيسي والقوس.
+    val previewContext = LocalContext.current
+    val previewMoonPhase = remember(System.currentTimeMillis() / 60_000L) {
+        runCatching { moonDetailsAt(System.currentTimeMillis()).phase }.getOrDefault(0.25)
+    }
+    val previewSouthern = remember {
+        runCatching {
+            com.Nightjar.amsakkarrar.notifications.SettingsLoader.load(previewContext).latitude < 0.0
+        }.getOrDefault(false)
+    }
     val pulse by rememberInfiniteTransition(label = "preview-pulse").animateFloat(
         initialValue = 0.55f,
         targetValue = 1f,
@@ -449,6 +463,14 @@ private fun StylePreview(style: String) {
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                SunGlyph(modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(1.dp))
+                MoonPhaseIcon(
+                    phase = previewMoonPhase,
+                    modifier = Modifier.size(16.dp),
+                    southernHemisphere = previewSouthern
+                )
+                Spacer(Modifier.width(3.dp))
                 Text("رمضـ", color = if (style == WidgetStyleStore.ARC) Color.White else KararColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(" 16 ", color = if (style == WidgetStyleStore.ARC) Color(0xFFFFD700) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("ـان", color = if (style == WidgetStyleStore.ARC) Color.White else KararColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)

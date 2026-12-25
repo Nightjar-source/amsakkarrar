@@ -55,7 +55,6 @@ import com.karrar.amsakiah.core.jinan.DailyDeed
 import com.karrar.amsakiah.core.jinan.DeedIndex
 import com.karrar.amsakiah.core.jinan.DailyDeedSource
 import com.karrar.amsakiah.core.jinan.JinanItem
-import com.karrar.amsakiah.core.jinan.MonthAlmanac
 import com.karrar.amsakiah.core.jinan.buildMonthAlmanac
 import com.karrar.amsakiah.core.jinan.monthWorkCount
 import com.karrar.amsakiah.core.jinan.MonthAlmanacCache
@@ -63,6 +62,7 @@ import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.components.SectionTitle
+import com.karrar.amsakiah.ui.hero.rememberReaderTitleHeroModifier
 import com.karrar.amsakiah.ui.theme.KararColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -555,7 +555,9 @@ private fun DeedCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 lineHeight = 17.sp,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .then(rememberReaderTitleHeroModifier("content-${deed.item.id}"))
             )
             Spacer(Modifier.size(6.dp))
             Icon(

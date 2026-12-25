@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.jinan.JinanContentData
 import com.karrar.amsakiah.core.jinan.JinanItem
+import com.karrar.amsakiah.ui.hero.rememberReaderTitleHeroModifier
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
@@ -503,7 +504,9 @@ private fun JinanItemRow(item: JinanItem, onClick: () -> Unit) {
             fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .then(rememberReaderTitleHeroModifier("content-${item.id}")),
             lineHeight = 18.sp
         )
     }

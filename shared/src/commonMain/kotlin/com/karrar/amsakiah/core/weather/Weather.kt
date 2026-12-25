@@ -12,10 +12,27 @@ data class WeatherInfo(
  */
 expect suspend fun fetchWeather(lat: Double, lon: Double): WeatherInfo?
 
-fun weatherDescription(code: Int): Pair<String, String> = run {
-    val known = code == 0 || code in 1..3 || code in 45..48 || code in 51..67 ||
-        code in 71..77 || code in 80..86 || code in 87..99
-    if (!known) "غير معروف" to "🌡️"
-    else com.karrar.amsakiah.ui.sky.WeatherVisuals.label(code) to
-        com.karrar.amsakiah.ui.sky.WeatherVisuals.emoji(code)
+/**
+ * وصف وأيقونة احتياطيان من رمز WMO — مطابقان لقواعد `WeatherRules`/`WeatherVisuals`
+ * (نهارًا) لكن داخل النواة بلا أي استيراد من طبقة الواجهة.
+ */
+fun weatherDescription(code: Int): Pair<String, String> = when (code) {
+    0 -> "سماء صافية" to "☀️"
+    1, 2 -> "غائم جزئياً" to "🌤️"
+    3 -> "غائم كلياً" to "☁️"
+    in 4..44 -> unknownWeather()
+    45, 48 -> "ضباب" to "🌫️"
+    46, 47 -> "سماء صافية" to "☀️"
+    in 51..57 -> "رذاذ مطر" to "🌦️"
+    in 58..67 -> "ممطر" to "🌧️"
+    in 71..77, 85, 86 -> "ثلوج" to "🌨️"
+    in 80..82 -> "زخات مطر غزيرة" to "🌧️"
+    in 83..84 -> "ممطر" to "🌧️"
+    in 87..90 -> "ثلوج" to "🌨️"
+    in 91..94 -> "زخات مطر غزيرة" to "🌧️"
+    95, 97, 98 -> "عاصفة رعدية" to "⛈️"
+    96, 99 -> "عاصفة برد" to "🌨️"
+    else -> unknownWeather()
 }
+
+private fun unknownWeather(): Pair<String, String> = "غير معروف" to "🌡️"

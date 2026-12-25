@@ -84,22 +84,13 @@ object AstronomicalEngine {
 
         val distanceToKaaba = greatCircleDistanceKm(userLatitude, userLongitude, kaabaLatitude, kaabaLongitude).roundToLong()
 
-        // دورة القمر الفلكية (الشهر الاقتراني = 29.530588853 يوماً)
-        val moonCycle = ((julianDay - 2451550.1) / 29.530588853) % 1.0
-        val normalizedPhase = if (moonCycle < 0) moonCycle + 1.0 else moonCycle
-        val illumination = ((1 - cos(normalizedPhase * 2 * PI)) / 2.0 * 100.0).roundToInt()
-        val moonAgeDays = ((normalizedPhase * 29.530588853 * 10.0).roundToInt() / 10.0).toString()
-
-        val (phaseName, phaseSymbol) = when {
-            normalizedPhase <= 0.02 || normalizedPhase >= 0.98 -> Pair("محاق", "🌑")
-            normalizedPhase < 0.23 -> Pair("هلال أول الشهر (متزايد)", "🌒")
-            normalizedPhase <= 0.27 -> Pair("تربيع أول", "🌓")
-            normalizedPhase < 0.48 -> Pair("أحدب متزايد", "🌔")
-            normalizedPhase <= 0.52 -> Pair("بدر مكتمل", "🌕")
-            normalizedPhase < 0.73 -> Pair("أحدب متناقص", "🌖")
-            normalizedPhase <= 0.77 -> Pair("تربيع أخير", "🌗")
-            else -> Pair("هلال آخر الشهر (متناقص)", "🌘")
-        }
+        // طور القمر الفلكي الحقيقي (خطا طول الشمس والقمر + الاضطرابات القمرية) بدل متوسط الدورة
+        val details = MoonPhase.detailsAtJulianDay(julianDay)
+        val normalizedPhase = details.phase
+        val illumination = details.illumination
+        val moonAgeDays = ((details.ageDays * 10.0).roundToInt() / 10.0).toString()
+        val phaseSymbol = moonPhaseSymbol(normalizedPhase)
+        val phaseName = details.phaseName
 
         return QiblaAndMoon(
             qiblaBearing = qiblaBearing,

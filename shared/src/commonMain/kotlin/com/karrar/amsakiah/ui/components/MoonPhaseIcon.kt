@@ -14,27 +14,38 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 import com.karrar.amsakiah.core.astronomy.moonGeometry
-import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * طور القمر الفلكي الواقعي عالي الدقة:
- * يشترك مع القوس السماوي ومنحنى الصلوات في دالة الرسم الموحدة [drawRealisticMoon]
+ * يشترك مع القوس السماوي ومنحنى الصلوات والودجت في دالة الرسم الموحدة [drawRealisticMoon]
  * لمطابقة مظهر الكرة القمرية الحقيقية: ضوء أرضي أزرق كحلي على الجانب المظلم،
  * وتضاريس البحار والفوهات القمرية عبر كامل الكرة، وتدرج ظلي ناعم (Feathered Terminator).
+ *
+ * @param phase الطور الفلكي الحقيقي 0..1 (0 ولادة، 0.5 بدر، 1 محاق).
+ * @param southernHemisphere في نصف الكرة الجنوبي يظهر القمر مقلوبًا أفقيًا عن الشمال.
  */
 @Composable
 fun MoonPhaseIcon(
-    hijriDay: Int,
-    modifier: Modifier = Modifier
+    phase: Double,
+    modifier: Modifier = Modifier,
+    southernHemisphere: Boolean = false
 ) {
     Canvas(modifier = modifier.size(78.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * 0.39f
-        drawRealisticMoon(center = center, radius = r, hijriDay = hijriDay, showHalo = true)
+        val r = size.minDimension * 0.42f
+        drawRealisticMoon(
+            center = center,
+            radius = r,
+            phase = phase,
+            showHalo = true,
+            southernHemisphere = southernHemisphere
+        )
     }
 }
 
@@ -44,13 +55,14 @@ fun MoonPhaseIcon(
 internal fun DrawScope.drawRealisticMoon(
     center: Offset,
     radius: Float,
-    hijriDay: Int,
+    phase: Double,
     showHalo: Boolean = true,
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    southernHemisphere: Boolean = false
 ) {
     if (radius <= 0.5f || alpha <= 0.001f) return
     if (alpha >= 0.999f) {
-        drawRealisticMoonCore(center, radius, hijriDay, showHalo)
+        drawRealisticMoonCore(center, radius, phase, showHalo, southernHemisphere)
         return
     }
     val haloPad = radius * 2.1f
@@ -58,150 +70,156 @@ internal fun DrawScope.drawRealisticMoon(
         Rect(center.x - haloPad, center.y - haloPad, center.x + haloPad, center.y + haloPad),
         Paint().also { it.alpha = alpha }
     )
-    drawRealisticMoonCore(center, radius, hijriDay, showHalo)
+    drawRealisticMoonCore(center, radius, phase, showHalo, southernHemisphere)
     drawContext.canvas.restore()
 }
 
 private fun DrawScope.drawRealisticMoonCore(
     center: Offset,
     radius: Float,
-    hijriDay: Int,
-    showHalo: Boolean = true
+    phase: Double,
+    showHalo: Boolean = true,
+    southernHemisphere: Boolean = false
 ) {
     if (radius <= 0.5f) return
     val r = radius
-    val geom = moonGeometry(hijriDay, 1f)
+    val geom = moonGeometry(phase, 1f)
     val k = geom.illuminationRatio
+    val flip = if (southernHemisphere) -1f else 1f
 
-    // 1. الهالات الجوية الخارجية الخافتة للقمر (ناعمة غير مبالغ فيها لتندمج بسماء الليل)
-    if (showHalo) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.0f to Color(0x30DCE6FA),
-                    0.50f to Color(0x168EA8D8),
-                    0.80f to Color(0x064A6494),
-                    1.0f to Color.Transparent
-                ),
-                center = center,
-                radius = r * 1.95f
-            ),
-            radius = r * 1.95f,
-            center = center
-        )
-    }
-
-    // 2. مسار القرص الكروي الكامل
-    val fullSpherePath = Path().apply {
-        addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
-    }
-
-    // 3. الجانب المظلم (Earthshine — أزرق سماوي ليلي عميق يندمج طبيعيًا مع سماء الليل)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0.0f to Color(0xFF394D7A),
-                0.55f to Color(0xFF2B3C67),
-                0.85f to Color(0xFF202F54),
-                1.0f to Color(0xFF172240)
-            ),
-            center = Offset(center.x + if (geom.isWaxing) -r * 0.12f else r * 0.12f, center.y - r * 0.12f),
-            radius = r * 1.15f
-        ),
-        radius = r,
-        center = center
-    )
-
-    // 4. رسم القرص داخل حدود الكرة فقط
-    clipPath(fullSpherePath) {
-        // تضاريس البحار القمرية على الجانب المظلم (تُرى بخفوت في ضوء الأرض الأزرق)
-        drawMoonMariaAndCraters(center = center, r = r, isDarkSide = true)
-
-        // الجزء المضاء حسب الطور الفلكي
-        if (!geom.isNewMoon) {
-            val litPath = buildLunarTerminatorPath(
-                center = center,
-                r = r,
-                rx = geom.rx * r,
-                isWaxing = geom.isWaxing,
-                isFullMoon = geom.isFullMoon,
-                k = k
-            )
-
-            // إضاءة سطح القمر باللون اللؤلؤي الكريمي الواقعي لا الأصفر الحاد
-            val litShift = if (geom.isWaxing) r * 0.25f else -r * 0.25f
-            drawPath(
-                path = litPath,
+    scale(scaleX = flip, scaleY = 1f, pivot = center) {
+        // 1. الهالات الجوية الخارجية الخافتة للقمر (ناعمة غير مبالغ فيها لتندمج بسماء الليل)
+        if (showHalo) {
+            drawCircle(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
-                        0.0f to Color(0xFFF6F5EE),
-                        0.40f to Color(0xFFE7E8E6),
-                        0.72f to Color(0xFFD2D6DE),
-                        0.92f to Color(0xFFB4BAC8),
-                        1.0f to Color(0xFF97A1B6)
+                        0.0f to Color(0x30DCE6FA),
+                        0.50f to Color(0x168EA8D8),
+                        0.80f to Color(0x064A6494),
+                        1.0f to Color.Transparent
                     ),
-                    center = Offset(center.x + litShift, center.y - r * 0.15f),
-                    radius = r * 1.35f
-                )
+                    center = center,
+                    radius = r * 1.95f
+                ),
+                radius = r * 1.95f,
+                center = center
             )
-
-            // تضاريس البحار والفوهات القمرية الواقعية داخل الجزء المضاء
-            clipPath(litPath) {
-                drawMoonMariaAndCraters(center = center, r = r, isDarkSide = false)
-            }
-
-            // 5. حد الظل المتدرّج الناعم (Feathered 3D Optical Terminator Diffusion)
-            // بدلاً من حافة متجهة حادة 1px، نرسم تدرج انتقال بصري متعدد الطبقات فوق خط الحد
-            if (!geom.isFullMoon) {
-                val baseRx = geom.rx * r
-                val bandFactors = floatArrayOf(0.18f, 0.12f, 0.06f)
-                val bandAlphas = floatArrayOf(0.16f, 0.24f, 0.30f)
-                for (i in bandFactors.indices) {
-                    val delta = r * bandFactors[i]
-                    val softRx = max(0.5f, baseRx + (if (k < 0.5f) delta else -delta))
-                    val featherPath = buildLunarTerminatorPath(
-                        center = center,
-                        r = r,
-                        rx = softRx,
-                        isWaxing = geom.isWaxing,
-                        isFullMoon = false,
-                        k = k
-                    )
-                    drawPath(
-                        path = featherPath,
-                        color = if (k < 0.5f) Color(0xFF283966).copy(alpha = bandAlphas[i])
-                        else Color(0xFFD4D8E0).copy(alpha = bandAlphas[i] * 0.65f)
-                    )
-                }
-                // تظليل إضافي ناعم مباشرة عند حافة الانتقال لمحاكاة التدرج الكروي
-                val terminatorHighlight = Path().apply {
-                    val terminatorCurveRect = Rect(center.x - baseRx, center.y - r, center.x + baseRx, center.y + r)
-                    val crescent = geom.isWaxing == (k < 0.5f)
-                    addArc(terminatorCurveRect, 90f, if (crescent) -180f else 180f)
-                }
-                drawPath(
-                    path = terminatorHighlight,
-                    color = Color(0xFF314472).copy(alpha = 0.28f),
-                    style = Stroke(width = max(1.5f, r * 0.11f))
-                )
-            }
         }
 
-        // 6. التعتيم الحافي ثلاثي الأبعاد (3D Spherical Limb Darkening)
+        // 2. مسار القرص الكروي الكامل
+        val fullSpherePath = Path().apply {
+            addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
+        }
+
+        // 3. الجانب المظلم (Earthshine — أزرق سماوي ليلي عميق يندمج طبيعيًا مع سماء الليل)
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to Color.Transparent,
-                    0.76f to Color.Transparent,
-                    0.92f to Color(0x280D1528),
-                    1.0f to Color(0x66080E1E)
+                    0.0f to Color(0xFF394D7A),
+                    0.55f to Color(0xFF2B3C67),
+                    0.85f to Color(0xFF202F54),
+                    1.0f to Color(0xFF172240)
                 ),
-                center = center,
-                radius = r
+                center = Offset(center.x + if (geom.isWaxing) -r * 0.12f else r * 0.12f, center.y - r * 0.12f),
+                radius = r * 1.15f
             ),
             radius = r,
             center = center
         )
+
+        // 4. رسم القرص داخل حدود الكرة فقط
+        clipPath(fullSpherePath) {
+            // تضاريس البحار القمرية على الجانب المظلم (تُرى بخفوت في ضوء الأرض الأزرق)
+            drawMoonMariaAndCraters(center = center, r = r, isDarkSide = true)
+
+            // الجزء المضاء حسب الطور الفلكي الحقيقي
+            if (!geom.isNewMoon) {
+                val baseRx = max(geom.rx * r, r * 0.004f)
+                val litPath = buildLunarTerminatorPath(
+                    center = center,
+                    r = r,
+                    rx = baseRx,
+                    isWaxing = geom.isWaxing,
+                    isFullMoon = geom.isFullMoon,
+                    k = k
+                )
+
+                // إضاءة سطح القمر باللون اللؤلؤي الكريمي الواقعي لا الأصفر الحاد
+                val litShift = if (geom.isWaxing) r * 0.25f else -r * 0.25f
+                drawPath(
+                    path = litPath,
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFFFFFDF4),
+                            0.40f to Color(0xFFF0F0EB),
+                            0.72f to Color(0xFFD8DCE4),
+                            0.92f to Color(0xFFB8BFCB),
+                            1.0f to Color(0xFF9AA5BA)
+                        ),
+                        center = Offset(center.x + litShift, center.y - r * 0.15f),
+                        radius = r * 1.35f
+                    )
+                )
+
+                // تضاريس البحار والفوهات القمرية الواقعية داخل الجزء المضاء
+                clipPath(litPath) {
+                    drawMoonMariaAndCraters(center = center, r = r, isDarkSide = false)
+                }
+
+                // 5. حد الظل المتدرّج الناعم (Feathered 3D Optical Terminator Diffusion)
+                if (!geom.isFullMoon) {
+                    val bandFactors = floatArrayOf(0.18f, 0.12f, 0.06f)
+                    val bandAlphas = floatArrayOf(0.16f, 0.24f, 0.30f)
+                    for (i in bandFactors.indices) {
+                        val delta = r * bandFactors[i]
+                        val softRx = max(
+                            r * 0.004f,
+                            baseRx + (if (k < 0.5f) delta else -delta)
+                        )
+                        val featherPath = buildLunarTerminatorPath(
+                            center = center,
+                            r = r,
+                            rx = softRx,
+                            isWaxing = geom.isWaxing,
+                            isFullMoon = false,
+                            k = k
+                        )
+                        drawPath(
+                            path = featherPath,
+                            color = if (k < 0.5f) Color(0xFF283966).copy(alpha = bandAlphas[i])
+                            else Color(0xFFD4D8E0).copy(alpha = bandAlphas[i] * 0.65f)
+                        )
+                    }
+                    // تظليل إضافي ناعم مباشرة عند حافة الانتقال لمحاكاة التدرج الكروي
+                    val terminatorHighlight = Path().apply {
+                        val terminatorCurveRect = Rect(center.x - baseRx, center.y - r, center.x + baseRx, center.y + r)
+                        val crescent = geom.isWaxing == (k < 0.5f)
+                        addArc(terminatorCurveRect, 90f, if (crescent) -180f else 180f)
+                    }
+                    drawPath(
+                        path = terminatorHighlight,
+                        color = Color(0xFF314472).copy(alpha = 0.28f),
+                        style = Stroke(width = max(1.5f, r * 0.11f))
+                    )
+                }
+            }
+
+            // 6. التعتيم الحافي ثلاثي الأبعاد (3D Spherical Limb Darkening)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Transparent,
+                        0.76f to Color.Transparent,
+                        0.92f to Color(0x280D1528),
+                        1.0f to Color(0x66080E1E)
+                    ),
+                    center = center,
+                    radius = r
+                ),
+                radius = r,
+                center = center
+            )
+        }
     }
 }
 

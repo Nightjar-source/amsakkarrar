@@ -104,8 +104,9 @@ object NotificationDesign {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            // ثبات الإشعار الحي ضد «مسح الكل» مع قابلية السحب الفردي (Android 14+) + deleteIntent
-            .setOngoing(true)
+            // قابل للسحب والإخفاء من قبل المستخدم (وليس Ongoing) حتى لا يعلق في الخلفية؛
+            // و`deleteIntent` يسجّل الإخفاء فيمنع إعادة نشره. شرط الترقية على API 36 وحده يفرض Ongoing.
+            .setOngoing(false)
             // ينطق بصوت إشعارات الهاتف العادي عند أول ظهور (أو تجربة/نافذة جديدة)، ويصمت عند تحديثات التقدم اللاحقة.
             .setOnlyAlertOnce(!alertNow)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -195,18 +196,24 @@ object NotificationDesign {
         val (top, bottom, _) = com.karrar.amsakiah.ui.theme.SkyTheme.getDynamicSkyColors(
             snapshotNowSeconds.toFloat(), skyTimes
         )
-        val mid = androidx.compose.ui.graphics.lerp(top, bottom, 0.5f)
-        val bgArgb = android.graphics.Color.argb(
-            (mid.alpha * 255).toInt().coerceIn(0, 255),
-            (mid.red * 255).toInt().coerceIn(0, 255),
-            (mid.green * 255).toInt().coerceIn(0, 255),
-            (mid.blue * 255).toInt().coerceIn(0, 255)
+        // مطابق حرفيًا للمزج الفعلي في ArcBackground.renderNotifBackground (72% سماء أعلى + 64% أسفل فوق داكن).
+        val blendedTop = com.karrar.amsakiah.ui.theme.blendOver(
+            top, androidx.compose.ui.graphics.Color(0xFF0E1424), 0.72f
         )
-        val primary = ArcBackground.contrastingTextColorArgb(bgArgb)
-        val isLightInk = primary == 0xFFFFFFFF.toInt()
-        val secondary = if (isLightInk) 0xE6F8FAFC.toInt() else 0xCC1F2937.toInt()
-        val accent = if (isLightInk) 0xFFFFD700.toInt() else 0xFF6B4700.toInt()
-        return Triple(primary, secondary, accent)
+        val blendedBottom = com.karrar.amsakiah.ui.theme.blendOver(
+            bottom, androidx.compose.ui.graphics.Color(0xFF090D18), 0.64f
+        )
+        val mid = androidx.compose.ui.graphics.lerp(blendedTop, blendedBottom, 0.5f)
+        val palette = com.karrar.amsakiah.ui.theme.resolveSkyInk(mid)
+        val toArgb: (androidx.compose.ui.graphics.Color) -> Int = { c ->
+            android.graphics.Color.argb(
+                (c.alpha * 255).toInt().coerceIn(0, 255),
+                (c.red * 255).toInt().coerceIn(0, 255),
+                (c.green * 255).toInt().coerceIn(0, 255),
+                (c.blue * 255).toInt().coerceIn(0, 255)
+            )
+        }
+        return Triple(toArgb(palette.primary), toArgb(palette.secondary), toArgb(palette.accent))
     }
 
     private fun liveViews(

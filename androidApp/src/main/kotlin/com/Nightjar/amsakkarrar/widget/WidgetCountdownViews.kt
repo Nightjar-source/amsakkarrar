@@ -103,8 +103,21 @@ private fun applyPrayerCells(
     ink: WidgetInk.Palette
 ) {
     val cells = prayerCells(snapshot)
-    val normalCell = if (compact) R.drawable.widget_prayer_cell_compact else R.drawable.widget_prayer_cell
-    val activeCell = if (compact) R.drawable.widget_prayer_cell_active_compact else R.drawable.widget_prayer_cell_active
+    // خلايا الصلوات في الجزء السفلي من الودجت — حبر منطقته السفلية حسب تدرّج السماء الفعلي.
+    val zone = ink.bottom
+    val lightSurface = zone.isDarkInk
+    val normalCell = when {
+        compact && lightSurface -> R.drawable.widget_prayer_cell_compact_light
+        compact -> R.drawable.widget_prayer_cell_compact
+        lightSurface -> R.drawable.widget_prayer_cell_light
+        else -> R.drawable.widget_prayer_cell
+    }
+    val activeCell = when {
+        compact && lightSurface -> R.drawable.widget_prayer_cell_active_compact_light
+        compact -> R.drawable.widget_prayer_cell_active_compact
+        lightSurface -> R.drawable.widget_prayer_cell_active_light
+        else -> R.drawable.widget_prayer_cell_active
+    }
 
     for (i in 0 until 6) {
         val cell = cells.getOrNull(i)
@@ -114,7 +127,7 @@ private fun applyPrayerCells(
         }
         views.setViewVisibility(PRAYER_CELL_IDS[i], android.view.View.VISIBLE)
         views.setImageViewResource(PRAYER_ICON_IDS[i], widgetPrayerIconRes(cell.id))
-        val iconTint = if (cell.active) ink.accent else ink.muted
+        val iconTint = if (cell.active) zone.accent else zone.muted
         views.setInt(PRAYER_ICON_IDS[i], "setColorFilter", iconTint)
         views.setTextViewText(PRAYER_LABEL_IDS[i], cell.label)
         views.setTextViewText(PRAYER_TIME_IDS[i], cell.time)
@@ -124,7 +137,7 @@ private fun applyPrayerCells(
         } else {
             views.setViewVisibility(PRAYER_PERIOD_IDS[i], android.view.View.VISIBLE)
             views.setTextViewText(PRAYER_PERIOD_IDS[i], cell.period)
-            views.setTextColor(PRAYER_PERIOD_IDS[i], if (cell.active) ink.accent else ink.muted)
+            views.setTextColor(PRAYER_PERIOD_IDS[i], if (cell.active) zone.accent else zone.muted)
         }
 
         views.setInt(
@@ -132,8 +145,42 @@ private fun applyPrayerCells(
             "setBackgroundResource",
             if (cell.active) activeCell else normalCell
         )
-        views.setTextColor(PRAYER_LABEL_IDS[i], if (cell.active) ink.accent else ink.secondary)
-        views.setTextColor(PRAYER_TIME_IDS[i], if (cell.active) ink.accent else ink.primary)
+        views.setTextColor(PRAYER_LABEL_IDS[i], if (cell.active) zone.accent else zone.secondary)
+        views.setTextColor(PRAYER_TIME_IDS[i], if (cell.active) zone.accent else zone.primary)
+    }
+}
+
+/**
+ * يرسم أيقونتي الشمس والقمر بجانب اسم الشهر بنفس رسم القوس السماوي
+ * ([ArcBackground.sunGlyphBitmap] / [ArcBackground.moonGlyphBitmap]) وبنفس
+ * الطور الفلكي الحقيقي الموجود في اللقطة — لا إيموجي ولا شكل تقريبي.
+ */
+private fun applySunMoonGlyphs(
+    context: Context,
+    views: RemoteViews,
+    snapshot: PrayerSnapshot,
+    sunSizeDp: Float,
+    moonSizeDp: Float = sunSizeDp
+) {
+    val density = context.resources.displayMetrics.density
+    val sunPx = (sunSizeDp * density).toInt().coerceAtLeast(12)
+    val moonPx = (moonSizeDp * density).toInt().coerceAtLeast(12)
+    val south = snapshot.settings.latitude < 0.0
+    val sun = runCatching { ArcBackground.sunGlyphBitmap(sunPx) }.getOrNull()
+    val moon = runCatching {
+        ArcBackground.moonGlyphBitmap(snapshot.moonPhase, moonPx, southernHemisphere = south)
+    }.getOrNull()
+    if (sun != null) {
+        views.setImageViewBitmap(R.id.widget_kashida_sun, sun)
+        views.setViewVisibility(R.id.widget_kashida_sun, android.view.View.VISIBLE)
+    } else {
+        views.setViewVisibility(R.id.widget_kashida_sun, android.view.View.GONE)
+    }
+    if (moon != null) {
+        views.setImageViewBitmap(R.id.widget_kashida_moon, moon)
+        views.setViewVisibility(R.id.widget_kashida_moon, android.view.View.VISIBLE)
+    } else {
+        views.setViewVisibility(R.id.widget_kashida_moon, android.view.View.GONE)
     }
 }
 
@@ -157,10 +204,26 @@ fun countdownRemoteViews(
 ): RemoteViews {
     val layout = if (compact) R.layout.widget_chrono_compact else R.layout.widget_chrono_large
     val views = RemoteViews(context.packageName, layout)
+    val midInk = ink.mid
+    val bottomInk = ink.bottom
 
     views.setTextViewText(R.id.widget_chrono_label, "باقي على ${snapshot.nextLabel}")
-    views.setTextColor(R.id.widget_chrono_label, if (compact) ink.secondary else ink.accent)
-    views.setTextColor(R.id.widget_chrono, ink.accent)
+    views.setTextColor(R.id.widget_chrono_label, if (compact) midInk.secondary else midInk.accent)
+    views.setTextColor(R.id.widget_chrono, midInk.accent)
+    if (compact) {
+        // حبة العدّاد المصغّر: زجاج داكن أو فاتح وفق تباين الخلفية الفعلي.
+        views.setInt(
+            R.id.widget_chrono,
+            "setBackgroundResource",
+            if (midInk.isDarkInk) R.drawable.widget_chrono_pill_light else R.drawable.widget_chrono_pill
+        )
+    } else {
+        views.setInt(
+            R.id.widget_chrono_label,
+            "setBackgroundResource",
+            if (midInk.isDarkInk) R.drawable.widget_label_pill_light else R.drawable.widget_label_pill
+        )
+    }
 
     // مزامنة لحظية بالمللي ثانية بين العدّاد وشريط التقدم وقت الرسم نفسه (صفر انحراف).
     val nowWallMs = System.currentTimeMillis()
@@ -185,7 +248,11 @@ fun countdownRemoteViews(
 
     if (!compact) {
         views.setTextViewText(R.id.widget_chrono_target, "موعد ${snapshot.nextTime} • ${snapshot.city}")
-        views.setTextColor(R.id.widget_chrono_target, ink.muted)
+        views.setTextColor(R.id.widget_chrono_target, bottomInk.muted)
+        // وحدات العدّاد الثلاث بنفس حبر منطقة الشريط السفلية (تباين WCAG).
+        views.setTextColor(R.id.widget_chrono_unit_hour, bottomInk.secondary)
+        views.setTextColor(R.id.widget_chrono_unit_min, bottomInk.secondary)
+        views.setTextColor(R.id.widget_chrono_unit_sec, bottomInk.secondary)
         // شريط تقدم مرسوم كصورة (تدرج المرجع + رأس مستدير) — متزامن تمامًا مع الوقت المتبقي.
         val liveProgress = if (snapshot.periodStartEpochMs > 0L && snapshot.nextTargetEpochMs > snapshot.periodStartEpochMs) {
             ((nowWallMs - snapshot.periodStartEpochMs).toDouble() /
@@ -198,8 +265,8 @@ fun countdownRemoteViews(
         // طرفا الشريط (widgetsnotifications.html: منتصف الليل ← الإمساك).
         views.setTextViewText(R.id.widget_progress_start, snapshot.periodStartLabel)
         views.setTextViewText(R.id.widget_progress_end, snapshot.periodEndLabel)
-        views.setTextColor(R.id.widget_progress_start, ink.muted)
-        views.setTextColor(R.id.widget_progress_end, ink.muted)
+        views.setTextColor(R.id.widget_progress_start, bottomInk.muted)
+        views.setTextColor(R.id.widget_progress_end, bottomInk.muted)
     }
 
     return views
@@ -220,14 +287,23 @@ fun todayHeroRemoteViews(
 ): RemoteViews {
     val layout = if (compact) R.layout.widget_today_hero_compact else R.layout.widget_today_hero
     val views = RemoteViews(context.packageName, layout)
+    val topInk = ink.top
+    val midInk = ink.mid
+    val bottomInk = ink.bottom
+    // شمس + قمر بجانب اسم الشهر بنفس رسم القوس وطور القمر الفلكي الحقيقي.
+    applySunMoonGlyphs(
+        context, views, snapshot,
+        sunSizeDp = if (compact) 17f else 23f,
+        moonSizeDp = if (compact) 16f else 22f
+    )
     val (pre, post) = com.karrar.amsakiah.ui.theme.SkyTheme.getKashidaMonthParts(snapshot.hijriMonth)
     views.setTextViewText(R.id.widget_kashida_pre, pre)
     views.setTextViewText(R.id.widget_kashida_day, snapshot.hijriDay.toString())
     views.setTextViewText(R.id.widget_kashida_post, post)
-    // ألوان الكشيدة متباينة حسب الخلفية: الأطراف بلون الحبر الأساسي ورقم اليوم باللون المميز.
-    views.setTextColor(R.id.widget_kashida_pre, ink.primary)
-    views.setTextColor(R.id.widget_kashida_day, ink.accent)
-    views.setTextColor(R.id.widget_kashida_post, ink.primary)
+    // ألوان الكشيدة متباينة حسب أعلى الخلفية: أطراف الشهر بالحبر الأساسي ورقم اليوم باللون المميز.
+    views.setTextColor(R.id.widget_kashida_pre, topInk.primary)
+    views.setTextColor(R.id.widget_kashida_day, topInk.accent)
+    views.setTextColor(R.id.widget_kashida_post, topInk.primary)
     // تصغير ديناميكي يمنع تداخل رقم اليوم مع الكشيدة عند المساحات الصغيرة.
     val wingSp = if (compact) 18f else 24f
     val daySp = if (compact) 14f else 18f
@@ -235,7 +311,7 @@ fun todayHeroRemoteViews(
     views.setTextViewTextSize(R.id.widget_kashida_day, android.util.TypedValue.COMPLEX_UNIT_SP, daySp)
     views.setTextViewTextSize(R.id.widget_kashida_post, android.util.TypedValue.COMPLEX_UNIT_SP, wingSp)
     views.setTextViewText(R.id.widget_hero_date, "${snapshot.gregorianText} • ${snapshot.city}، ${snapshot.settings.countryName}")
-    views.setTextColor(R.id.widget_hero_date, ink.secondary)
+    views.setTextColor(R.id.widget_hero_date, topInk.secondary)
     if (snapshot.weatherText.isNotBlank()) {
         // نفس قاعدة شاشة «اليوم» تمامًا: الشروق ثم المغرب (وليس الغروب) لتمييز النهار/الليل.
         val sunrise = snapshot.skyTimes["sunrise"] ?: snapshot.sunriseHour
@@ -271,11 +347,16 @@ fun todayHeroRemoteViews(
         views.setViewVisibility(R.id.widget_hero_weather_row, android.view.View.GONE)
     }
     views.setTextViewText(R.id.widget_hero_label, "باقي على ${snapshot.nextLabel}")
-    views.setTextColor(R.id.widget_hero_label, ink.accent)
-    views.setTextColor(R.id.widget_hero_chrono, ink.primary)
-    views.setTextColor(R.id.widget_hero_weather, ink.secondary)
-    views.setTextColor(R.id.widget_hero_progress_start, ink.muted)
-    views.setTextColor(R.id.widget_hero_progress_end, ink.muted)
+    views.setTextColor(R.id.widget_hero_label, midInk.accent)
+    views.setInt(
+        R.id.widget_hero_label,
+        "setBackgroundResource",
+        if (midInk.isDarkInk) R.drawable.widget_label_pill_light else R.drawable.widget_label_pill
+    )
+    views.setTextColor(R.id.widget_hero_chrono, midInk.primary)
+    views.setTextColor(R.id.widget_hero_weather, topInk.secondary)
+    views.setTextColor(R.id.widget_hero_progress_start, bottomInk.muted)
+    views.setTextColor(R.id.widget_hero_progress_end, bottomInk.muted)
 
     val nowWallMs = System.currentTimeMillis()
     val remainingMillis = if (snapshot.nextTargetEpochMs > nowWallMs) {
@@ -324,10 +405,12 @@ fun clockRemoteViews(
     ink: WidgetInk.Palette = WidgetInk.forWidget(context, snapshot = snapshot)
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_clock)
-    views.setTextColor(R.id.widget_clock_time, ink.primary)
-    views.setTextColor(R.id.widget_clock_day, ink.accent)
-    views.setTextColor(R.id.widget_clock_date, ink.muted)
-    views.setTextColor(R.id.widget_clock_city, ink.muted)
+    val topInk = ink.top
+    val midInk = ink.mid
+    views.setTextColor(R.id.widget_clock_time, topInk.primary)
+    views.setTextColor(R.id.widget_clock_day, topInk.accent)
+    views.setTextColor(R.id.widget_clock_date, midInk.muted)
+    views.setTextColor(R.id.widget_clock_city, midInk.muted)
     val parts = snapshot.gregorianText.split(" ")
     val dayName = parts.firstOrNull().orEmpty()
     views.setTextViewText(R.id.widget_clock_day, dayName)
@@ -355,6 +438,8 @@ fun kashidaRemoteViews(
     ink: WidgetInk.Palette = WidgetInk.forWidget(context, snapshot = snapshot)
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_kashida)
+    val zone = ink.top
+    applySunMoonGlyphs(context, views, snapshot, sunSizeDp = 21f, moonSizeDp = 20f)
     val (pre, post) = com.karrar.amsakiah.ui.theme.SkyTheme.getKashidaMonthParts(snapshot.hijriMonth)
     views.setTextViewText(R.id.widget_kashida_pre, pre)
     views.setTextViewText(R.id.widget_kashida_day, snapshot.hijriDay.toString())
@@ -365,8 +450,8 @@ fun kashidaRemoteViews(
     views.setTextViewTextSize(R.id.widget_kashida_day, android.util.TypedValue.COMPLEX_UNIT_SP, daySize)
     views.setTextViewTextSize(R.id.widget_kashida_post, android.util.TypedValue.COMPLEX_UNIT_SP, wingSize)
     // ألوان متباينة حسب الخلفية الفعلية (WCAG/M3).
-    val wingColor = ink.primary
-    val dayColor = ink.accent
+    val wingColor = zone.primary
+    val dayColor = zone.accent
     views.setTextColor(R.id.widget_kashida_pre, wingColor)
     views.setTextColor(R.id.widget_kashida_day, dayColor)
     views.setTextColor(R.id.widget_kashida_post, wingColor)

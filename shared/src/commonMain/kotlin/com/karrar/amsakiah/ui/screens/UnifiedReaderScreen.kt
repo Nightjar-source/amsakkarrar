@@ -2,7 +2,6 @@
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -104,6 +103,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import com.karrar.amsakiah.core.jinan.JinanContentTexts
+import com.karrar.amsakiah.ui.hero.rememberReaderTitleHeroModifier
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararFonts
 import com.karrar.amsakiah.ui.theme.LocalKararPalette
@@ -120,7 +120,6 @@ import com.karrar.amsakiah.ui.theme.LocalKararPalette
  * - النص بخط «أميري» بمحاذاة **Justify** (توزيع الكلمات بالتساوي من اليمين إلى اليسار) — مظهر كتب وصحف منتظم.
  * - «قراءة بلا واجهة» تخفي كل شيء ما عدا نقطة استرجاع في الأسفل.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun UnifiedReaderScreen(
     contentId: Int,
@@ -137,7 +136,9 @@ fun UnifiedReaderScreen(
     /** عبارة أو كلمة للانتقال مباشرة إليها (مثل يوم معين في أعمال الشهر أو صلاة ليلة معينة). */
     initialQuery: String? = null,
     /** صفحة مصحف المدينة (1..604) للانتقال المباشر إليها عند فتح سورة من فهرس البحث برقم الصفحة. */
-    initialMushafPage: Int? = null
+    initialMushafPage: Int? = null,
+    /** هوية عنصر العنوان المشترك (Shared-Transition) مع بطاقة/صف الفتح؛ تُشتق من contentId افتراضيًا. */
+    heroKey: String = "content-$contentId"
 ) {
     PlatformBackHandler(enabled = true) { onBack() }
 
@@ -378,9 +379,7 @@ fun UnifiedReaderScreen(
                         )
                     }
             ) {
-                // نستخدم نطاق SharedTransitionLayout الموحّد من الشل بدل إنشاء نطاق ثانٍ متداخل
-                // (يُبقي انتقالات Hero متجانسة ويتفادى تكدّس الطبقات على wasm).
-                val appSharedScope = com.karrar.amsakiah.ui.hero.LocalAppSharedTransitionScope.current
+                // تبديل تخطيط القراءة (كتاب ↔ تمرير) داخل النطاق المشترك نفسه من الشل.
                 AnimatedContent(
                     targetState = readingLayoutMode to showTwoPages,
                     transitionSpec = {
@@ -390,21 +389,7 @@ fun UnifiedReaderScreen(
                     modifier = Modifier.fillMaxSize(),
                     label = "reader-layout-mode"
                 ) { (mode, twoPages) ->
-                val layoutAnimScope = this
-                Box(
-                    modifier = if (appSharedScope != null) {
-                        with(appSharedScope) {
-                            Modifier
-                                .fillMaxSize()
-                                .sharedElement(
-                                    rememberSharedContentState("reader-surface"),
-                                    layoutAnimScope
-                                )
-                        }
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 if (mode == 1) {
                     // وضع التمرير العمودي المستمر (LazyColumn) — تمرير Edge-to-Edge بلا قص عند الحواف
                     // بلا أرقام صفحات في الوضع العمودي (الأرقام للمصحف في وضع الكتاب فقط).
@@ -714,6 +699,7 @@ fun UnifiedReaderScreen(
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 2.dp)
+                            .then(rememberReaderTitleHeroModifier(heroKey))
                     )
                     if (onToggleFavorite != null) {
                         RoundIcon(
@@ -1304,10 +1290,10 @@ private object ReaderPageCache {
     private val entries = LinkedHashMap<ReaderCacheKey, List<PreparedReaderPage>>()
 
     fun get(key: ReaderCacheKey): List<PreparedReaderPage>? =
-        com.karrar.amsakiah.ui.components.platformSync(lock) { entries[key] }
+        com.karrar.amsakiah.core.platform.platformSync(lock) { entries[key] }
 
     fun put(key: ReaderCacheKey, value: List<PreparedReaderPage>) {
-        com.karrar.amsakiah.ui.components.platformSync(lock) {
+        com.karrar.amsakiah.core.platform.platformSync(lock) {
             if (entries.size >= 8) {
                 entries.keys.firstOrNull()?.let { entries.remove(it) }
             }

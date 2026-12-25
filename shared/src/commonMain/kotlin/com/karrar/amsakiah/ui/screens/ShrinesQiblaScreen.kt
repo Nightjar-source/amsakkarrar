@@ -41,7 +41,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -50,7 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.astronomy.SkyBodyCalculator
-import com.karrar.amsakiah.core.astronomy.moonDetailsByHijriDay
+import com.karrar.amsakiah.core.astronomy.moonDetailsAt
 import com.karrar.amsakiah.core.data.HolySite
 import com.karrar.amsakiah.core.data.HolySites
 import com.karrar.amsakiah.core.data.SiteKind
@@ -74,6 +73,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
@@ -138,6 +138,9 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
             epochMillis, settings.latitude, settings.longitude
         )
     }
+    // طور القمر الفلكي الحقيقي الموحّد (نفس القيمة للبوصلة والبطاقة والودجت في اللحظة نفسها)
+    val moonDetails = remember(epochMillis / 60_000L) { moonDetailsAt(epochMillis) }
+    val southernHemisphere = settings.latitude < 0.0
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -228,7 +231,8 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
                         userLat = settings.latitude,
                         userLon = settings.longitude,
                         selected = selected,
-                        hijriDay = todayHijri.day,
+                        moonPhase = moonDetails.phase,
+                        southernHemisphere = southernHemisphere,
                         sunPos = sunPos,
                         moonPos = moonPos,
                         modifier = Modifier.size(292.dp)
@@ -308,10 +312,9 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
             val settings = state.settings
             val today = remember(settings.hijriOffset, date) { date }
             val hijri = remember(today, settings.hijriOffset) { PrayerCalculator.hijriFor(settings, today) }
-            val moon = remember(hijri.day) { moonDetailsByHijriDay(hijri.day) }
-            val moonAgeDays = remember(hijri.day) {
-                val age = ((hijri.day - 0.5).coerceAtLeast(0.5) * 10).toInt() / 10.0
-                age.toString()
+            val moon = moonDetails
+            val moonAgeDays = remember(moon.ageDays) {
+                ((moon.ageDays * 10.0).roundToInt() / 10.0).toString()
             }
             val dayStartMs = remember(today, zone) {
                 LocalDateTime(today.year, today.monthNumber, today.dayOfMonth, 0, 0)
@@ -358,8 +361,9 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
                                 }
                             }
                             MoonPhaseIcon(
-                                hijriDay = hijri.day,
-                                modifier = Modifier.size(80.dp)
+                                phase = moon.phase,
+                                modifier = Modifier.size(80.dp),
+                                southernHemisphere = southernHemisphere
                             )
                         }
                         Spacer(Modifier.width(14.dp))
@@ -487,12 +491,16 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
                             label = "وقت شروق القمر",
                             timeText = formatMoonHour(moonRiseSet.moonriseHour),
                             rising = true,
+                            moonPhase = moon.phase,
+                            southernHemisphere = southernHemisphere,
                             modifier = Modifier.weight(1f)
                         )
                         MoonHorizonTimeChip(
                             label = "وقت غروب القمر",
                             timeText = formatMoonHour(moonRiseSet.moonsetHour),
                             rising = false,
+                            moonPhase = moon.phase,
+                            southernHemisphere = southernHemisphere,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -592,7 +600,8 @@ private fun CompassRose(
     userLat: Double,
     userLon: Double,
     selected: HolySite,
-    hijriDay: Int,
+    moonPhase: Double,
+    southernHemisphere: Boolean,
     sunPos: com.karrar.amsakiah.core.astronomy.SkyBodyPosition,
     moonPos: com.karrar.amsakiah.core.astronomy.SkyBodyPosition,
     modifier: Modifier = Modifier
@@ -719,8 +728,9 @@ private fun CompassRose(
                 drawRealisticMoon(
                     center = moonCenter,
                     radius = 8.dp.toPx(),
-                    hijriDay = hijriDay,
-                    showHalo = true
+                    phase = moonPhase,
+                    showHalo = true,
+                    southernHemisphere = southernHemisphere
                 )
             }
 
@@ -764,6 +774,8 @@ private fun MoonHorizonTimeChip(
     label: String,
     timeText: String,
     rising: Boolean,
+    moonPhase: Double,
+    southernHemisphere: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -791,37 +803,18 @@ private fun MoonHorizonTimeChip(
                 cap = StrokeCap.Round
             )
 
-            // هالة القمر خلف الهلال
+            // هالة القمر خلف القمر — يُرسم بطوره الفلكي الحقيقي الموحّد (نفس القوس والودجت)
             val moonCenterY = if (rising) h * 0.40f else h * 0.56f
             val moonCenter = Offset(w * 0.50f, moonCenterY)
             val moonR = w * 0.24f
             drawCircle(color = glow, radius = moonR * 1.45f, center = moonCenter)
-
-            // هلال نقي عبر طرح دائرة داخلية من الخارجية
-            val outer = Path().apply {
-                addOval(
-                    androidx.compose.ui.geometry.Rect(
-                        moonCenter.x - moonR,
-                        moonCenter.y - moonR,
-                        moonCenter.x + moonR,
-                        moonCenter.y + moonR
-                    )
-                )
-            }
-            val inner = Path().apply {
-                val shiftX = if (rising) moonR * 0.44f else -moonR * 0.44f
-                val shiftY = if (rising) -moonR * 0.16f else moonR * 0.10f
-                addOval(
-                    androidx.compose.ui.geometry.Rect(
-                        moonCenter.x + shiftX - moonR * 0.86f,
-                        moonCenter.y + shiftY - moonR * 0.86f,
-                        moonCenter.x + shiftX + moonR * 0.86f,
-                        moonCenter.y + shiftY + moonR * 0.86f
-                    )
-                )
-            }
-            val crescent = Path().apply { op(outer, inner, PathOperation.Difference) }
-            drawPath(path = crescent, color = accent)
+            drawRealisticMoon(
+                center = moonCenter,
+                radius = moonR,
+                phase = moonPhase,
+                showHalo = false,
+                southernHemisphere = southernHemisphere
+            )
 
             // سهم صغير يدل على الاتجاه (صعود للشروق / هبوط نحو الأفق للغروب)
             val arrowColor = if (rising) Color(0xFF93C5FD) else Color(0xFFFBBF24)

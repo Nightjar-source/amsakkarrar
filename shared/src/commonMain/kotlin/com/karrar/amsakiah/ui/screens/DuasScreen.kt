@@ -1,7 +1,6 @@
 package com.karrar.amsakiah.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
@@ -29,22 +27,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +60,8 @@ import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
 import com.karrar.amsakiah.ui.components.SectionTitle
+import com.karrar.amsakiah.ui.hero.LocalHeroAnimatedContentScope
+import com.karrar.amsakiah.ui.hero.rememberReaderTitleHeroModifier
 import com.karrar.amsakiah.ui.motion.effectsSpec
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.motion.spatialSpec
@@ -132,6 +129,8 @@ fun DuasScreen(
             },
             label = "dua-navigation"
         ) { item ->
+            // نطاق AnimatedContent الداخلي هو مرجع العنصر المشترك لعنوان بطاقة الدعاء ← عنوان القارئ.
+            CompositionLocalProvider(LocalHeroAnimatedContentScope provides this) {
             if (item == null) {
                 DuaList(
                     contentPadding = contentPadding,
@@ -150,6 +149,7 @@ fun DuasScreen(
                     onBack = { selectedId = null },
                     onTitleChange = { /* يُمرَّر للشل تلقائيًا عبر LaunchedEffect */ },
                     bodyText = item.arabicText.takeIf { it.isNotBlank() },
+                    heroKey = "dua-${item.id}",
                     playerSlot = if (item.hasAudio) {
                         {
                             Box(
@@ -172,6 +172,7 @@ fun DuasScreen(
                         null
                     }
                 )
+            }
             }
         }
     }
@@ -360,7 +361,8 @@ private fun DuaCard(
             lineHeight = 15.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = rememberReaderTitleHeroModifier("dua-${item.id}")
         )
         Spacer(Modifier.height(2.dp))
         Text(

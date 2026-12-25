@@ -83,6 +83,13 @@ data class PrayerSnapshot(
     val skyTimes: Map<String, Double> = emptyMap(),
     /** المدة المتبقية بدقة الملي ثانية (متزامنة مع نهاية الفترة بالضبط). */
     val remainingMillis: Long = remainingSeconds * 1000L,
+    /** طور القمر الفلكي الحقيقي لحظة بناء اللقطة (0..1) — مصدر واحد للودجت والإشعارات. */
+    val moonPhase: Double = 0.0,
+    val moonIllumination: Int = 0,
+    val moonAgeDays: Double = 0.0,
+    val moonPhaseName: String = "",
+    val moonIsWaxing: Boolean = true,
+    val moonPhaseSymbol: String = "",
     /** طوابع الزمن المطلقة (UTC ms) لبداية الفترة الحالية ونهايتها — لمنع أي انحراف بين العدّاد وشريط التقدم. */
     val periodStartEpochMs: Long = 0L,
     val nextTargetEpochMs: Long = 0L
@@ -179,6 +186,11 @@ object PrayerSnapshotLoader {
         val nextTime = PrayerSchedule.timeText(nextOcc.epochMs, zone)
         val afterTime = PrayerSchedule.timeText(afterOcc.epochMs, zone)
 
+        // طور القمر الفلكي الحقيقي (خطا طول الشمس والقمر) — لا تقدير من اليوم الهجري
+        val moonDetails = runCatching {
+            com.karrar.amsakiah.core.astronomy.MoonPhase.detailsAt(nowMs)
+        }.getOrNull()
+
         return PrayerSnapshot(
             settings = settings,
             city = settings.cityName,
@@ -217,6 +229,14 @@ object PrayerSnapshotLoader {
             sunsetHour = times["sunset"] ?: maghrib,
             skyTimes = times,
             remainingMillis = remainingMillis,
+            moonPhase = moonDetails?.phase ?: 0.5,
+            moonIllumination = moonDetails?.illumination ?: 100,
+            moonAgeDays = moonDetails?.ageDays ?: 14.7,
+            moonPhaseName = moonDetails?.phaseName ?: "بدر التمام",
+            moonIsWaxing = moonDetails?.isWaxing ?: false,
+            moonPhaseSymbol = moonDetails?.let {
+                com.karrar.amsakiah.core.astronomy.moonPhaseSymbol(it.phase)
+            } ?: "🌕",
             periodStartEpochMs = previousOcc.epochMs,
             nextTargetEpochMs = nextOcc.epochMs
         )

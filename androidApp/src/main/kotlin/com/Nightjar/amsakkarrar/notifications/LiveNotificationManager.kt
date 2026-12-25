@@ -2,6 +2,7 @@ package com.Nightjar.amsakkarrar.notifications
 
 import android.app.NotificationManager
 import android.content.Context
+import com.karrar.amsakiah.core.AndroidAppContext
 import com.karrar.amsakiah.core.settings.AppDataStore
 
 /**
@@ -39,6 +40,9 @@ object LiveNotificationManager {
         fromLeadAlarm: Boolean = false
     ) {
         val appContext = context.applicationContext
+        // تهيئة سياق التطبيق في أي عملية خلفية جديدة (WorkManager/مستقبل بث)
+        // قبل قراءة الإعدادات أو حالة الإخفاء المخزّنة.
+        AndroidAppContext.init(appContext)
         // القنوات قد لا تكون موجودة إذا نُودي من مستقبل/ودجت قبل أول فتح للتطبيق.
         NotificationChannels.createAll(appContext)
 
@@ -52,6 +56,7 @@ object LiveNotificationManager {
         }
 
         val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        AppDataStore.initialize(appContext)
         val settings = SettingsLoader.load(appContext)
 
         if (!settings.liveNotification && !force) {
@@ -128,6 +133,8 @@ object LiveNotificationManager {
     /** إخفاء الإشعار نهائيًا (عند إيقاف الخيار من الإعدادات). */
     fun cancel(context: Context) {
         val appContext = context.applicationContext
+        AndroidAppContext.init(appContext)
+        AppDataStore.initialize(appContext)
         lastSignature = null
         AppDataStore.writeDismissedUntil(0L)
         cancelInternal(appContext)
@@ -139,6 +146,11 @@ object LiveNotificationManager {
      */
     fun onUserDismissed(context: Context) {
         val appContext = context.applicationContext
+        AndroidAppContext.init(appContext)
+        AppDataStore.initialize(appContext)
+        // منع أي إعادة نشر منبثقة من تحديث جارٍ بعد أن سحب المستخدم الإشعار.
+        lastSignature = null
+        cancelInternal(appContext)
         val now = System.currentTimeMillis()
         val until = runCatching {
             val snap = PrayerSnapshotLoader.load(appContext)

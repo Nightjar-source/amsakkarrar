@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.components.GlassCard
+import com.karrar.amsakiah.ui.hero.LocalHeroAnimatedContentScope
+import com.karrar.amsakiah.ui.hero.rememberReaderTitleHeroModifier
 import com.karrar.amsakiah.ui.navigation.LocalSearchQuery
 import com.karrar.amsakiah.ui.motion.effectsSpec
 import com.karrar.amsakiah.ui.motion.pressScale
@@ -107,18 +110,21 @@ fun QuranScreen(
             },
             label = "quran-reader-transform"
         ) { surah ->
-            when (surah) {
-                null -> QuranIndex(
-                    contentPadding = contentPadding,
-                    onOpen = { openedMushafPage = null; openedNumber = it.number },
-                    onOpenAtPage = { target, page -> openedMushafPage = page; openedNumber = target.number }
-                )
-                else -> QuranReader(
-                    state = state,
-                    surah = surah,
-                    initialMushafPage = openedMushafPage,
-                    onClose = { openedNumber = null; openedMushafPage = null }
-                )
+            // نطاق AnimatedContent الداخلي هو مرجع العنصر المشترك لعنوان السورة ← عنوان القارئ.
+            CompositionLocalProvider(LocalHeroAnimatedContentScope provides this) {
+                when (surah) {
+                    null -> QuranIndex(
+                        contentPadding = contentPadding,
+                        onOpen = { openedMushafPage = null; openedNumber = it.number },
+                        onOpenAtPage = { target, page -> openedMushafPage = page; openedNumber = target.number }
+                    )
+                    else -> QuranReader(
+                        state = state,
+                        surah = surah,
+                        initialMushafPage = openedMushafPage,
+                        onClose = { openedNumber = null; openedMushafPage = null }
+                    )
+                }
             }
         }
     }
@@ -320,7 +326,8 @@ private fun RowSurah(surah: SurahInfo, onOpen: (SurahInfo) -> Unit) {
                     text = surah.name,
                     color = KararColors.TextPrimary,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = rememberReaderTitleHeroModifier("content-${1000 + surah.number}")
                 )
                 val startPage = com.karrar.amsakiah.core.quran.QuranPages.surahStartPage(surah.number)
                 val endPage = com.karrar.amsakiah.core.quran.QuranPages.surahEndPage(surah.number)

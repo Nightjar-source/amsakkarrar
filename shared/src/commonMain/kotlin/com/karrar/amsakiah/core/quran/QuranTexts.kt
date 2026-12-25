@@ -1,6 +1,6 @@
 package com.karrar.amsakiah.core.quran
 
-import com.karrar.amsakiah.ui.components.platformSync
+import com.karrar.amsakiah.core.platform.platformSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

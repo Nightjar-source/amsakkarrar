@@ -72,6 +72,7 @@ import com.karrar.amsakiah.core.jinan.JinanItem
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.components.SectionTitle
+import com.karrar.amsakiah.ui.hero.rememberReaderTitleHeroModifier
 import com.karrar.amsakiah.ui.theme.KararColors
 
 /**
@@ -217,7 +218,8 @@ fun TasksScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = rememberReaderTitleHeroModifier("content-${item.id}")
                     )
                     Text(
                         if (isQuran) "القرآن الكريم" else "مفاتيح الجنان",

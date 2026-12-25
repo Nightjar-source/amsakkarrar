@@ -18,12 +18,28 @@
     android:paddingTop="6dp"
     android:paddingEnd="6dp">
 
-    <!-- الكشيدة: رمضـ + رقم اليوم + ـان بخط Reem Kufi -->
+    <!-- الكشيدة: شمس + قمر (بنفس رسم وطور القوس) + رمضـ + رقم اليوم + ـان بخط Reem Kufi -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_kashida_sun"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:layout_marginEnd="1dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+
+        <ImageView
+            android:id="@+id/widget_kashida_moon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
 
         <TextView
             android:id="@+id/widget_kashida_pre"
@@ -147,11 +163,7 @@
         android:layout_marginTop="6dp"
         android:layout_marginBottom="4dp"
         android:includeFontPadding="false"
-        android:shadowColor="#66FFD700"
-        android:shadowDx="0"
-        android:shadowDy="0"
-        android:shadowRadius="8"
-        android:textColor="#FFFFD700"
+        android:textColor="#FFFFFFFF"
         android:textSize="32sp"
         android:textStyle="bold" />
 

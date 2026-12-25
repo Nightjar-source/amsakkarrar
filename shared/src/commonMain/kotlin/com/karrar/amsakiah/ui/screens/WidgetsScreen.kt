@@ -53,7 +53,9 @@ import com.karrar.amsakiah.ui.adaptive.ScreenHorizontalMargin
 import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
+import com.karrar.amsakiah.ui.components.MoonPhaseIcon
 import com.karrar.amsakiah.ui.components.SectionTitle
+import com.karrar.amsakiah.ui.components.SunGlyph
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.SkyTheme
 import kotlin.time.Clock
@@ -142,6 +144,11 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
     val nowLdt = remember(nowMs, zone) { state.now.toLocalDateTime(zone) }
     val date = nowLdt.date
     val hijri = remember(settings, date) { PrayerCalculator.hijriFor(settings, date) }
+    // طور القمر الفلكي الحقيقي للعرض في معاينة الكشيدة (نفس القوس والودجت)
+    val moonPhase = remember(nowMs / 60_000L) {
+        com.karrar.amsakiah.core.astronomy.moonDetailsAt(nowMs).phase
+    }
+    val southernHemisphere = settings.latitude < 0.0
     val times = remember(settings, date) {
         PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
     }
@@ -297,7 +304,9 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
                             nextLabel = nextLabel,
                             countdown = countdown,
                             entries = entries,
-                            progress = progress
+                            progress = progress,
+                            moonPhase = moonPhase,
+                            southernHemisphere = southernHemisphere
                         )
                         WidgetPinBridge.TIMES -> TimesPreview(
                             city = settings.cityName,
@@ -312,14 +321,18 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
                             nextLabel = nextLabel,
                             nextTime = nextTime,
                             countdown = countdown,
-                            progress = progress
+                            progress = progress,
+                            moonPhase = moonPhase,
+                            southernHemisphere = southernHemisphere
                         )
                         WidgetPinBridge.HIJRI -> HijriPreview(
                             hijriDay = hijri.day,
                             hijriMonth = hijri.monthName,
                             hijriYear = hijri.year,
                             gregorian = PrayerCalculator.formattedGregorian(date),
-                            city = settings.cityName
+                            city = settings.cityName,
+                            moonPhase = moonPhase,
+                            southernHemisphere = southernHemisphere
                         )
                         WidgetPinBridge.CLOCK -> ClockPreview(
                             clock = "${nowLdt.hour.toString().padStart(2, '0')}:${nowLdt.minute.toString().padStart(2, '0')}",
@@ -556,8 +569,23 @@ private fun WidgetPreviewFrame(
 }
 
 @Composable
-private fun PreviewKashida(day: Int, month: String, fontSize: Int = 20) {
+private fun PreviewKashida(
+    day: Int,
+    month: String,
+    fontSize: Int = 20,
+    moonPhase: Double = 0.25,
+    southernHemisphere: Boolean = false
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        // نفس زوج الشمس والقمر في القوس والودجت الرئيسي (بنفس الطور الفلكي)
+        SunGlyph(modifier = Modifier.size((fontSize + 5).dp))
+        Spacer(Modifier.width(3.dp))
+        MoonPhaseIcon(
+            phase = moonPhase,
+            modifier = Modifier.size((fontSize + 4).dp),
+            southernHemisphere = southernHemisphere
+        )
+        Spacer(Modifier.width(4.dp))
         Text(month, color = KararColors.Gold, fontSize = (fontSize + 1).sp, fontWeight = FontWeight.Bold)
         Text(" $day ", color = Color.White, fontSize = fontSize.sp, fontWeight = FontWeight.Bold)
     }
@@ -571,9 +599,11 @@ private fun TodayPreview(
     nextLabel: String,
     countdown: Triple<String, String, String>,
     entries: List<Triple<String, String, String>>,
-    progress: Float
+    progress: Float,
+    moonPhase: Double,
+    southernHemisphere: Boolean
 ) {
-    PreviewKashida(hijriDay, hijriMonth, 24)
+    PreviewKashida(hijriDay, hijriMonth, 24, moonPhase, southernHemisphere)
     Text(gregorian, color = KararColors.TextMuted, fontSize = 8.sp)
     Spacer(Modifier.height(4.dp))
     Box(
@@ -623,9 +653,11 @@ private fun CountdownPreview(
     nextLabel: String,
     nextTime: Double,
     countdown: Triple<String, String, String>,
-    progress: Float
+    progress: Float,
+    moonPhase: Double,
+    southernHemisphere: Boolean
 ) {
-    PreviewKashida(hijriDay, hijriMonth, 18)
+    PreviewKashida(hijriDay, hijriMonth, 18, moonPhase, southernHemisphere)
     Text("باقي على $nextLabel", color = KararColors.TextSecondary, fontSize = 9.sp)
     Text(
         "${countdown.first}:${countdown.second}:${countdown.third}",
@@ -645,9 +677,11 @@ private fun HijriPreview(
     hijriMonth: String,
     hijriYear: Int,
     gregorian: String,
-    city: String
+    city: String,
+    moonPhase: Double,
+    southernHemisphere: Boolean
 ) {
-    PreviewKashida(hijriDay, hijriMonth, 16)
+    PreviewKashida(hijriDay, hijriMonth, 16, moonPhase, southernHemisphere)
     Text("$hijriYear هـ", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     Text(gregorian, color = KararColors.TextMuted, fontSize = 8.sp, textAlign = TextAlign.Center)
     Spacer(Modifier.height(4.dp))

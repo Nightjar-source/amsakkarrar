@@ -14,8 +14,6 @@ actual fun platformDialogProperties(
 
 actual fun Modifier.platformImeNestedScroll(): Modifier = this
 
-actual inline fun <R> platformSync(lock: Any, block: () -> R): R = block()
-
 private fun browserZeroDigit(): String = js("new Intl.NumberFormat().format(0)")
 
 actual fun systemPrefersEasternDigits(): Boolean =

@@ -3,26 +3,19 @@ package com.karrar.amsakiah.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +24,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.state.PrayerCalculator
-import com.karrar.amsakiah.ui.theme.OnSky
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import kotlin.math.PI
@@ -47,10 +39,11 @@ fun PrayerHorizonArc(
     todayTimes: Map<String, Double>,
     nowSeconds: Int,
     targetId: String?,
-    hijriDay: Int,
+    moonPhase: Double,
     use24Hour: Boolean,
     compact: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    southernHemisphere: Boolean = false
 ) {
     val targetHeight = if (compact) 64.dp else 76.dp
     val animatedHeight by animateDpAsState(
@@ -201,50 +194,21 @@ fun PrayerHorizonArc(
             val bodyY = horizonY - bodyWave * amp
             val body = Offset(bodyX, bodyY)
 
-            // الشمس نهارًا فقط — عند موضع الوقت الفعلي على المسار.
+            // الشمس نهارًا فقط — عند موضع الوقت الفعلي على المسار (نفس رسم الأيقونة الموحّد).
             if (animatedIsDay > 0.02f) {
                 val sunR = (if (compact) 7.2.dp else 8.6.dp).toPx()
-                // هالة ثلاثية الطبقات أوضح على كل ألوان السماء
-                drawCircle(Color(0x28FFA500).copy(alpha = 0.16f * animatedIsDay), radius = sunR * 2.8f, center = body)
-                drawCircle(Color(0x48FFB703).copy(alpha = 0.30f * animatedIsDay), radius = sunR * 1.95f, center = body)
-                drawCircle(Color(0x88FDE047).copy(alpha = 0.48f * animatedIsDay), radius = sunR * 1.38f, center = body)
-                // 12 شعاعًا متبادل الطول
-                for (deg in 0 until 360 step 30) {
-                    val rad = deg * PI / 180.0
-                    val long = deg % 90 == 0
-                    val dx = kotlin.math.sin(rad).toFloat()
-                    val dy = kotlin.math.cos(rad).toFloat()
-                    drawLine(
-                        color = Color(0xFFFEF08A).copy(alpha = (if (long) 0.95f else 0.72f) * animatedIsDay),
-                        start = Offset(body.x + dx * sunR * 1.2f, body.y - dy * sunR * 1.2f),
-                        end = Offset(body.x + dx * sunR * (if (long) 1.92f else 1.56f), body.y - dy * sunR * (if (long) 1.92f else 1.56f)),
-                        strokeWidth = (if (long) 1.7.dp.toPx() else 1.2.dp.toPx()),
-                        cap = StrokeCap.Round
-                    )
-                }
-                // قرص الشمس بتدرّج عالي الديناميكية
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0f to Color(0xFFFFFFFF),
-                            0.32f to Color(0xFFFEF9C3),
-                            0.64f to Color(0xFFFDE047),
-                            0.86f to Color(0xFFF59E0B),
-                            1f to Color(0xFFEA580C)
-                        ),
-                        center = Offset(body.x - sunR * 0.25f, body.y - sunR * 0.25f),
-                        radius = sunR * 0.98f
-                    ),
-                    radius = sunR,
+                drawRealisticSun(
                     center = body,
-                    alpha = animatedIsDay.coerceIn(0f, 1f)
+                    radius = sunR,
+                    alpha = animatedIsDay.coerceIn(0f, 1f),
+                    halo = true
                 )
             }
 
-            // القمر ليلًا فقط — عند موضع الوقت الفعلي على المسار (يتحرك معه).
+            // القمر ليلًا فقط — عند موضع الوقت الفعلي على المسار (طوره الفلكي الحقيقي).
             val nightAlpha = (1f - animatedIsDay).coerceIn(0f, 1f)
             if (nightAlpha > 0.02f) {
-                val moonR = (if (compact) 6.6.dp else 7.8.dp).toPx()
+                val moonR = (if (compact) 8.4.dp else 9.8.dp).toPx()
                 drawCircle(
                     color = Color(0x4093C5FD).copy(alpha = 0.22f * nightAlpha),
                     radius = moonR * 1.58f,
@@ -253,9 +217,10 @@ fun PrayerHorizonArc(
                 drawRealisticMoon(
                     center = body,
                     radius = moonR,
-                    hijriDay = hijriDay,
+                    phase = moonPhase,
                     showHalo = true,
-                    alpha = nightAlpha
+                    alpha = nightAlpha,
+                    southernHemisphere = southernHemisphere
                 )
             }
         }
