@@ -1,8 +1,6 @@
 package com.karrar.amsakiah.ui.state
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 /**
  * طلبات فتح المسارات القادمة من خارج الواجهة (مثل إشعار/ودجت يفتح شاشة معينة).
@@ -10,16 +8,17 @@ import androidx.compose.runtime.setValue
  */
 object AppNavigationRequests {
 
-    var pendingOpenRoute: String? by mutableStateOf(null)
-        private set
+    private val _pendingOpenRoute = mutableStateOf<String?>(null)
+
+    val pendingOpenRoute: String? get() = _pendingOpenRoute.value
 
     fun setPendingOpenRoute(route: String?) {
-        pendingOpenRoute = route
+        _pendingOpenRoute.value = route
     }
 
     fun consumePendingOpenRoute(): String? {
-        val current = pendingOpenRoute
-        pendingOpenRoute = null
+        val current = _pendingOpenRoute.value
+        _pendingOpenRoute.value = null
         return current
     }
 }
