@@ -95,20 +95,15 @@ fun SpringSheet(
     }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) {
+            // الظهور فوري بلا تأخير (معايير Compose للحوارات/الأوراق: لا تجعل
+            // المستخدم ينتظر حركة دخول قبل التفاعل)، والخروج وحده نابض مائي سائل.
             composing = true
-            launch {
-                scrimProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 220)
-                )
-            }
-            sheetProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.88f, stiffness = 460f)
-            )
+            dragOffset = 0f
+            scrimProgress.snapTo(1f)
+            sheetProgress.snapTo(1f)
         } else {
             // التعتيم يسبق الورقة قليلًا (تأخير 56ms) حتى تبدأ الورقة بالانزلاق قبل أن يخبو السواد.
-            launch {
+            val scrimJob = launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
                     animationSpec = if (reduceMotion) snap() else tween(durationMillis = 170, delayMillis = 56)
@@ -118,6 +113,9 @@ fun SpringSheet(
                 targetValue = 0f,
                 animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.92f, stiffness = 440f)
             )
+            // لا تُفكّ النافذة إلا بعد اكتمال خفوت التعتيمة والورقة معًا —
+            // كان فكّها عند انتهاء الورقة وحدها يقفز بالتعتيمة المتبقية = ومضة الغلق.
+            scrimJob.join()
             composing = false
         }
     }

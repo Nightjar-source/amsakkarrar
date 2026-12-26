@@ -46,7 +46,6 @@ import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -296,7 +295,9 @@ fun UnifiedReaderScreen(
             val availHeightDp = (maxHeight.value - topContentPad.value - bottomContentPad.value).coerceAtLeast(180f)
             val charsPerLine = (availWidthDp / (fontSize * 0.53f)).coerceAtLeast(10f)
             val linesPerPage = (availHeightDp / (fontSize * 1.75f)).coerceAtLeast(4f)
-            val targetPageChars = (charsPerLine * linesPerPage * 0.88f).toInt().coerceIn(240, 2600)
+            // سعة الصفحة تُضبط من حجم الخط ومساحة القراءة الفعلية (1.05 تعوّض
+            // عرض الحرف العربي المتوسط) فتملأ الورقة حتى أسفلها بلا فراغات بيضاء.
+            val targetPageChars = (charsPerLine * linesPerPage * 1.05f).toInt().coerceIn(240, 2600)
 
             // تقسيم النصوص + بناء AnnotatedString بالكامل على Dispatchers.Default مع كاش LRU (صفر Regex على الخيط الرئيسي = 120Hz سلس)
             val cacheKey = ReaderCacheKey(contentId, body.length, withDiacritics, targetPageChars, themeId, fontSize)
@@ -305,7 +306,7 @@ fun UnifiedReaderScreen(
                     if (body.isBlank()) {
                         emptyList()
                     } else {
-                        ReaderPageCache.get(cacheKey) ?: if (body.length <= 1600) {
+                        ReaderPageCache.get(cacheKey) ?: if (body.length <= 6000) {
                             buildPreparedPages(body, withDiacritics, targetPageChars, theme, fontSize, quranSurah).also {
                                 ReaderPageCache.put(cacheKey, it)
                             }
@@ -448,7 +449,9 @@ fun UnifiedReaderScreen(
                                 .pageCurl { pageOffset },
                             horizontalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            // الصفحة الأولى (اليمين في القراءة العربية RTL)
+                            // الصفحة الأولى (اليمين في القراءة العربية RTL) — بلا رقم
+                            // صفحة: الرقم يظهر مرة واحدة أسفل الصفحة اليسرى فقط
+                            // فلا يتكرر الرقمان معًا في وجه الكتاب الواحد.
                             ReaderBookPage(
                                 pageNumber = rightIdx + 1,
                                 totalPages = pages.size,
@@ -458,6 +461,7 @@ fun UnifiedReaderScreen(
                                 activeFont = activeFont.first,
                                 fontSize = fontSize,
                                 easternDigits = useEasternDigits,
+                                showPageNumber = false,
                                 contentPadding = PaddingValues(
                                     start = safeStart + 14.dp,
                                     end = 12.dp,
@@ -485,6 +489,7 @@ fun UnifiedReaderScreen(
                                     activeFont = activeFont.first,
                                     fontSize = fontSize,
                                     easternDigits = useEasternDigits,
+                                    showPageNumber = false,
                                     contentPadding = PaddingValues(
                                         start = 12.dp,
                                         end = safeEnd + 14.dp,
@@ -512,6 +517,7 @@ fun UnifiedReaderScreen(
                             activeFont = activeFont.first,
                             fontSize = fontSize,
                             easternDigits = useEasternDigits,
+                            showPageNumber = false,
                             contentPadding = PaddingValues(
                                 start = safeStart + 16.dp,
                                 end = safeEnd + 16.dp,
@@ -968,7 +974,7 @@ private fun RoundIcon(
             .border(1.dp, borderColor, CircleShape)
             .clickable(
                 interactionSource = roundSource,
-                indication = null,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -996,7 +1002,7 @@ private fun TextToolButton(label: String, description: String, tint: Color, onCl
             .background(tint.copy(alpha = 0.10f))
             .clickable(
                 interactionSource = toolSource,
-                indication = null,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -1058,7 +1064,7 @@ private fun DiacriticChip(
             .border(1.dp, border, RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = diaSource,
-                indication = null,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onToggle
             )
             .padding(horizontal = 10.dp),
@@ -1113,7 +1119,7 @@ private fun ThemeSwatch(
             )
             .clickable(
                 interactionSource = swatchSource,
-                indication = null,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onSelect
             )
     )
@@ -1512,8 +1518,10 @@ private fun ReaderBookPage(
             textAlign = TextAlign.Justify,
             modifier = Modifier.fillMaxWidth()
         )
+        // بلا رقم صفحة مطبوع على الورقة (كتاب حقيقي كما في السراج) —
+        // الأرقام تظهر فقط في الشكل البيضاوي لوضع التقليب الأفقي.
         if (showPageNumber && (totalPages > 1 || mushafPage != null)) {
-            // للقرآن: رقم صفحة المصحف الحقيقي (1..604) كما في مصحف المدينة؛ لبقية النصوص: ترتيب الصفحة.
+            // للقرآن: رقم صفحة المصحف الحقيقي (1..604)؛ لبقية النصوص: ترتيب الصفحة.
             val shownNumber = mushafPage ?: pageNumber
             val label = "— ${formatReaderNumber(shownNumber, easternDigits)} —"
             Box(
@@ -1531,6 +1539,5 @@ private fun ReaderBookPage(
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
     }
 }

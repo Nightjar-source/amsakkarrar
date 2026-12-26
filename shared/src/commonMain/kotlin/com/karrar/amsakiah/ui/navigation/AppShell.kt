@@ -878,8 +878,10 @@ private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTrans
         durationMillis = 260,
         easing = KararTokens.Motion.Fluid
     )
+    // الخارجة تعيش أطول من الداخلة (300ms > 260ms): تُزال فقط بعد أن تستقر
+    // الداخلة فوقها بكامل الشاشة، فلا تختفي فجأة فيُرى وميض في منتصف الانتقال.
     val outgoingSpec = tween<IntOffset>(
-        durationMillis = 220,
+        durationMillis = 300,
         easing = KararTokens.Motion.Fluid
     )
     return slideInHorizontally(animationSpec = incomingSpec) { sign * it }

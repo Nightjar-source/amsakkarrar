@@ -88,7 +88,8 @@ private fun DrawScope.drawRealisticMoonCore(
     val flip = if (southernHemisphere) -1f else 1f
 
     scale(scaleX = flip, scaleY = 1f, pivot = center) {
-        // 1. الهالات الجوية الخارجية الخافتة للقمر (ناعمة غير مبالغ فيها لتندمج بسماء الليل)
+        // 1. الهالة الجوية الخارجية — مضبوطة قرب القرص (1.55r) حتى يُقرأ القمر
+        // دائرةً واضحة الحافة لا كرة ضبابية واسعة تخفي استدارته.
         if (showHalo) {
             drawCircle(
                 brush = Brush.radialGradient(
@@ -99,9 +100,9 @@ private fun DrawScope.drawRealisticMoonCore(
                         1.0f to Color.Transparent
                     ),
                     center = center,
-                    radius = r * 1.95f
+                    radius = r * 1.55f
                 ),
-                radius = r * 1.95f,
+                radius = r * 1.55f,
                 center = center
             )
         }
@@ -218,6 +219,28 @@ private fun DrawScope.drawRealisticMoonCore(
                 ),
                 radius = r,
                 center = center
+            )
+        }
+
+        // 7. حافة دائرية محددة + رشقة ضوء على الطرف المضيء: يُقرأ القرص كدائرة
+        // قمر حقيقية بحافة مرسومة، والإضاءة تلمّع من الجهة المواجهة للشمس.
+        drawCircle(
+            color = Color(0x2EE8F0FF),
+            radius = r,
+            style = Stroke(width = max(1f, r * 0.025f))
+        )
+        if (!geom.isNewMoon) {
+            val litLimb = Path().apply {
+                addArc(
+                    Rect(center.x - r, center.y - r, center.x + r, center.y + r),
+                    if (geom.isWaxing) -90f else 90f,
+                    180f
+                )
+            }
+            drawPath(
+                path = litLimb,
+                color = Color(0x59FFF3D6),
+                style = Stroke(width = max(1.2f, r * 0.05f))
             )
         }
     }

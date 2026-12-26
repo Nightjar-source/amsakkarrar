@@ -190,31 +190,8 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         )
     } else remember { mutableStateOf(0f) }
 
-    // دوران بطيء وهادئ — لا دوخة: الخارجية 12s، والوسطى 18s عكسيًا، والداخلية 26s.
-    val ringAState: State<Float> = if (ambient) {
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(12_000, easing = LinearEasing)),
-            label = "ringA"
-        )
-    } else remember { mutableStateOf(0f) }
-    val ringBState: State<Float> = if (ambient) {
-        transition.animateFloat(
-            initialValue = 360f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(tween(18_000, easing = LinearEasing)),
-            label = "ringB"
-        )
-    } else remember { mutableStateOf(0f) }
-    val ringCState: State<Float> = if (ambient) {
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(26_000, easing = LinearEasing)),
-            label = "ringC"
-        )
-    } else remember { mutableStateOf(0f) }
+    // حلقات زحل الواقعية ثابتة (لا دوّارة كأيقونة تحميل): النطاقات تمتد حول
+    // الكوكب بفجوة كاسيني وبعمق أمامي/خلفي، والنجوم وحدها تومض بهدوء.
 
     val universeAnim = remember { Animatable(0f) }   // دخول الكون (المرجع: t=0.1s، duration-1000)
     val titleAnim = remember { Animatable(0f) }      // دخول العنوان (المرجع: t=0.3s، fadeInUp 1.5s)
@@ -429,44 +406,17 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                         )
                     }
 
-                    // حلقات زحل — rotateX(75deg) rotateY(-15deg) preserve-3d في المرجع
+                    // النصف البعيد من حلقات زحل — خلف الكوكب (مائل 75° كما في المرجع)
+                    val ringTilt = Modifier.graphicsLayer {
+                        rotationX = 75f
+                        rotationY = -15f
+                        cameraDistance = 18f
+                    }
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                rotationX = 75f
-                                rotationY = -15f
-                                cameraDistance = 18f
-                            },
+                        modifier = Modifier.fillMaxSize().then(ringTilt),
                         contentAlignment = Alignment.Center
                     ) {
-                        val arcStroke = 3f * unit
-                        // الحلقة الخارجية (#00F2FE، opacity 0.7): قوس 270° بفجوة عند القمة، تدور
-                        SaturnRing(
-                            rotation = { ringAState.value },
-                            diameter = logoBox,
-                            color = Color(0xFF00F2FE).copy(alpha = 0.7f),
-                            glowColor = Color(0xFF00F2FE).copy(alpha = 0.30f),
-                            strokeDp = arcStroke
-                        )
-                        // الحلقة الوسطى (#A18CD1، opacity 0.8): قوس 270° بفجوة عند القاع، تدور عكسيًا
-                        SaturnRing(
-                            rotation = { ringBState.value },
-                            diameter = logoBox * 0.861f,
-                            color = Color(0xFFA18CD1).copy(alpha = 0.8f),
-                            glowColor = Color(0xFFA18CD1).copy(alpha = 0.35f),
-                            strokeDp = 2f * unit,
-                            gapAtBottom = true
-                        )
-                        // الحلقة الداخلية (#FBC2EB، opacity 0.4): دائرة كاملة، دوران بطيء
-                        SaturnRing(
-                            rotation = { ringCState.value },
-                            diameter = logoBox * 0.75f,
-                            color = Color(0xFFFBC2EB).copy(alpha = 0.4f),
-                            glowColor = Color(0xFFFBC2EB).copy(alpha = 0.15f),
-                            strokeDp = 1f * unit,
-                            fullCircle = true
-                        )
+                        SaturnRingSystem(diameter = logoBox, front = false)
                     }
 
                     // الشعار الشفاف كما هو — دون قصّ دائري أو مربّع
@@ -480,6 +430,14 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                                 scaleY = 0.88f + 0.12f * universeAnim.value
                             }
                     )
+
+                    // النصف القريب من الحلقات — أمام الكوكب: تقاطع ثلاثي الأبعاد حقيقي
+                    Box(
+                        modifier = Modifier.fillMaxSize().then(ringTilt),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SaturnRingSystem(diameter = logoBox, front = true)
+                    }
                 }
 
                 Spacer(Modifier.height(logoBox * 0.084f))
@@ -543,62 +501,47 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 }
 
 /**
- * حلقة زحل — قوس 270° (بفجوة 90°) أو دائرة كاملة.
- * في المرجع: الحلقة الخارجية بلا حد علوي (border-t-transparent) والوسطى بلا حد
- * سفلي (border-b-transparent)، مع `ring-glow` (توهج خارجي + داخلي).
+ * نظام حلقات زحل الواقعي — نطاقات متصلة مفلطحة بفجوة كاسيني (لا أقواس
+ * منقطعة دوّارة). يُرسم النصف البعيد خافتًا خلف الكوكب، والنصف القريب
+ * ساطعًا أمامه فيتقاطع القرص مع حلقاته تقاطعًا ثلاثي الأبعاد حقيقيًا.
  */
 @Composable
-private fun SaturnRing(
-    rotation: () -> Float,
+private fun SaturnRingSystem(
     diameter: androidx.compose.ui.unit.Dp,
-    color: Color,
-    glowColor: Color,
-    strokeDp: Float,
-    gapAtBottom: Boolean = false,
-    fullCircle: Boolean = false
+    front: Boolean
 ) {
-    Canvas(
-        modifier = Modifier
-            .size(diameter)
-            // القراءة داخل كتلة الطبقة (draw) لا في التركيب: لا إعادة تركيب لكل إطار.
-            .graphicsLayer { rotationZ = rotation() }
-    ) {
-        val stroke = strokeDp.dp.toPx()
-        val radius = size.minDimension / 2f - stroke
-        // توهج ring-glow: هالة عريضة خلف القوس
-        if (fullCircle) {
-            drawCircle(
-                color = glowColor.copy(alpha = glowColor.alpha * 0.6f),
-                radius = radius,
-                style = Stroke(width = stroke * 4f)
-            )
-            drawCircle(
-                color = color,
-                radius = radius,
-                style = Stroke(width = stroke)
-            )
-        } else {
-            val gapDeg = 90f
-            // 0° عند الساعة 3، إيجابي باتجاه عقارب الساعة؛ القمة = ‏-90°
-            val startAngle = if (gapAtBottom) 90f + gapDeg / 2f else -90f + gapDeg / 2f
-            val sweep = 360f - gapDeg
-            // توهج خارجي عريض خلف القوس (ما يقابل box-shadow الخارجي)
-            drawArc(
-                color = glowColor,
-                startAngle = startAngle,
-                sweepAngle = sweep,
-                useCenter = false,
-                style = Stroke(width = stroke * 4f, cap = StrokeCap.Round)
-            )
-            // القوس نفسه
-            drawArc(
-                color = color,
-                startAngle = startAngle,
-                sweepAngle = sweep,
-                useCenter = false,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
+    Canvas(modifier = Modifier.size(diameter)) {
+        val base = size.minDimension / 2f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val depth = if (front) 1f else 0.42f
+        fun band(ratio: Float, widthRatio: Float, color: Color) {
+            val radius = base * ratio
+            val stroke = base * widthRatio
+            if (front) {
+                // النصف القريب (أسفل القرص المائل) فقط — أشد سطوعًا
+                drawArc(
+                    color = color,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(cx - radius, cy - radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                    style = Stroke(width = stroke)
+                )
+            } else {
+                drawCircle(
+                    color = color,
+                    radius = radius,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = stroke)
+                )
+            }
         }
+        band(0.78f, 0.028f, Color(0xFF00F2FE).copy(alpha = 0.58f * depth))
+        band(0.70f, 0.020f, Color(0xFF0A2233).copy(alpha = 0.85f)) // فجوة كاسيني
+        band(0.62f, 0.024f, Color(0xFFA18CD1).copy(alpha = 0.72f * depth))
+        band(0.52f, 0.014f, Color(0xFFFBC2EB).copy(alpha = 0.42f * depth))
     }
 }
 

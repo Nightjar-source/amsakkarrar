@@ -397,10 +397,14 @@ private fun QuranReader(
         return
     }
 
+    // نسبة الكتاب الحقيقي: الجزء وصفحة المصحف (مصحف المدينة) بجوار النوع وعدد الآيات.
+    val surahStartPage = com.karrar.amsakiah.core.quran.QuranPages.surahStartPage(surah.number)
+    val surahJuz = com.karrar.amsakiah.core.quran.QuranPages.juzForPage(surahStartPage)
+
     UnifiedReaderScreen(
         contentId = 1000 + surah.number,
         title = "سورة ${surah.name}",
-        subtitle = "${surah.revelation} · ${surah.verses} آية",
+        subtitle = "${surah.revelation} · ${surah.verses} آية · الجزء $surahJuz · صفحة $surahStartPage",
         onBack = onClose,
         bodyText = text,
         initialMushafPage = initialMushafPage,

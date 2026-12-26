@@ -34,7 +34,9 @@ fun monthSlideTransition(
                 animationSpec = tween<IntOffset>(durationMillis = exitMs, easing = KararTokens.Motion.Fluid),
                 targetOffsetX = exitOffset
             ),
-            0f,
+            // الواردة فوق الخارجة (طبقات)؛ والخارجة تعيش أطول (exitMs >= enterMs)
+            // فلا تُحذف إلا والواردة تغطيها كاملة — لا وميض اختفاء في آخر التقليب.
+            1f,
             SizeTransform(clip = false)
         )
 
@@ -49,7 +51,7 @@ fun monthSlideTransition(
     }
     return transform(
         enterMs = 300,
-        exitMs = 230,
+        exitMs = 320,
         enterOffset = { sign * it },
         exitOffset = { -sign * it / 3 }
     )

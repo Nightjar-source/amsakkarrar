@@ -985,12 +985,12 @@ object ArcBackground {
         canvas.save()
         if (southernHemisphere) canvas.scale(-1f, 1f, cx, cy)
 
-        // الهالة
+        // الهالة — مضبوطة قرب القرص (1.55r) حتى تُقرأ استدارة القمر بوضوح
         canvas.drawCircle(
-            cx, cy, r * 1.95f,
+            cx, cy, r * 1.55f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    cx, cy, r * 1.95f,
+                    cx, cy, r * 1.55f,
                     intArrayOf(0x30DCE6FA, 0x168EA8D8, 0x064A6494, 0x00000000),
                     floatArrayOf(0f, 0.50f, 0.80f, 1f),
                     Shader.TileMode.CLAMP
@@ -1085,6 +1085,25 @@ object ArcBackground {
             }
         )
         canvas.restore()
+
+        // حافة دائرية محددة + رشقة ضوء على الطرف المضيء (مطابق لـ MoonPhaseIcon):
+        // يُقرأ القرص كدائرة قمر حقيقية بحافة مرسومة، والإضاءة تلمع من جهة الشمس.
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(1f, r * 0.025f)
+            color = 0x2EE8F0FF
+        }
+        canvas.drawCircle(cx, cy, r, rimPaint)
+        if (!geom.isNewMoon) {
+            val litPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(1.2f, r * 0.05f)
+                strokeCap = Paint.Cap.ROUND
+                color = 0x59FFF3D6.toInt()
+            }
+            val discRect = RectF(cx - r, cy - r, cx + r, cy + r)
+            canvas.drawArc(discRect, if (geom.isWaxing) -90f else 90f, 180f, false, litPaint)
+        }
         canvas.restore()
     }
 

@@ -33,6 +33,25 @@ object QuranPages {
         return lo + 1
     }
 
+    /** صفحة بداية كل جزء (1..30) بترقيم مصحف المدينة النبوية. */
+    private val JUZ_START_PAGE: IntArray = intArrayOf(
+        1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
+        201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+        402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+    )
+
+    /** رقم الجزء (1..30) الذي تقع فيه صفحة (1..604). */
+    fun juzForPage(page: Int): Int {
+        val p = page.coerceIn(1, TOTAL_PAGES)
+        var lo = 0
+        var hi = JUZ_START_PAGE.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (JUZ_START_PAGE[mid] <= p) lo = mid else hi = mid - 1
+        }
+        return lo + 1
+    }
+
     /** رقم الصفحة لآية من سورة (1..114) برقم آية (1..286). */
     fun pageFor(surah: Int, ayah: Int): Int {
         val s = surah.coerceIn(1, 114)

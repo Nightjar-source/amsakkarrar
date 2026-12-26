@@ -71,20 +71,14 @@ fun SpringDialog(
     val scrimProgress = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) {
+            // الظهور فوري (بلا تأخير زمني) — التعتيم والبطاقة يظهران في الإطار الأول،
+            // وحركة الخروج وحدها نابضة مائية سلسة.
             composing = true
-            launch {
-                scrimProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 220)
-                )
-            }
-            cardProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.88f, stiffness = 480f)
-            )
+            scrimProgress.snapTo(1f)
+            cardProgress.snapTo(1f)
         } else {
             // التعتيم يتأخر ~48ms عند الاختفاء حتى تبدأ البطاقة بالانطواء قبل خبو السواد.
-            launch {
+            val scrimJob = launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
                     animationSpec = if (reduceMotion) snap() else tween(durationMillis = 170, delayMillis = 48)
@@ -94,6 +88,7 @@ fun SpringDialog(
                 targetValue = 0f,
                 animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.92f, stiffness = 440f)
             )
+            scrimJob.join()
             composing = false
         }
     }

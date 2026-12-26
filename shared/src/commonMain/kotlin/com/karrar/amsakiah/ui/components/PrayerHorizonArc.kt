@@ -100,9 +100,10 @@ fun PrayerHorizonArc(
                 strokeWidth = 1.dp.toPx()
             )
 
-            // المنحنى الجيبي لمسار الصلوات
-            val curveLeft = w * 0.05f
-            val curveSpan = w * 0.72f
+            // المنحنى الجيبي لمسار الصلوات — متمركز ومتمدد من الحافة إلى الحافة
+            // مع هوامش صغيرة فقط، فيتكيف مع كل أحجام الشاشات والنوافذ بسلاسة.
+            val curveLeft = w * 0.03f
+            val curveSpan = w * 0.94f
             val amp = h * 0.34f
             val inactivePath = Path()
             val activePath = Path()
@@ -154,20 +155,22 @@ fun PrayerHorizonArc(
             val shown = visibleIds.take(6)
             if (shown.isNotEmpty()) {
                 val timeStyle = TextStyle(
-                    fontSize = if (compact) 8.5.sp else 9.5.sp,
+                    fontSize = if (compact) 9.sp else 10.sp,
                     fontWeight = FontWeight.Bold,
                     textDirection = TextDirection.Ltr
                 )
                 shown.forEachIndexed { idx, id ->
+                    // النقاط على المنحنى نفسه بنفس خريطة التمركز (curveLeft/curveSpan)
+                    // فلا تظهر منزاحة عن مسارها في أي عرض شاشة.
                     val t = if (shown.size == 1) 0.5f else idx.toFloat() / (shown.size - 1).toFloat()
-                    val x = w * 0.07f + t * w * 0.68f
+                    val x = curveLeft + t * curveSpan
                     val wave = cos((t - 0.5f) * 1.45f * PI).toFloat()
                     val y = horizonY - wave * amp
                     val isNext = id == targetId
 
                     drawCircle(
                         color = if (isNext) Color(0xFFFFD700) else Color.White.copy(alpha = 0.85f),
-                        radius = (if (isNext) 3.4f else 2.2f).dp.toPx(),
+                        radius = (if (isNext) 4.2f else 2.8f).dp.toPx(),
                         center = Offset(x, y)
                     )
 

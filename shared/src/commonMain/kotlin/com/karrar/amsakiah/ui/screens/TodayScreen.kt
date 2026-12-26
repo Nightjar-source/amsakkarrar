@@ -801,16 +801,17 @@ private fun CountdownSection(
             targetState = currentActive,
             transitionSpec = {
                 val isForward = targetState > initialState
-                // انسيابية تقليب الصلوات أفقياً بفيزياء الزنبرك المائية بدون قفزات
-                // وبلا Fade In/Out: انزلاق متتابع نقي (الداخلة فوق الخارجة).
+                // انسيابية تقليب الصلوات أفقياً بفيزياء الزنبرك المائية بلا قفزات
+                // وبلا تراكب: الخارجة تخرج بعرضها الكامل والواردة تدخل بعرضها الكامل
+                // فلا يجتمع اسمان فوق بعضهما في أي إطار (سلايد متتابع نقي).
                 val dir = if (isForward) -1 else 1
-                slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width / 3 }
+                slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width }
                     .togetherWith(
-                        slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> -dir * width / 3 }
+                        slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> -dir * width }
                     )
             },
             label = "prayer-countdown-flip",
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().clipToBounds()
         ) { _ ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -915,8 +916,11 @@ private fun CountdownSingleDigit(digit: Char, compact: Boolean, color: Color) {
         AnimatedContent(
             targetState = digit,
             transitionSpec = {
-                val incoming = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it / 3 }
-                val outgoing = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it / 3 }
+                // دحرجة عدّاد كاملة: الوارد يدخل من أسفل بكامل الارتفاع والخارج
+                // يخرج من أعلى بكامل الارتفاع داخل صندوق مقصوص — لا يظهر رقمان
+                // فوق بعضهما أبداً (نفس إحساس العدّاد الميكانيكي في الودجت).
+                val incoming = slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it }
+                val outgoing = slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it }
                 incoming.togetherWith(outgoing) using SizeTransform(clip = false)
             },
             label = "countdown-single-digit"
@@ -1160,11 +1164,11 @@ private fun PrayerCard(
             .padding(if (compact) 10.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // شارة أيقونة واضحة (24dp داخل قرص 38dp) بدل الأيقونة الصغيرة 11dp
-        // الملاصقة للنص — كل وقت صلاة له مشهده الفلكي المميز.
+        // شارة أيقونة احترافية متناسقة (قرص 28/32dp بأيقونة 18/20dp) — واضحة
+        // دون تضخّم يكسر تناسب البطاقة، وكل وقت صلاة له مشهده الفلكي المميز.
         Box(
             modifier = Modifier
-                .size(if (compact) 34.dp else 40.dp)
+                .size(if (compact) 28.dp else 32.dp)
                 .clip(CircleShape)
                 .background(
                     if (active) OnSky.gold.copy(alpha = 0.20f)
@@ -1182,7 +1186,7 @@ private fun PrayerCard(
                 imageVector = KararIcons.prayer(id),
                 contentDescription = null,
                 tint = if (active) OnSky.gold else ink.primary.copy(alpha = 0.92f),
-                modifier = Modifier.size(if (compact) 21.dp else 25.dp)
+                modifier = Modifier.size(if (compact) 18.dp else 20.dp)
             )
         }
         Spacer(Modifier.height(if (compact) 5.dp else 7.dp))

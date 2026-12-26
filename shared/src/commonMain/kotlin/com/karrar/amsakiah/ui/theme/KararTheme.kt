@@ -1,7 +1,10 @@
 package com.karrar.amsakiah.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -9,14 +12,18 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.settings.ThemeMode
 import com.karrar.amsakiah.ui.platform.ApplySystemBarAppearance
+import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 
 /**
  * ألوان التطبيق الدلالية — تقرأ من اللوحة الحالية (فاتح/داكن).
@@ -173,6 +180,29 @@ fun KararTheme(
     }
     val palette = animateKararPalette(if (dark) KararDarkPalette else KararLightPalette)
 
+    // مزج سلس لمخطط ألوان Material بين الفاتح والداكن (260ms بمنحنى Fluid):
+    // كان التبديل اللحظي يومض مكوّنات M3 قبل أن تلحق لوحة التطبيق المتحركة.
+    val reduceMotion = rememberReduceMotion()
+    val schemeMix = remember { Animatable(if (dark) 1f else 0f) }
+    LaunchedEffect(dark, reduceMotion) {
+        val target = if (dark) 1f else 0f
+        if (schemeMix.value != target) {
+            if (reduceMotion) {
+                schemeMix.snapTo(target)
+            } else {
+                schemeMix.animateTo(
+                    target,
+                    tween(durationMillis = 260, easing = KararTokens.Motion.Fluid)
+                )
+            }
+        }
+    }
+    val animatedScheme = lerpKararScheme(
+        from = KararLightScheme,
+        to = KararDarkScheme,
+        fraction = schemeMix.value.coerceIn(0f, 1f)
+    )
+
     // أيقونات شريط الحالة/التنقل تتبع الوضع الفعلي، لا وضع النظام فقط.
     ApplySystemBarAppearance(lightBackground = !dark)
 
@@ -185,10 +215,49 @@ fun KararTheme(
         // وKararShapes، ونفعّل motionScheme = MotionScheme.expressive() عند
         // اعتماد حركة Expressive.
         MaterialTheme(
-            colorScheme = if (dark) KararDarkScheme else KararLightScheme,
+            colorScheme = animatedScheme,
             typography = KararTypography,
             shapes = KararShapes,
             content = content
         )
     }
+}
+
+/**
+ * مزج مخططي ألوان Material خطيًا (الألوان الأساسية المستقرة منذ material3 1.0 —
+ * تعمل على AndroidX وCMP معًا). نحافظ على بقية الألوان من المخطط الهدف.
+ */
+private fun lerpKararScheme(from: ColorScheme, to: ColorScheme, fraction: Float): ColorScheme {
+    fun mix(a: Color, b: Color): Color = lerp(a, b, fraction)
+    return to.copy(
+        primary = mix(from.primary, to.primary),
+        onPrimary = mix(from.onPrimary, to.onPrimary),
+        primaryContainer = mix(from.primaryContainer, to.primaryContainer),
+        onPrimaryContainer = mix(from.onPrimaryContainer, to.onPrimaryContainer),
+        inversePrimary = mix(from.inversePrimary, to.inversePrimary),
+        secondary = mix(from.secondary, to.secondary),
+        onSecondary = mix(from.onSecondary, to.onSecondary),
+        secondaryContainer = mix(from.secondaryContainer, to.secondaryContainer),
+        onSecondaryContainer = mix(from.onSecondaryContainer, to.onSecondaryContainer),
+        tertiary = mix(from.tertiary, to.tertiary),
+        onTertiary = mix(from.onTertiary, to.onTertiary),
+        tertiaryContainer = mix(from.tertiaryContainer, to.tertiaryContainer),
+        onTertiaryContainer = mix(from.onTertiaryContainer, to.onTertiaryContainer),
+        background = mix(from.background, to.background),
+        onBackground = mix(from.onBackground, to.onBackground),
+        surface = mix(from.surface, to.surface),
+        onSurface = mix(from.onSurface, to.onSurface),
+        surfaceVariant = mix(from.surfaceVariant, to.surfaceVariant),
+        onSurfaceVariant = mix(from.onSurfaceVariant, to.onSurfaceVariant),
+        surfaceTint = mix(from.surfaceTint, to.surfaceTint),
+        inverseSurface = mix(from.inverseSurface, to.inverseSurface),
+        inverseOnSurface = mix(from.inverseOnSurface, to.inverseOnSurface),
+        error = mix(from.error, to.error),
+        onError = mix(from.onError, to.onError),
+        errorContainer = mix(from.errorContainer, to.errorContainer),
+        onErrorContainer = mix(from.onErrorContainer, to.onErrorContainer),
+        outline = mix(from.outline, to.outline),
+        outlineVariant = mix(from.outlineVariant, to.outlineVariant),
+        scrim = mix(from.scrim, to.scrim)
+    )
 }
