@@ -222,6 +222,18 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      # بوابة النسخة: لا تُنشر PWA إن لم تتطابق AppVersion وsw.js وindex.html
+      # (كان هذا سبب بقاء الموقع على نسخة قديمة بعد إصلاحات v1.3.33).
+      - name: التحقق من تطابق رقم الإصدار
+        run: |
+          set -euo pipefail
+          V=$(grep -oP 'const val NAME = "\K[^"]+' shared/src/commonMain/kotlin/com/karrar/amsakiah/core/AppVersion.kt)
+          SWV=$(grep -oP "const CACHE = 'amsakiah-karar-v\K[0-9]+" webApp/src/wasmJsMain/resources/sw.js)
+          grep -q "const APP_VERSION = '$V'" webApp/src/wasmJsMain/resources/sw.js
+          grep -q "var V = '$V'" webApp/src/wasmJsMain/resources/index.html
+          grep -q "sw.js?v=$SWV" webApp/src/wasmJsMain/resources/index.html
+          echo "الإصدار الموحّد $V (SW v$SWV) ✓"
+
       - name: Build WasmJs Web PWA Distribution
         run: ./gradlew :webApp:wasmJsBrowserDistribution --no-daemon --stacktrace
 

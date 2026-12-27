@@ -23,6 +23,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.core.day.dayCycleAt
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
@@ -43,7 +44,8 @@ fun PrayerHorizonArc(
     use24Hour: Boolean,
     compact: Boolean,
     modifier: Modifier = Modifier,
-    southernHemisphere: Boolean = false
+    southernHemisphere: Boolean = false,
+    tomorrowTimes: Map<String, Double> = emptyMap()
 ) {
     val targetHeight = if (compact) 64.dp else 76.dp
     val animatedHeight by animateDpAsState(
@@ -52,29 +54,24 @@ fun PrayerHorizonArc(
         label = "horizon-arc-height"
     )
 
-    val sunriseHour = todayTimes["sunrise"] ?: 6.0
-    val sunsetHour = todayTimes["sunset"] ?: todayTimes["maghrib"] ?: 18.0
-    val nowHour = nowSeconds / 3600.0
-    val dayLen = (sunsetHour - sunriseHour).coerceAtLeast(1.0)
-    val nightLen = (24.0 - sunsetHour + sunriseHour).coerceAtLeast(1.0)
-    // واقعية الدورة اليومية: شمس نهارًا بين الشروق والغروب، وقمر ليلًا بطوره الحقيقي
-    // — لا يُعرضان معًا في اللحظة نفسها.
-    val isDay = nowHour >= sunriseHour && nowHour < sunsetHour
-    val rawProgress = if (isDay) {
-        ((nowHour - sunriseHour) / dayLen).coerceIn(0.0, 1.0)
-    } else {
-        val sinceSunset = if (nowHour >= sunsetHour) nowHour - sunsetHour else nowHour + 24.0 - sunsetHour
-        (sinceSunset / nightLen).coerceIn(0.0, 1.0)
-    }.toFloat()
+    // المصدر الموحّد لدورة اليوم: بداية اليوم عند الفجر، نهار متصل فجر→مغرب،
+    // وليل مغرب→فجر الغد؛ والمزج السلس بين القمر والشمس (فجر→شروق ومغرب→شفق).
+    val cycle = dayCycleAt(
+        nowSeconds = nowSeconds,
+        todayTimes = todayTimes,
+        tomorrowTimes = tomorrowTimes,
+        isShia = true,
+        use24Hour = use24Hour
+    )
     val animatedProgress by animateFloatAsState(
-        targetValue = rawProgress,
+        targetValue = cycle.progress,
         animationSpec = motionEffects(),
         label = "horizon-sun-moon-frac"
     )
-    val animatedIsDay by animateFloatAsState(
-        targetValue = if (isDay) 1f else 0f,
+    val animatedSunMix by animateFloatAsState(
+        targetValue = cycle.sunMix.coerceIn(0f, 1f),
         animationSpec = motionEffects(),
-        label = "horizon-day-night"
+        label = "horizon-sun-moon-mix"
     )
 
     val textMeasurer = rememberTextMeasurer()
@@ -123,7 +120,7 @@ fun PrayerHorizonArc(
             val arcAccent = androidx.compose.ui.graphics.lerp(
                 Color(0xFF93C5FD),
                 Color(0xFFFFC107),
-                animatedIsDay
+                animatedSunMix
             )
             drawPath(
                 path = inactivePath,
@@ -197,23 +194,23 @@ fun PrayerHorizonArc(
             val bodyY = horizonY - bodyWave * amp
             val body = Offset(bodyX, bodyY)
 
-            // الشمس نهارًا فقط — عند موضع الوقت الفعلي على المسار (نفس رسم الأيقونة الموحّد).
-            if (animatedIsDay > 0.02f) {
+            // أيقونة ذكية ديناميكية: الشمس والقمر يتبادلان تدريجيًا في الموضع نفسه
+            // (فجر→شروق: القمر يبهت والشمس تشرق؛ مغرب→شفق: العكس) بلا تبديل لحظي.
+            val sunAlpha = animatedSunMix.coerceIn(0f, 1f)
+            val moonAlpha = (1f - sunAlpha).coerceIn(0f, 1f)
+            if (sunAlpha > 0.01f) {
                 val sunR = (if (compact) 7.2.dp else 8.6.dp).toPx()
                 drawRealisticSun(
                     center = body,
                     radius = sunR,
-                    alpha = animatedIsDay.coerceIn(0f, 1f),
+                    alpha = sunAlpha,
                     halo = true
                 )
             }
-
-            // القمر ليلًا فقط — عند موضع الوقت الفعلي على المسار (طوره الفلكي الحقيقي).
-            val nightAlpha = (1f - animatedIsDay).coerceIn(0f, 1f)
-            if (nightAlpha > 0.02f) {
+            if (moonAlpha > 0.01f) {
                 val moonR = (if (compact) 8.4.dp else 9.8.dp).toPx()
                 drawCircle(
-                    color = Color(0x4093C5FD).copy(alpha = 0.22f * nightAlpha),
+                    color = Color(0x4093C5FD).copy(alpha = 0.22f * moonAlpha),
                     radius = moonR * 1.58f,
                     center = body
                 )
@@ -222,7 +219,7 @@ fun PrayerHorizonArc(
                     radius = moonR,
                     phase = moonPhase,
                     showHalo = true,
-                    alpha = nightAlpha,
+                    alpha = moonAlpha,
                     southernHemisphere = southernHemisphere
                 )
             }

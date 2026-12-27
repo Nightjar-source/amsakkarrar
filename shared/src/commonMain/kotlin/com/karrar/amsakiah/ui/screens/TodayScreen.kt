@@ -84,8 +84,8 @@ import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.core.state.PrayerMeta
 import com.karrar.amsakiah.core.state.PrayerSchedule
-import com.karrar.amsakiah.core.arc.computeArcPhase
-import com.karrar.amsakiah.core.arc.secondsOf
+import com.karrar.amsakiah.core.arc.ArcPhase
+import com.karrar.amsakiah.core.day.dayCycleAt
 import com.karrar.amsakiah.core.weather.WeatherInfo
 import com.karrar.amsakiah.ui.components.KashidaHeader
 import com.karrar.amsakiah.ui.components.SKY_ARC_STAGE_ASPECT
@@ -174,16 +174,17 @@ fun TodayScreen(
         PrayerCalculator.liveIds(settings, date).filter { PrayerSchedule.isPrayer(it) }
     }
 
-    val phase = remember(todayTimes, tomorrowTimes, nowSeconds, isShia) {
-        computeArcPhase(nowSeconds, todayTimes, tomorrowTimes, isShia, state.settings.use24Hour)
+    // دورة اليوم الموحّدة (نفس المصدر للقوس والمسار والسماء والودجت):
+    // اليوم الشرعي يبدأ عند الفجر، والنهار مسار واحد فجر→مغرب، والليل مغرب→فجر الغد،
+    // مع مزج سلس بين القمر والشمس خلال انتظار الشروق وبعد المغرب.
+    val cycle = remember(todayTimes, tomorrowTimes, nowSeconds, isShia, state.settings.use24Hour) {
+        dayCycleAt(nowSeconds, todayTimes, tomorrowTimes, isShia, state.settings.use24Hour)
     }
-    val isNight = remember(todayTimes, nowSeconds) {
-        com.karrar.amsakiah.ui.sky.WeatherVisuals.isNight(
-            nowSeconds = nowSeconds,
-            sunriseHour = todayTimes["sunrise"] ?: 6.0,
-            sunsetHour = todayTimes["maghrib"] ?: 18.25
-        )
+    val phase = remember(cycle) {
+        ArcPhase(cycle.progress, cycle.startLabel, cycle.startHour, cycle.endLabel, cycle.endHour, cycle.badge)
     }
+    // الليل البصري للسماء والطقس ( النجوم): قبل الشروق أو بعد المغرب.
+    val isNight = !cycle.isDaytime || cycle.waitingSunrise
     // طور القمر الفلكي الحقيقي من لحظة الجهاز (لا من رقم اليوم الهجري)
     val nowEpochMs = state.now.toEpochMilliseconds()
     val moonPhase = remember(nowEpochMs / 60_000L) {
@@ -232,9 +233,8 @@ fun TodayScreen(
     // هذه الليلة الحالية (ليلة الغد الشرعية)، فلا يُقال لهما «غداً» في العد التنازلي.
     // أما أوقات الشروق والظهر والعصر والمغرب فتكون في نهار الغد فعلاً وتوسم بـ «غداً [اليوم] [التاريخ]».
     // وعند منتصف الليل (12 ص) ينقلب التاريخ المدني وتختفي «غداً» لأن الفجر صار في نفس اليوم المدني.
-    val maghribSec = secondsOf(todayTimes["maghrib"] ?: 18.0)
-    val fajrSec = secondsOf(todayTimes["fajr"] ?: 5.0)
-    val isNightTime = nowSeconds >= maghribSec || nowSeconds < fajrSec
+    // الليل الشرعي من دورة اليوم الموحّدة (مغرب → فجر الغد) لا حساب موازٍ.
+    val isNightTime = !cycle.isDaytime
     val isTonightFajrOrImsak = isNightTime && (targetId == "imsak" || targetId == "fajr")
     val showTomorrowLabel = targetIsTomorrow && !isTonightFajrOrImsak
 
@@ -346,6 +346,7 @@ fun TodayScreen(
                         progress = phase.progress,
                         isNight = isNight,
                         moonPhase = moonPhase,
+                        sunMix = cycle.sunMix,
                         timeText = clock.first,
                         meridiem = clock.second,
                         leftLabel = phase.leftLabel,
@@ -482,6 +483,7 @@ fun TodayScreen(
                         progress = phase.progress,
                         isNight = isNight,
                         moonPhase = moonPhase,
+                        sunMix = cycle.sunMix,
                         timeText = clock.first,
                         meridiem = clock.second,
                         leftLabel = phase.leftLabel,

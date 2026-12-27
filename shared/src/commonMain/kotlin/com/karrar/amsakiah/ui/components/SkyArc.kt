@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -110,7 +111,9 @@ fun SkyArc(
     modifier: Modifier = Modifier,
     subPhaseBadge: String? = null,
     bottomLabel: String = "الوقت الحالي",
-    southernHemisphere: Boolean = false
+    southernHemisphere: Boolean = false,
+    /** 0 = قمر، 1 = شمس، وبينهما مزج سلس (فجر→شروق ومغرب→شفق) من دورة اليوم الموحّدة. */
+    sunMix: Float = if (isNight) 0f else 1f
 ) {
     val measurer = rememberTextMeasurer()
     // نصوص القوس فوق سماء ملوّنة في الوضعين ⇒ حبر «على السماء» الثابت.
@@ -125,6 +128,14 @@ fun SkyArc(
             dampingRatio = 1f
         ),
         label = "sky-arc-progress"
+    )
+    val animatedSunMix by animateFloatAsState(
+        targetValue = sunMix.coerceIn(0f, 1f),
+        animationSpec = motionEffects(
+            stiffness = KararTokens.Motion.EffectsStiffnessSlow,
+            dampingRatio = 1f
+        ),
+        label = "sky-arc-sun-mix"
     )
 
     Box(modifier = modifier) {
@@ -225,20 +236,20 @@ fun SkyArc(
             )
 
             val progressPath = buildArc(0f, animatedProgress)
+            // ألوان المسار تتحوّل بسلاسة مع مزج الشمس/القمر (ليل أزرق ↔ نهار ذهبي).
+            val sun = animatedSunMix.coerceIn(0f, 1f)
+            val progressStops = arrayOf(
+                0f to lerp(Color(0xFF80A1D4), Color(0xFFFFE066), sun),
+                0.5f to lerp(Color(0xFFC0D6DF), Color(0xFFFF9F1C), sun),
+                1f to lerp(Color(0xFFF2F5EA), Color(0xFFE71D36), sun)
+            )
+            val mistStops = arrayOf(
+                0f to lerp(Color(0xFF38BDF8), Color(0xFFFDE047), sun).copy(alpha = 0.50f + 0.05f * sun),
+                0.5f to lerp(Color(0xFF818CF8), Color(0xFFFB923C), sun).copy(alpha = 0.60f + 0.05f * sun),
+                1f to lerp(Color(0xFFE2E8F0), Color(0xFFF43F5E), sun).copy(alpha = 0.50f + 0.05f * sun)
+            )
             val progressBrush = Brush.linearGradient(
-                colorStops = if (!isNight) {
-                    arrayOf(
-                        0f to Color(0xFFFFE066),
-                        0.5f to Color(0xFFFF9F1C),
-                        1f to Color(0xFFE71D36)
-                    )
-                } else {
-                    arrayOf(
-                        0f to Color(0xFF80A1D4),
-                        0.5f to Color(0xFFC0D6DF),
-                        1f to Color(0xFFF2F5EA)
-                    )
-                },
+                colorStops = progressStops,
                 start = Offset(px(30f), 0f),
                 end = Offset(px(370f), 0f)
             )
@@ -246,19 +257,7 @@ fun SkyArc(
             // 2) هالة mist خلف شريط التقدم (محاكاة feGaussianBlur بثلاث طبقات)
             if (animatedProgress > 0.001f) {
                 val mistBrush = Brush.linearGradient(
-                    colorStops = if (!isNight) {
-                        arrayOf(
-                            0f to Color(0xFFFDE047).copy(alpha = 0.55f),
-                            0.5f to Color(0xFFFB923C).copy(alpha = 0.65f),
-                            1f to Color(0xFFF43F5E).copy(alpha = 0.55f)
-                        )
-                    } else {
-                        arrayOf(
-                            0f to Color(0xFF38BDF8).copy(alpha = 0.50f),
-                            0.5f to Color(0xFF818CF8).copy(alpha = 0.60f),
-                            1f to Color(0xFFE2E8F0).copy(alpha = 0.50f)
-                        )
-                    },
+                    colorStops = mistStops,
                     start = Offset(px(30f), 0f),
                     end = Offset(px(370f), 0f)
                 )
@@ -297,20 +296,21 @@ fun SkyArc(
                 )
             }
 
-            // 4) الشمس أو القمر عند نقطة التقدم — طبق الأصل من `amsak3d.tsx`
+            // 4) أيقونة ذكية ديناميكية عند نقطة التقدم: القمر والشمس يتبادلان تدريجيًا
+            // عبر sunMix (فجر→شروق: القمر يبهت والشمس تشرق؛ مغرب→شفق: العكس).
             val (ux, uy) = arcPoint(animatedProgress)
             val body = Offset(px(ux), py(uy))
-
-            if (!isNight) {
-                // الشمس بنفس الرسم الموحّد المستخدم في ويدجت الشمس/القمر (SunGlyph)
-                drawRealisticSun(center = body, radius = 15f * s)
-            } else {
+            if (sun > 0.01f) {
+                drawRealisticSun(center = body, radius = 15f * s, alpha = sun)
+            }
+            if (sun < 0.99f) {
                 // القمر الفلكي الموحّد ثلاثي الأبعاد مع الضياء الأزرق وتضاريس البحار وحد الظل الناعم
                 drawRealisticMoon(
                     center = body,
                     radius = 17.5f * s,
                     phase = moonPhase,
                     showHalo = true,
+                    alpha = 1f - sun,
                     southernHemisphere = southernHemisphere
                 )
             }

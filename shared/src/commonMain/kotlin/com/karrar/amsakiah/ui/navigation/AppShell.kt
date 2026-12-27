@@ -870,8 +870,12 @@ fun AppShell(
 private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTransform {
     if (reduceMotion) {
         val immediate = tween<IntOffset>(durationMillis = 0)
-        return slideInHorizontally(animationSpec = immediate) { 0 }
-            .togetherWith(slideOutHorizontally(animationSpec = immediate) { 0 })
+        return ContentTransform(
+            slideInHorizontally(animationSpec = immediate) { 0 },
+            slideOutHorizontally(animationSpec = immediate) { 0 },
+            1f,
+            null
+        )
     }
     val sign = if (direction >= 0) 1 else -1
     val incomingSpec = tween<IntOffset>(
@@ -884,8 +888,14 @@ private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTrans
         durationMillis = 300,
         easing = KararTokens.Motion.Fluid
     )
-    return slideInHorizontally(animationSpec = incomingSpec) { sign * it }
-        .togetherWith(slideOutHorizontally(animationSpec = outgoingSpec) { -sign * it / 3 })
+    // zIndex = 1f يُبقي الشاشة الداخلة دائمًا فوق الخارجة أثناء الانزلاق (بلا تبادل
+    // طبقات في منتصف الحركة يظهر كوميض/تداخل في بعض الإطارات).
+    return ContentTransform(
+        slideInHorizontally(animationSpec = incomingSpec) { sign * it },
+        slideOutHorizontally(animationSpec = outgoingSpec) { -sign * it / 3 },
+        1f,
+        null
+    )
 }
 
 /** خلفية السماء الحية لشاشة «اليوم»: تمتد عبر كامل جذر AppShell خلف الشريط الجانبي والعلوي بلا أي كتلة سوداء. */
@@ -899,10 +909,14 @@ private fun TodaySkyBackdrop(state: AppState, weather: WeatherInfo?) {
     val todayTimes = remember(settings, date) {
         PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
     }
+    // المصدر الموحّد لدورة اليوم: النجوم والسماء تُشتق من نفس حدود القوس والمسار
+    // (ليل بصري = قبل الشروق أو بعد المغرب) لا من حساب موازٍ.
     val isNight = remember(todayTimes, nowSeconds) {
-        val sunrise = com.karrar.amsakiah.core.arc.secondsOf(todayTimes["sunrise"] ?: 6.0)
-        val maghrib = com.karrar.amsakiah.core.arc.secondsOf(todayTimes["maghrib"] ?: 18.25)
-        !(nowSeconds >= sunrise && nowSeconds < maghrib)
+        val cycle = com.karrar.amsakiah.core.day.dayCycleAt(
+            nowSeconds = nowSeconds,
+            todayTimes = todayTimes
+        )
+        !cycle.isDaytime || cycle.waitingSunrise
     }
     val (skyTop, skyBottom, skyGlow) = com.karrar.amsakiah.ui.theme.SkyTheme.getDynamicSkyColors(nowSeconds.toFloat(), todayTimes)
 

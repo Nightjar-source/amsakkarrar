@@ -173,8 +173,20 @@ object PrayerSnapshotLoader {
 
         val fajr = times["fajr"] ?: 5.0
         val maghrib = times["maghrib"] ?: 18.0
-        val dayLength = (maghrib - fajr).coerceAtLeast(0.01)
-        val progress = (((nowSeconds / 3600.0) - fajr) / dayLength).toFloat().coerceIn(0f, 1f)
+        // المصدر الموحّد لدورة اليوم (فجر → مغرب نهارًا، مغرب → فجر الغد ليلًا) —
+        // نفس ما يستخدمه القوس والمسار والشاشة فيبقى الودجت والإشعار متطابقين حرفيًا.
+        val tomorrowTimes = PrayerCalculator.adjustedTimes(
+            PrayerCalculator.timesFor(settings, today.plus(DatePeriod(days = 1))),
+            settings
+        )
+        val dayCycle = com.karrar.amsakiah.core.day.dayCycleAt(
+            nowSeconds = nowSeconds,
+            todayTimes = times,
+            tomorrowTimes = tomorrowTimes,
+            isShia = PrayerCalculator.methodFor(settings.methodCode).isShia,
+            use24Hour = settings.use24Hour
+        )
+        val progress = dayCycle.progress
 
         val entries = ids.map { id ->
             val raw = times[id] ?: 0.0
@@ -209,8 +221,7 @@ object PrayerSnapshotLoader {
             remainingSecondsPart = remaining % 60,
             dayProgress = progress,
             periodProgress = periodProgress,
-            isDaytime = nowSeconds >= (fajr * 3600).roundToInt() &&
-                nowSeconds < (maghrib * 3600).roundToInt(),
+            isDaytime = dayCycle.isDaytime,
             periodStartLabel = PrayerMeta.label(previousOcc.id),
             periodEndLabel = PrayerMeta.label(nextId),
             fajrText = PrayerCalculator.formatHour(fajr).first,

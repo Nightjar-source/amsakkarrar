@@ -1,16 +1,16 @@
 package com.karrar.amsakiah.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,8 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.ui.motion.motionEffects
-import com.karrar.amsakiah.ui.motion.motionSpatial
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
 
@@ -91,14 +92,13 @@ fun MergedAccordion(
     var open by rememberSaveable(title) { mutableStateOf(initiallyOpen || alwaysOpen) }
     val expanded = alwaysOpen || open
 
-    val rotation by androidx.compose.animation.core.animateFloatAsState(
+    val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        // نابض Spatial Fluid الموحّد (يحترم تقليل الحركة) بدل النابض البطيء القديم.
+        animationSpec = motionSpatialFluid(),
         label = "accordion-chevron"
     )
+    val headerSource = remember { MutableInteractionSource() }
     val dividerAlpha by animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
         animationSpec = motionEffects(),
@@ -108,6 +108,8 @@ fun MergedAccordion(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // توسيع/تقلّص الإطار ككتلة واحدة بنابض سائل بلا قفز.
+            .animateContentSize(animationSpec = motionSpatialFluid())
             .clip(RoundedCornerShape(corner))
             .background(container)
             .border(1.dp, borderColor, RoundedCornerShape(corner))
@@ -117,7 +119,12 @@ fun MergedAccordion(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (alwaysOpen) Modifier else Modifier.clickable { open = !open }
+                    if (alwaysOpen) Modifier else Modifier
+                        .pressScale(headerSource, 0.985f)
+                        .clickable(
+                            interactionSource = headerSource,
+                            indication = LocalIndication.current
+                        ) { open = !open }
                 )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -188,18 +195,11 @@ fun MergedAccordion(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(animationSpec = motionEffects()),
-            exit = shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeOut(animationSpec = motionEffects())
+            // نابض Spatial Fluid للفرد والطي، وبلا تلاشٍ أثناء الطي (كان يترك المحتوى
+            // شفافًا ثم يقفز) — المحتوى يبقى مرئيًا وينكمش بسلاسة.
+            enter = expandVertically(animationSpec = motionSpatialFluid()) +
+                fadeIn(animationSpec = motionEffects()),
+            exit = shrinkVertically(animationSpec = motionSpatialFluid())
         ) {
             Column(
                 modifier = Modifier

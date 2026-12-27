@@ -140,8 +140,8 @@ fun DailyDeedsScreen(
     val todayTimesForNight = remember(settings, today) {
         PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
     }
-    val maghribSec = ((todayTimesForNight["maghrib"] ?: todayTimesForNight["sunset"] ?: 18.0) * 3600).toInt()
-    val nightNow = nowSeconds >= maghribSec
+    // الليل الشرعي الموحّد (مغرب → فجر الغد) من نفس مصدر القوس والسماء.
+    val nightNow = com.karrar.amsakiah.core.day.isReligiousNight(nowSeconds, todayTimesForNight)
 
     // ليلة "اليوم الهجري التالي" تبدأ مساء اليوم السابق — فنعرضها عند المساء.
     val nextHijriNight = remember(selectedDay, month, year, almanac) {
