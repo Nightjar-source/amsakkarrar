@@ -5,8 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -208,13 +207,14 @@ fun KararTheme(
     ApplySystemBarAppearance(lightBackground = !dark)
 
     CompositionLocalProvider(LocalKararPalette provides palette) {
-        // M3 Expressive الرسمي: MaterialExpressiveTheme علني ومستقر في CMP 1.13.0
-        // وفي AndroidX material3 1.5.0 معًا (بلا أي opt-in) — يمرّر MotionScheme.expressive()
-        // ويضبط LocalUsingExpressiveTheme. نُبقي KararTypography/KararShapes كما هما.
-        val expressiveMotion = remember { MotionScheme.expressive() }
-        MaterialExpressiveTheme(
+        // M3 Expressive عبر MaterialTheme المستقر + KararTypography (وزن bold = معادل
+        // emphasized) + KararShapes، مع رموز الحركة المخصّصة في KararTokens.Motion.
+        // لا نستخدم MaterialExpressiveTheme / MotionScheme.expressive() من commonMain:
+        // فحص CI 2026-12-27 أثبت أن AndroidX material3 (المحلول عبر BOM 2026.12.00)
+        // يعرّفهما internal في Kotlin metadata رغم ظهورهما public في bytecode JVM
+        // (بينما CMP 1.13.0 يعرّفهما public) — فاستدعاؤهما من commonMain يفشل على أندرويد.
+        MaterialTheme(
             colorScheme = animatedScheme,
-            motionScheme = expressiveMotion,
             typography = KararTypography,
             shapes = KararShapes,
             content = content

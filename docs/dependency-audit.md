@@ -97,10 +97,12 @@ pwsh -File scripts/klibs-audit.ps1
 
 - `MaterialExpressiveTheme` لم تُستخدم — لا وجود علني لها في هذه النسخة، والتوثيق
   المبني لمستقر androidx (1.10.0) يصف APIs لم تُصدر بعد في خط KMP 1.12.2.
-- **تصحيح (2026-12-27):** كان ذلك صحيحًا لخط CMP 1.12.2 / M3 1.12.0-alpha03 فقط.
-  في CMP **1.13.0** وAndroidX **material3 1.5.0** صارت `MaterialExpressiveTheme`
-  علنية ومستقرة وبلا أي opt-in على الجانبين (تحقق `javap` من الـartifacts)،
-  وفُعِّلت فعليًا في `KararTheme.kt` عبر `MaterialExpressiveTheme(..., motionScheme = MotionScheme.expressive())`.
+- **تحقق CI (2026-12-27):** كلا `MaterialExpressiveTheme` و`MotionScheme` يظهران public في
+  bytecode JVM الخاص بأندرويد، لكن Kotlin metadata في AndroidX material3 (المحلول عبر
+  BOM 2026.12.00) تعرّفهما **internal** → فشل `:shared:compileAndroidMain` برسالة
+  "Cannot access ... it is internal in file"، بينما CMP 1.13.0 metadata تعرّفهما public.
+  لذلك لا يمكن استدعاؤهما من `commonMain`، ويبقى `MaterialTheme` مع
+  `KararTypography`/`KararShapes` ورموز `KararTokens.Motion`.
 
 ## فحص 2026-11-17 (كامل — قبل/بعد الإصلاحات)
 
@@ -196,10 +198,13 @@ pwsh -File scripts/klibs-audit.ps1
 - `FlexBox` و`Grid`: مستقران، **بلا** opt-in (فحص `javap -v`).
 - `PolygonShape` / `MorphPolygonShape`: موجودان في AAR الأندرويدي `foundation 1.13.0`.
 - `MotionScheme.expressive()` / `standard()` و`MaterialTheme(ColorScheme, MotionScheme, …)`:
-  علنية و**بلا** `@ExperimentalMaterial3ExpressiveApi` على الجانبين.
-- `MaterialExpressiveTheme`: كان مفترضًا أنه **غائب** عن AndroidX `material3 1.5.0`
-  (فحص قديم غير كامل) → استدعاؤه من `commonMain` يكسر هدف أندرويد. **صُحِّح في 2026-12-27:**
-  موجود علنيًا ومستقرًا وبلا opt-in في AndroidX 1.5.0 وCMP 1.13.0 معًا، وفُعِّل الاستخدام.
+  موجودة في CMP `1.13.0` (desktop/common metadata)، لكن Kotlin metadata لـAndroidX
+  `material3` عبر BOM 2026.12.00 تعرّف `MotionScheme` و`expressive()` **internal**
+  (فشل CI الفعلي 2026-12-27) → لا تُستدعى من `commonMain`.
+- `MaterialExpressiveTheme`: موجود في CMP `1.13.0` وفي bytecode AndroidX `1.5.0`، لكنه
+  **internal** في Kotlin metadata لجانب أندرويد → استدعاؤه من `commonMain` يكسر هدف
+  أندرويد (أثبته فشل `:shared:compileAndroidMain` في CI 2026-12-27). ممنوع، والبديل
+  المستقر `MaterialTheme` + `KararTokens.Motion`.
 - `MaterialTheme(value,onValueChange)` مهمل؛ المسار `TextFieldState`.
 
 ### بوابة التحقق
@@ -362,9 +367,9 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 
 ---
 
-## فحص 2026-12-27 — الاعتماديات + مهارات Compose الرسمية + Nav3 + M3 Expressive
+## فحص 2026-12-27 — الاعتماديات + مهارات Compose الرسمية + Nav3 + التحقق من M3 Expressive
 
-**بطاقة المهمة:** الهدف: مطابقة الاعتماديات بأحدث إصدار مستقر عبر klibs.io MCP وتركيب مهارات Compose/KMP الرسمية وتطبيق معايير Nav3 وM3 Expressive الرسمية. السبب: تقارير/مهارات سابقة ادّعت غياب `MaterialExpressiveTheme` من AndroidX 1.5.0 (غير صحيح)، وتكرار معالج الرجوع في `AppShell` مع NavDisplay، ونقص `"oauth": false` في إعداد MCP. اختبار قبل/بعد: قبل — معالج رجوع مزدوج + debounce 350ms + MaterialTheme دون MotionScheme؛ بعد — NavDisplay يتولى الرجوع وحده + `MaterialExpressiveTheme` مع `MotionScheme.expressive()`، والبناء عبر CI.
+**بطاقة المهمة:** الهدف: مطابقة الاعتماديات بأحدث إصدار مستقر عبر klibs.io MCP وتركيب مهارات Compose/KMP الرسمية وتطبيق معايير Nav3 الرسمية والتحقق من إتاحة M3 Expressive الرسمي. السبب: تكرار معالج الرجوع في `AppShell` مع NavDisplay، ونقص `"oauth": false` في إعداد MCP، وادّعاءات متضاربة حول `MaterialExpressiveTheme` في AndroidX. اختبار قبل/بعد: قبل — معالج رجوع مزدوج + debounce 350ms؛ بعد — NavDisplay يتولى الرجوع وحده و`MaterialTheme` مستقر بعد إثبات أن `MaterialExpressiveTheme`/`MotionScheme` internal في AndroidX عبر CI.
 
 ### 1) الاعتماديات (klibs.io MCP + Maven metadata)
 - خط الأساس الحالي: Kotlin **2.5.0**، CMP **1.13.0**، Compose BOM **2026.12.00**، AGP **9.2.1**، Gradle Wrapper **9.4.1** (مثبّت)، `kotlinx-datetime` **0.7.1**، `compileSdk`/`targetSdk` 37، `minSdk` 24، JVM 21.
@@ -383,15 +388,17 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 - أُزيل `PlatformBackHandler(enabled = duaDetailOpen || backStack.size > 1) { back() }` المكرر و`lastBackMark` ومهلة 350ms في `back()`؛ `NavDisplay` يثبّت `NavigationBackHandler` الرسمي (بما فيه الرجوع التنبؤي) ويستدعي `onBack = ::back` فقط عند إمكان الرجوع.
 - بقي `back()` لتفاصيل الدعاء (`duaBackSignal++` — تديرها `DuasScreen` بمعالجها الداخلي `PlatformBackHandler(enabled = selected != null)`) وللـpop من `backStack`، وبقيت `onBack = ::back` للشريط العلوي و`UnifiedTopBar`. لم تُغيَّر الروابط العميقة ولا Hero ولا list-detail ولا الانتقالات، ولم يُحوَّل `AppShell` إلى `HorizontalPager` (قرار مثبّت لتفادي كسر التنقل).
 
-### 5) M3 Expressive الرسمي — `KararTheme.kt`
-- تحقق من الـartifacts: `MaterialExpressiveTheme` و`MotionScheme.expressive()` و`MaterialTheme(..., motionScheme)` علنية ومستقرة وبلا أي `@Experimental*` في `material3-desktop 1.13.0` و`androidx.compose.material3:material3-android 1.5.0` (فحص `javap -v`)؛ وفي metadata الـcommon لـCMP 1.13.0.
-- `KararTheme` انتقل إلى `MaterialExpressiveTheme(colorScheme = animatedScheme, motionScheme = remember { MotionScheme.expressive() }, typography = KararTypography, shapes = KararShapes, content = content)`.
-- حُدِّثت التعليقات الخاطئة التي ادّعت غياب `MaterialExpressiveTheme` من AndroidX 1.5.0.
+### 5) M3 Expressive — `KararTheme.kt` (محاولة ثم تراجع موثَّق)
+- المحاولة: `MaterialExpressiveTheme(colorScheme, motionScheme = remember { MotionScheme.expressive() }, typography = KararTypography, shapes = KararShapes, content = content)` بعد أن أظهر `javap` وmetadata الخاص بـCMP 1.13.0 أنها علنية.
+- **CI run `52040317604` فشل في `:shared:compileAndroidMain`:** `KararTheme.kt:8/9/214/215` — `Cannot access 'fun MaterialExpressiveTheme(...)': it is internal in file` و`Cannot access 'interface MotionScheme': it is internal in file` و`Cannot access 'fun expressive()': it is internal in 'MotionScheme.Companion'`.
+- **السبب:** bytecode JVM لـAndroidX material3 يعرض الدوال public، لكن Kotlin metadata (التي يقرأها مترجم Kotlin على هدف أندرويد) تعرّف `MaterialExpressiveTheme` و`MotionScheme` و`expressive()` **internal**. `commonMain` يُترجم لكل الأهداف، ففشل أندرويد يمنع الاستخدام.
+- **التراجع:** عاد `KararTheme` إلى `MaterialTheme(colorScheme = animatedScheme, typography = KararTypography, shapes = KararShapes, content = content)` مع تعليق يوثّق السبب؛ استمرار استخدام رموز `KararTokens.Motion` المخصّصة (M3 Expressive tokens) دون تغيير. حُدِّثت التعليقات والبند التاريخي في هذا الملف بهذه الحقيقة.
 
 ### 6) التحقق وإصدار v1.3.35
 - رُفع الإصدار إلى **1.3.35** (AppVersion، Android `versionCode 10838`، Desktop، Web مع `sw.js` v16 و`index.html` `sw.js?v=16`) لتفادي بقاء كاش PWA على v15 مع تغيّر الكود.
+- المحاولة الأولى CI run `52040317604` على `25a1dbb`: فشل `Build & Release Signed APK` عند `:shared:compileAndroidMain` بسبب `MaterialExpressiveTheme`/`MotionScheme` (أعلاه)، وبناءً عليه أُعيد `MaterialTheme` وأُعيد تشغيل CI.
 - لا جهاز/محاكي متاح للتحقق البصري، والبناء المحلي غير موثوق على هذا الجهاز (ذاكرة منخفضة؛ انتهت مهلة `:shared:compileAndroidMain` عند 600ث أثناء التجميع دون خطأ) → التحقق عبر GitHub Actions CI.
 
 ### 7) قرارات معلنة
 - `profileinstaller`/`lifecycle-viewmodel-navigation3` غير مستخدمتين (أُزيلتا سابقًا في v1.3.31) — لا تغيير.
-- `MaterialExpressiveTheme` في `commonMain` آمن الآن على AndroidX 1.5.0 وCMP 1.13.0 معًا؛ لا حاجة لأي `expect/actual`.
+- `MaterialExpressiveTheme`/`MotionScheme` **لا تُستخدم** من `commonMain` لأن AndroidX material3 يعرّفهما internal في Kotlin metadata (CI 2026-12-27)؛ يبقى `MaterialTheme` + `KararTokens.Motion` هو المسار الرسمي المستقر على Android وCMP معًا.

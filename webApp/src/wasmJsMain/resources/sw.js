@@ -1,5 +1,5 @@
-﻿// v16 (2026-12-27): إصدار 1.3.35 — Nav3 الرسمي (NavigationBackHandler وحده) + M3 Expressive الرسمي
-// (MaterialExpressiveTheme + MotionScheme.expressive) + إعداد klibs.io MCP بلا oauth.
+﻿// v16 (2026-12-27): إصدار 1.3.35 — Nav3 الرسمي (NavigationBackHandler وحده) + إعداد klibs.io MCP
+// بلا oauth + توثيق فحص الاعتماديات (MaterialExpressiveTheme يبقى MaterialTheme لأن AndroidX يعرّفه internal).
 const CACHE = 'amsakiah-karar-v16';
 const APP_VERSION = '1.3.35';
 const CORE = ['./', 'manifest.webmanifest'];
