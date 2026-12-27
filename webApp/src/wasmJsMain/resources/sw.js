@@ -1,8 +1,7 @@
-﻿// v15 (2026-12-26): إصدار 1.3.34 — كاش جديد بالكامل: النواة الموحّدة لدورة اليوم
-// (فجر → مغرب نهارًا، مغرب → فجر الغد ليلًا)، القوس/المسار/السماء/الودجت من مصدر واحد.
-// الكاش-الأول على `.wasm` كان يُبقي الملف القديم (شاشة بيضاء) للأبد.
-const CACHE = 'amsakiah-karar-v15';
-const APP_VERSION = '1.3.34';
+﻿// v16 (2026-12-27): إصدار 1.3.35 — Nav3 الرسمي (NavigationBackHandler وحده) + M3 Expressive الرسمي
+// (MaterialExpressiveTheme + MotionScheme.expressive) + إعداد klibs.io MCP بلا oauth.
+const CACHE = 'amsakiah-karar-v16';
+const APP_VERSION = '1.3.35';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

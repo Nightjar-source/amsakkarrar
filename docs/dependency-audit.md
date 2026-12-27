@@ -4,6 +4,9 @@
 - المصدر: خادم `https://api.klibs.io/mcp` (أداتا `getLatestVersion` و`searchProjects`)
 - خط الأساس: Kotlin 2.4.21، Compose Multiplatform 1.12.2، AGP 9.2.1،
   Gradle 9.4.1 (مثبّت)، compileSdk 37، minSdk 24، JVM 21.
+- **تحديث (2026-12-27):** ما ورد أعلاه هو خط أساس فحص 2026-11-06 التاريخي. خط الأساس
+  الحالي: Kotlin **2.5.0**، Compose Multiplatform **1.13.0**، Compose BOM **2026.12.00**،
+  AGP **9.2.1**، Gradle **9.4.1**، `kotlinx-datetime` **0.7.1** — راجع قسم 2026-12-27 آخر الملف.
 
 ## النتيجة
 
@@ -94,6 +97,10 @@ pwsh -File scripts/klibs-audit.ps1
 
 - `MaterialExpressiveTheme` لم تُستخدم — لا وجود علني لها في هذه النسخة، والتوثيق
   المبني لمستقر androidx (1.10.0) يصف APIs لم تُصدر بعد في خط KMP 1.12.2.
+- **تصحيح (2026-12-27):** كان ذلك صحيحًا لخط CMP 1.12.2 / M3 1.12.0-alpha03 فقط.
+  في CMP **1.13.0** وAndroidX **material3 1.5.0** صارت `MaterialExpressiveTheme`
+  علنية ومستقرة وبلا أي opt-in على الجانبين (تحقق `javap` من الـartifacts)،
+  وفُعِّلت فعليًا في `KararTheme.kt` عبر `MaterialExpressiveTheme(..., motionScheme = MotionScheme.expressive())`.
 
 ## فحص 2026-11-17 (كامل — قبل/بعد الإصلاحات)
 
@@ -190,8 +197,9 @@ pwsh -File scripts/klibs-audit.ps1
 - `PolygonShape` / `MorphPolygonShape`: موجودان في AAR الأندرويدي `foundation 1.13.0`.
 - `MotionScheme.expressive()` / `standard()` و`MaterialTheme(ColorScheme, MotionScheme, …)`:
   علنية و**بلا** `@ExperimentalMaterial3ExpressiveApi` على الجانبين.
-- `MaterialExpressiveTheme`: موجود في CMP `1.13.0-rc01`، **غائب** عن AndroidX
-  `material3 1.5.0` → استدعاؤه من `commonMain` يكسر هدف أندرويد. ممنوع.
+- `MaterialExpressiveTheme`: كان مفترضًا أنه **غائب** عن AndroidX `material3 1.5.0`
+  (فحص قديم غير كامل) → استدعاؤه من `commonMain` يكسر هدف أندرويد. **صُحِّح في 2026-12-27:**
+  موجود علنيًا ومستقرًا وبلا opt-in في AndroidX 1.5.0 وCMP 1.13.0 معًا، وفُعِّل الاستخدام.
 - `MaterialTheme(value,onValueChange)` مهمل؛ المسار `TextFieldState`.
 
 ### بوابة التحقق
@@ -351,3 +359,39 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 - حُذفت `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3` من الكتالوج ومن `shared/build.gradle.kts` (لا توجد أي استيرادات لها في الكود) وحُذف إصدار `multiplatform-lifecycle` الذي لم يعد مستخدمًا.
 - نُقلت الإحداثيات الحرفية `androidx.compose.material3:material3` و`androidx.compose.foundation:foundation` من `androidApp/build.gradle.kts` إلى الكتالوج (`libs.androidx.compose.material3` و`libs.androidx.compose.foundation`) بلا إصدار مستقل لأن BOM 2026.12.00 يديرها.
 - لم تُضف أي اعتمادية جديدة في `commonMain` وبقيت أهداف Android/iOS/Desktop/Web كما هي.
+
+---
+
+## فحص 2026-12-27 — الاعتماديات + مهارات Compose الرسمية + Nav3 + M3 Expressive
+
+**بطاقة المهمة:** الهدف: مطابقة الاعتماديات بأحدث إصدار مستقر عبر klibs.io MCP وتركيب مهارات Compose/KMP الرسمية وتطبيق معايير Nav3 وM3 Expressive الرسمية. السبب: تقارير/مهارات سابقة ادّعت غياب `MaterialExpressiveTheme` من AndroidX 1.5.0 (غير صحيح)، وتكرار معالج الرجوع في `AppShell` مع NavDisplay، ونقص `"oauth": false` في إعداد MCP. اختبار قبل/بعد: قبل — معالج رجوع مزدوج + debounce 350ms + MaterialTheme دون MotionScheme؛ بعد — NavDisplay يتولى الرجوع وحده + `MaterialExpressiveTheme` مع `MotionScheme.expressive()`، والبناء عبر CI.
+
+### 1) الاعتماديات (klibs.io MCP + Maven metadata)
+- خط الأساس الحالي: Kotlin **2.5.0**، CMP **1.13.0**، Compose BOM **2026.12.00**، AGP **9.2.1**، Gradle Wrapper **9.4.1** (مثبّت)، `kotlinx-datetime` **0.7.1**، `compileSdk`/`targetSdk` 37، `minSdk` 24، JVM 21.
+- **النتيجة: لا ترقيات مطلوبة** — كل إصدار في `gradle/libs.versions.toml` يطابق أحدث إصدار مستقر متوافق: Kotlin 2.5.0، CMP 1.13.0، BOM 2026.12.00، `activity-compose` 1.13.1، lifecycle 2.11.1، `navigation3` 1.2.2، `multiplatform-nav3` 1.2.0، adaptive/material3 1.3.0/1.5.0، glance 1.2.0، work 2.12.0، appfunctions 1.0.0، KSP 2.3.16، `core-splashscreen` 1.2.0، datastore 1.3.0، coroutines 1.11.0، serialization 1.13.0.
+- ما لا يفهرسه klibs.io (Gradle plugins، `compose-bom`، AGP، KSP، artifacts خاصة بأندرويد) تم التحقق منه عبر `maven-metadata.xml`/صفحات Maven الرسمية. `kotlinx-datetime` يعيد klibs `latestStableVersion: null` → يُبقى 0.7.1 لأن material3 1.13.0 يطلبها على كل الأهداف.
+
+### 2) خادم klibs.io MCP
+- أُضيف `"oauth": false` تحت `mcp.klibs` في `opencode.jsonc` مطابقةً لـREADME الرسمي (لا مصادقة). بقية الإعدادات (`.vscode/mcp.json`، `.cursor/mcp.json`، `.junie/mcp/mcp.json`) مطابقة للعنوان الرسمي `https://api.klibs.io/mcp`.
+- حُدِّثت خطوط الأساس القديمة (`2.4.21`/`1.12.2`/`datetime 0.6.x`) في `AGENTS.md`، `.opencode/skills/klibs-multiplatform/SKILL.md`، و`docs/klibs-mcp.md`.
+
+### 3) مهارات Compose/KMP الرسمية
+- ثُبّتت عبر `npx --yes skills@latest add <repo> -s '*' -a opencode` في `.agents/skills` (مجلد متجاهَل في git): `chrisbanes/skills` (22 مهارة، منها `compose-navigation-nav3`، `m3-expressive`، `compose-performance`، `kotlin-tooling-agp9-migration`)، `santimattius/performance-compose-skills` (10)، `kotlin/kotlin-agent-skills` (11).
+- التحقق: المهارات ظاهرة في قائمة الـharness (ومنها `m3-expressive` و`compose-navigation-nav3` و`compose-performance`).
+
+### 4) Nav3 الرسمي — `AppShell.kt`
+- أُزيل `PlatformBackHandler(enabled = duaDetailOpen || backStack.size > 1) { back() }` المكرر و`lastBackMark` ومهلة 350ms في `back()`؛ `NavDisplay` يثبّت `NavigationBackHandler` الرسمي (بما فيه الرجوع التنبؤي) ويستدعي `onBack = ::back` فقط عند إمكان الرجوع.
+- بقي `back()` لتفاصيل الدعاء (`duaBackSignal++` — تديرها `DuasScreen` بمعالجها الداخلي `PlatformBackHandler(enabled = selected != null)`) وللـpop من `backStack`، وبقيت `onBack = ::back` للشريط العلوي و`UnifiedTopBar`. لم تُغيَّر الروابط العميقة ولا Hero ولا list-detail ولا الانتقالات، ولم يُحوَّل `AppShell` إلى `HorizontalPager` (قرار مثبّت لتفادي كسر التنقل).
+
+### 5) M3 Expressive الرسمي — `KararTheme.kt`
+- تحقق من الـartifacts: `MaterialExpressiveTheme` و`MotionScheme.expressive()` و`MaterialTheme(..., motionScheme)` علنية ومستقرة وبلا أي `@Experimental*` في `material3-desktop 1.13.0` و`androidx.compose.material3:material3-android 1.5.0` (فحص `javap -v`)؛ وفي metadata الـcommon لـCMP 1.13.0.
+- `KararTheme` انتقل إلى `MaterialExpressiveTheme(colorScheme = animatedScheme, motionScheme = remember { MotionScheme.expressive() }, typography = KararTypography, shapes = KararShapes, content = content)`.
+- حُدِّثت التعليقات الخاطئة التي ادّعت غياب `MaterialExpressiveTheme` من AndroidX 1.5.0.
+
+### 6) التحقق وإصدار v1.3.35
+- رُفع الإصدار إلى **1.3.35** (AppVersion، Android `versionCode 10838`، Desktop، Web مع `sw.js` v16 و`index.html` `sw.js?v=16`) لتفادي بقاء كاش PWA على v15 مع تغيّر الكود.
+- لا جهاز/محاكي متاح للتحقق البصري، والبناء المحلي غير موثوق على هذا الجهاز (ذاكرة منخفضة؛ انتهت مهلة `:shared:compileAndroidMain` عند 600ث أثناء التجميع دون خطأ) → التحقق عبر GitHub Actions CI.
+
+### 7) قرارات معلنة
+- `profileinstaller`/`lifecycle-viewmodel-navigation3` غير مستخدمتين (أُزيلتا سابقًا في v1.3.31) — لا تغيير.
+- `MaterialExpressiveTheme` في `commonMain` آمن الآن على AndroidX 1.5.0 وCMP 1.13.0 معًا؛ لا حاجة لأي `expect/actual`.

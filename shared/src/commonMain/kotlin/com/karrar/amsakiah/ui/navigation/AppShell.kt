@@ -151,7 +151,6 @@ import com.karrar.amsakiah.ui.motion.motionSpatial
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.spatialSpec
 import com.karrar.amsakiah.ui.motion.spatialFluidSpec
-import com.karrar.amsakiah.ui.platform.PlatformBackHandler
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.permissions.rememberPermissionController
 import com.karrar.amsakiah.ui.player.DuaPlayerController
@@ -182,10 +181,6 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-// آخر وقت معالجة زر الرجوع — على مستوى الملف حتى لا يُعاد تهيئته مع كل Composition؛
-// يمنع تنفيذ ضغطة واحدة مرتين (NavDisplay + معالج iOS).
-private var lastBackMark: kotlin.time.TimeMark? = null
 
 /**
  * الشل الرئيسي — Material 3 Expressive + Compose Adaptive.
@@ -410,28 +405,20 @@ fun AppShell(
         backStack.add(AppRoute.Widgets)
     }
 
-    // آخر وقت معالجة زر الرجوع — يمنع تنفيذ ضغطة واحدة مرتين (NavDisplay + معالج iOS).
+    // Nav3 الرسمي: NavDisplay يتولى NavigationBackHandler (بما فيه الرجوع التنبؤي) مرة واحدة،
+    // ويستدعي onBack = ::back فقط عندما يكون الـback stack قابلًا للرجوع.
     fun back() {
         // تفاصيل الدعاء أولًا: يُدار داخل شاشة الأدعية نفسها.
         if (duaDetailOpen) {
             duaBackSignal++
-            lastBackMark = kotlin.time.TimeSource.Monotonic.markNow()
             return
         }
         if (backStack.size > 1) {
-            // نفس الضغطة قد تصل عبر NavDisplay ومعالج iOS معًا — لا نسمح بقفزة مستويين.
-            val now = kotlin.time.TimeSource.Monotonic.markNow()
-            if ((lastBackMark?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE) < 350) return
-            lastBackMark = now
             // لا نلمس navDirection عند الرجوع: popTransitionSpec يقرأه
             // ويحسب المعكوس الحرفي لسلايد الدفع — فلا يتثبّت كدفع جديد (DF-16).
             backStack.removeAt(backStack.lastIndex)
         }
     }
-
-    // NavDisplay يتولى زر الرجوع النظامي؛ نُبقي معالجًا احتياطيًا لتغطية iOS
-    // وتفاصيل الدعاء في الوقت نفسه (لا يُستدعى اثنان لنفس الضغطة).
-    PlatformBackHandler(enabled = duaDetailOpen || backStack.size > 1) { back() }
 
     // الحفاظ على نص البحث عند تدوير الشاشة أو الدخول لقارئ الجنان والعودة،
     // وتصفيره فقط عند الانتقال الصريح لتبويب آخر مختلف.

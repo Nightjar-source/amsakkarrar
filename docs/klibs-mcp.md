@@ -14,7 +14,7 @@ Kotlin Multiplatform. يُستخدم للتحقق من أحدث الإصدارا
 
 | الملف | الدور |
 | --- | --- |
-| `opencode.jsonc` | تعريف الخادم داخل OpenCode تحت `mcp.servers.klibs` مع `oauth: false` |
+| `opencode.jsonc` | تعريف الخادم داخل OpenCode تحت `mcp.klibs` مع `"oauth": false` |
 | `.opencode/skills/klibs-multiplatform/SKILL.md` | مهارة تُخبر الوكيل متى وكيف يستخدم klibs (تُكتشف تلقائيًا) |
 | `.opencode/commands/klibs-check.md` | أمر `/klibs-check` لفحص كل الاعتماديات |
 | `.opencode/agents/dependency-auditor.md` | وكيل فرعي للمراجعة فقط، بلا صلاحية تعديل أو تنفيذ أوامر |
@@ -73,11 +73,11 @@ pwsh -File scripts/klibs-audit.ps1
 - نعتمد `latestStableVersion` فقط، ولا نرقّي إلى alpha/beta/rc دون طلب صريح.
 - Gradle Wrapper مثبّت على **9.4.1**، ولذلك AGP الأحدث المتوافق هو **9.2.1**؛
   AGP 9.3+ يتطلب Gradle 9.5+ وAGP 9.4+ يتطلب Gradle 9.6+.
-- `kotlinx-datetime` يبقى على خط **0.6.x** لأن 0.7+ يتضمن تغييرات كاسرة.
-  > **ألغى هذا القرار في 2026-12-15:** التثبيت على 0.6.x كان سبب تعطّل PWA
-  > (تجميع 0.6.2 ↔ ربط 0.7.1 الذي تطلبه material3 في CMP 1.13.0) → صار **0.7.1**.
+- `kotlinx-datetime` مثبّت على **0.7.1** (قرار 2026-12-15): التثبيت السابق على 0.6.x
+  كان سبب تعطّل PWA (تجميع 0.6.2 ↔ ربط 0.7.1 الذي تطلبه material3 في CMP 1.13.0)
+  → `IrLinkageError` لـ`Instant` وشاشة بيضاء، فلا يُخفَّض إلى 0.6.x.
 - كل اعتمادية في `commonMain` يجب أن تدعم `androidJvm` و`iosArm64`
-  و`iosX64` و`iosSimulatorArm64`.
+  و`iosSimulatorArm64` و`desktop` و`wasmJs`.
 
 ## استكشاف الأخطاء
 

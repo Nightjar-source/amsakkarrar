@@ -36,7 +36,7 @@ In Code Mode call them as `tools.klibs.searchProjects(...)` and
 2. For every candidate package, call `getLatestVersion` with the exact `groupId` and `artifactId`.
 3. Prefer `latestStableVersion`. Never propose `alpha`, `beta`, `rc`, `dev`, or `-compat` builds unless the user explicitly asks for them.
 4. For a new library, call `searchProjects` with `platforms` such as `["common","androidJvm","ios"]` and, when needed, `targetGroupFilters` (for example `[{"JVM":[]},{"IOS":[]}]`) to confirm the published targets.
-5. Check compatibility with the project baseline: Kotlin `2.4.21`, Compose Multiplatform `1.12.2`, AGP `9.2.1`, Gradle `9.4.1`, `compileSdk 37`, `minSdk 24`, JVM target 21.
+5. Check compatibility with the project baseline: Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, AGP `9.2.1`, Gradle `9.4.1`, `compileSdk 37`, `minSdk 24`, JVM target 21.
 6. Apply the minimum safe change, then validate with Gradle (see below).
 7. Record the result in `docs/dependency-audit.md` when the change is a version bump.
 
@@ -44,14 +44,14 @@ In Code Mode call them as `tools.klibs.searchProjects(...)` and
 
 - Versions live only in `gradle/libs.versions.toml`; do not hardcode coordinates in module build files.
 - Prefer `libs.*` accessors over string coordinates.
-- The `shared` module targets Android plus `iosX64`, `iosArm64`, and `iosSimulatorArm64`; every `commonMain` dependency must publish those targets.
+- The `shared` module targets Android, iOS (`iosArm64`, `iosSimulatorArm64`), Desktop JVM and Web (wasmJs); every `commonMain` dependency must publish those targets.
 - Keep Gradle Wrapper at `9.4.1` unless the user asks to change it. AGP `9.2.1` is the newest stable AGP compatible with that Gradle version.
-- `kotlinx-datetime` stays on the `0.6.x` API line; `0.7+` contains breaking changes and is not a drop-in upgrade.
+- `kotlinx-datetime` is pinned to `0.7.1` (2026-12 alignment): it is the version material3 1.13.0 requires on every target (wasm-js / desktop / ios). Downgrading to 0.6.x caused an `IrLinkageError` for `Instant` and a white PWA screen — do not downgrade.
 
 ## Validation commands
 
 ```powershell
-.\gradlew.bat :shared:compileDebugKotlinAndroid --stacktrace
+.\gradlew.bat :shared:compileAndroidMain --console=plain
 .\gradlew.bat :androidApp:assembleDebug --stacktrace
 ```
 

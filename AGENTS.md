@@ -51,7 +51,7 @@ gradle/libs.versions.toml  المصدر الوحيد لإصدارات الاعت
 
 ## كوتلن وCompose
 
-- Kotlin `2.4.21` — Compose Multiplatform `1.12.2` — AGP `9.2.1`
+- Kotlin `2.5.0` — Compose Multiplatform `1.13.0` — AGP `9.2.1`
 - Gradle Wrapper `9.4.1` **مثبّت**؛ لا تغيّره دون طلب صريح.
 - `compileSdk`/`targetSdk` 37، `minSdk` 24، JVM target 21.
 - استخدم `libs.*` دائمًا؛ لا تكتب إحداثيات حرفية في ملفات البناء.
@@ -63,7 +63,7 @@ gradle/libs.versions.toml  المصدر الوحيد لإصدارات الاعت
 
 ## klibs.io MCP
 
-المشروع موصول بخادم klibs.io الرسمي (`opencode.jsonc` → `mcp.servers.klibs`).
+المشروع موصول بخادم klibs.io الرسمي (`opencode.jsonc` → `mcp.klibs` مع `"oauth": false`).
 قبل أي إضافة أو ترقية اعتمادية:
 
 1. استخدم أداة `getLatestVersion` للتحقق من `latestStableVersion`.

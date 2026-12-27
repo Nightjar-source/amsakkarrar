@@ -1,6 +1,22 @@
 
 ---
 
+## 🔄 2026-12-27 — v1.3.35: مراجعة الاعتماديات + klibs MCP + مهارات Compose الرسمية + تنقية Nav3 وM3 Expressive
+
+**الهدف:** التحقق من أحدث الإصدارات المستقرة عبر klibs.io MCP، إكمال إعداد الخادم (`oauth: false`)، تركيب مهارات Compose/KMP الرسمية، وتطبيق معايير Nav3 الرسمية وM3 Expressive الرسمية دون كسر سلوك `v1.3.34`.
+
+1. **الاعتماديات:** فحص klibs.io + Maven metadata: لا ترقيات إلزامية — `libs.versions.toml` مطابق لأحدث المستقر (Kotlin 2.5.0، CMP 1.13.0، BOM 2026.12.00، AGP 9.2.1، Gradle 9.4.1، `kotlinx-datetime` 0.7.1، Nav3 1.2.2/1.2.0، Glance 1.2.0، Work 2.12.0، KSP 2.3.16). لا تغيير في الإصدارات.
+2. **klibs.io MCP:** أُضيف `"oauth": false` تحت `mcp.klibs` في `opencode.jsonc` (مطابقة README الرسمي)؛ حُدِّثت خطوط الأساس القديمة في `AGENTS.md` و`.opencode/skills/klibs-multiplatform/SKILL.md` و`docs/klibs-mcp.md`.
+3. **المهارات الرسمية:** ثُبّتت `chrisbanes/skills` (22)، `santimattius/performance-compose-skills` (10)، `kotlin/kotlin-agent-skills` (11) عبر `npx skills@latest` في `.agents/skills` (مجلد متجاهَل في git)؛ المهارات ظاهرة الآن في harness.
+4. **Nav3 الرسمي:** `AppShell.kt` — حُذف `PlatformBackHandler` المكرر و`lastBackMark` ومهلة 350ms؛ `NavDisplay` يتولى `NavigationBackHandler` الرسمي والرجوع التنبؤي، مع بقاء `back()` للدعم الداخلي لتفاصيل الدعاء وللـ`onBack` من الشريط العلوي. لم تُمس الروابط العميقة/Hero/list-detail/الانتقالات.
+5. **M3 Expressive الرسمي:** `KararTheme.kt` — `MaterialExpressiveTheme(colorScheme, motionScheme = MotionScheme.expressive(), typography = KararTypography, shapes = KararShapes)` بعد التحقق (`javap -v`) من أنه علني ومستقر وبلا opt-in في AndroidX `material3 1.5.0` وCMP `1.13.0` معًا؛ صُحِّحت التعليقات والبند التاريخي الخاطئ في `docs/dependency-audit.md`.
+6. **رفع الإصدار إلى 1.3.35:** `AppVersion.NAME = 1.3.35`، `sw.js` (`amsakiah-karar-v16` + `APP_VERSION='1.3.35'`)، `index.html` (`V='1.3.35'` + `sw.js?v=16`)، Android `versionCode 10838`/`versionName 1.3.35`، Desktop `packageVersion 1.3.35` — لضمان تحديث كاش PWA بعد تغيّر الكود.
+7. **التحقق:** الاعتماد على CI (`release.yml` عبر `workflow_dispatch` أو وسم `v1.3.35`) بعد الدفع — لا جهاز/محاكي، والبناء المحلي غير موثوق بذاكرة منخفضة (انتهت مهلة `:shared:compileAndroidMain` عند 600ث دون خطأ تجميع). لا اختبار بصري — يجب على المالك تجربة الرجوع عبر الشاشات وتفاصيل الأدعية بعد النشر.
+
+**التالي:** تشغيل CI على الالتزام المدفوع، ثم إنشاء الوسم `v1.3.35` ونشر الإصدار والتحقق من الموقع الحي (`sw.js` v16)، ثم تجربة المستخدم على جهاز حقيقي.
+
+---
+
 ## 🔄 2026-12-27 — 1.3.34: توحيد دورة اليوم + إصلاح تقدّم PWA + انتقالات Nav3 + الأكورديون السائل
 
 **الهدف:** إنهاء دفعة `v1.3.34` بعد `v1.3.33` (`bd2d259`): توحيد القوس/المسار/الطور/السماء/الودجت/الإشعارات على مصدر يوم واحد، إصلاح بقاء PWA الحي على 1.3.32، وتقوية الانتقالات.

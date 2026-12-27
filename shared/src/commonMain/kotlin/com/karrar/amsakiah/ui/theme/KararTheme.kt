@@ -5,7 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -207,15 +208,13 @@ fun KararTheme(
     ApplySystemBarAppearance(lightBackground = !dark)
 
     CompositionLocalProvider(LocalKararPalette provides palette) {
-        // M3 Expressive: المسار المستقر هو تمرير MotionScheme إلى MaterialTheme
-        // (موجود في CMP 1.13 وAndroidX material3 1.5.0 بلا أي opt-in).
-        // لا نستخدم MaterialExpressiveTheme: موجود في CMP فقط وغائب عن
-        // AndroidX 1.5.0، فاستدعاؤه من commonMain يكسر هدف أندرويد.
-        // نبقى على MaterialTheme مع KararTypography (وزن bold = معادل emphasized)
-        // وKararShapes، ونفعّل motionScheme = MotionScheme.expressive() عند
-        // اعتماد حركة Expressive.
-        MaterialTheme(
+        // M3 Expressive الرسمي: MaterialExpressiveTheme علني ومستقر في CMP 1.13.0
+        // وفي AndroidX material3 1.5.0 معًا (بلا أي opt-in) — يمرّر MotionScheme.expressive()
+        // ويضبط LocalUsingExpressiveTheme. نُبقي KararTypography/KararShapes كما هما.
+        val expressiveMotion = remember { MotionScheme.expressive() }
+        MaterialExpressiveTheme(
             colorScheme = animatedScheme,
+            motionScheme = expressiveMotion,
             typography = KararTypography,
             shapes = KararShapes,
             content = content
