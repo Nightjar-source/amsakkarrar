@@ -11,9 +11,15 @@
 4. **Nav3 الرسمي:** `AppShell.kt` — حُذف `PlatformBackHandler` المكرر و`lastBackMark` ومهلة 350ms؛ `NavDisplay` يتولى `NavigationBackHandler` الرسمي والرجوع التنبؤي، مع بقاء `back()` للدعم الداخلي لتفاصيل الدعاء وللـ`onBack` من الشريط العلوي. لم تُمس الروابط العميقة/Hero/list-detail/الانتقالات.
 5. **M3 Expressive (محاولة ثم تراجع):** جُرّب `MaterialExpressiveTheme` + `MotionScheme.expressive()` في `KararTheme.kt`، لكن CI `52040317604` فشل في `:shared:compileAndroidMain` لأنهما **internal** في Kotlin metadata لـAndroidX material3 (المحلول عبر BOM 2026.12.00) رغم ظهورهما public في bytecode JVM وبينما CMP 1.13.0 metadata تعرّفهما public. أُعيد `MaterialTheme(colorScheme, KararTypography, KararShapes)` مع رموز `KararTokens.Motion`، وصُحِّحت التعليقات والبند التاريخي في `docs/dependency-audit.md`.
 6. **رفع الإصدار إلى 1.3.35:** `AppVersion.NAME = 1.3.35`، `sw.js` (`amsakiah-karar-v16` + `APP_VERSION='1.3.35'`)، `index.html` (`V='1.3.35'` + `sw.js?v=16`)، Android `versionCode 10838`/`versionName 1.3.35`، Desktop `packageVersion 1.3.35` — لضمان تحديث كاش PWA بعد تغيّر الكود.
-7. **التحقق:** CI run `52040317604` على `25a1dbb` فشل في `Build & Release Signed APK` (`:shared:compileAndroidMain` — أخطاء `KararTheme.kt` أعلاه)؛ بعد إعادة `MaterialTheme` والتصحيح أُعيد تشغيل CI على الالتزام التالي. لا جهاز/محاكي، والبناء المحلي غير موثوق بذاكرة منخفضة (انتهت مهلة `:shared:compileAndroidMain` عند 600ث). لا اختبار بصري — يجب على المالك تجربة الرجوع عبر الشاشات وتفاصيل الأدعية بعد النشر.
+7. **التحقق وبوابة النشر:**
+   - المحاولة الأولى CI `52040317604` على `25a1dbb`: فشل `Build & Release Signed APK` (`:shared:compileAndroidMain` — `MaterialExpressiveTheme`/`MotionScheme` internal في AndroidX)؛ أُصلح في `df3f750`.
+   - CI `workflow_dispatch` `52040872811` على `df3f750`: **نجح بالكامل** — Android APK + iOS XCFramework + Windows MSI/ZIP + Web PWA + نشر Pages.
+   - الوسم `v1.3.35` على `df3f750`، CI الوسم `52042705697`: **نجح بالكامل** (Android + Windows + Web PWA + iOS XCFramework).
+   - GitHub Release «إمساكية كرار 2026 v1.3.35» نُشر بـ6 أصول: `amsakkarrar-ios-xcframework.zip` (87.01MB)، `amsakkarrar-release.apk` (29.09MB)، `androidApp-release.apk` (29.09MB)، `amsakkarrar-web-pwa.zip` (29.28MB)، `amsakkarrar-windows-x64.msi` (122.55MB)، `amsakkarrar-windows-x64.zip` (121.56MB).
+   - **الموقع الحي:** `sw.js` = `CACHE 'amsakiah-karar-v16'` + `APP_VERSION '1.3.35'`، و`index.html` = `V = '1.3.35'` + `sw.js?v=16`.
+   - **حدود:** لا جهاز/محاكي، والبناء المحلي غير موثوق بذاكرة منخفضة (انتهت مهلة `:shared:compileAndroidMain` عند 600ث)؛ لا اختبار بصري — يجب على المالك تجربة الرجوع عبر الشاشات وتفاصيل الأدعية بعد تحديث PWA/تثبيت APK.
 
-**التالي:** متابعة تشغيل CI الجديد بعد إصلاح `KararTheme`، ثم إنشاء الوسم `v1.3.35` ونشر الإصدار والتحقق من الموقع الحي (`sw.js` v16)، ثم تجربة المستخدم على جهاز حقيقي.
+**التالي:** اختبار المستخدم الفعلي لـ1.3.35 (الرجوع التنبؤي + تفاصيل الأدعية + تثبيت APK)؛ لا عمل متبقٍ في هذه الجلسة.
 
 ---
 

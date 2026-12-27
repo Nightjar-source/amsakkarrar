@@ -396,7 +396,7 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 
 ### 6) التحقق وإصدار v1.3.35
 - رُفع الإصدار إلى **1.3.35** (AppVersion، Android `versionCode 10838`، Desktop، Web مع `sw.js` v16 و`index.html` `sw.js?v=16`) لتفادي بقاء كاش PWA على v15 مع تغيّر الكود.
-- المحاولة الأولى CI run `52040317604` على `25a1dbb`: فشل `Build & Release Signed APK` عند `:shared:compileAndroidMain` بسبب `MaterialExpressiveTheme`/`MotionScheme` (أعلاه)، وبناءً عليه أُعيد `MaterialTheme` وأُعيد تشغيل CI.
+- المحاولة الأولى CI run `52040317604` على `25a1dbb`: فشل `Build & Release Signed APK` عند `:shared:compileAndroidMain` بسبب `MaterialExpressiveTheme`/`MotionScheme` (أعلاه). بعد الإصلاح `df3f750`: CI `52040872811` نجح بالكامل (Android + iOS + Windows + Web PWA)، ووسم `v1.3.35` (CI `52042705697`) نجح بالكامل ونشر GitHub Release بـ6 أصول، والموقع الحي على `v1.3.35`/`amsakiah-karar-v16`.
 - لا جهاز/محاكي متاح للتحقق البصري، والبناء المحلي غير موثوق على هذا الجهاز (ذاكرة منخفضة؛ انتهت مهلة `:shared:compileAndroidMain` عند 600ث أثناء التجميع دون خطأ) → التحقق عبر GitHub Actions CI.
 
 ### 7) قرارات معلنة
