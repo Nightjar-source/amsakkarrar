@@ -17,7 +17,7 @@ description: فحص اعتماديات المشروع مقابل أحدث إصد
 1. استخرج كل `groupId:artifactId` مستخدم فعليًا.
 2. استدعِ `getLatestVersion` لكل حزمة.
 3. قارن الإصدار الحالي بـ `latestStableVersion` فقط. تجاهل alpha/beta/rc/dev.
-4. تحقق من توافق أي ترقية مع: Kotlin 2.4.21، Compose Multiplatform 1.12.2،
+4. تحقق من توافق أي ترقية مع: Kotlin 2.5.0، Compose Multiplatform 1.13.0،
    AGP 9.2.1، Gradle 9.4.1 (ثابت)، compileSdk 37، وminSdk 24.
 5. حدّث `docs/dependency-audit.md` بجدول: الحزمة | الحالي | أحدث مستقر | القرار | السبب.
 6. طبّق فقط الترقيات الآمنة (patch/minor متوافقة)، واترك الترقيات الكاسرة

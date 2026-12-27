@@ -23,9 +23,10 @@ permissions:
 
 - اعتمد `latestStableVersion` فقط. لا توصِ بـ alpha/beta/rc/dev.
 - إذا كان `latestStableVersion` فارغًا، صرّح بأنه لا يوجد إصدار مستقر.
-- راعِ خط الأساس: Kotlin 2.4.21، Compose Multiplatform 1.12.2، AGP 9.2.1،
+- راعِ خط الأساس: Kotlin 2.5.0، Compose Multiplatform 1.13.0، AGP 9.2.1،
   Gradle 9.4.1، compileSdk 37، minSdk 24، JVM 21، وأهداف iOS الثلاثة.
-- `kotlinx-datetime` يبقى على خط 0.6.x لأن 0.7+ تغييرات كاسرة.
+- `kotlinx-datetime` مثبّت على **0.7.1** (مواءمة material3 1.13.0 على كل الأهداف)؛
+  لا يُخفَّض إلى 0.6.x (يسبب `IrLinkageError` لـ`Instant` وشاشة PWA بيضاء).
 - اكشف الاعتماديات غير المستخدمة (مثل مكتبات لا يظهر لها أي `import` في `shared/src`).
 - لا تعدّل أي ملف ولا تشغّل أوامر؛ قدّم تقريرًا مرتبًا حسب الخطورة مع
   المسار ورقم السطر والإصدارين الحالي والمقترح.

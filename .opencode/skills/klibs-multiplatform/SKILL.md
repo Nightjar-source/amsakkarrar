@@ -8,7 +8,7 @@ description: Use the official klibs.io MCP server to check the latest stable Kot
 The project connects to the official JetBrains klibs.io MCP server:
 
 - Endpoint: `https://api.klibs.io/mcp` (Streamable HTTP, no authentication)
-- Configuration: `opencode.jsonc` → `mcp.servers.klibs`
+- Configuration: `opencode.jsonc` → `mcp.klibs` (with `"oauth": false`)
 - Upstream documentation: `https://github.com/JetBrains/klibs-io/blob/master/integrations/mcp/README.md`
 
 ## Tools

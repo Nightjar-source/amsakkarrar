@@ -378,7 +378,8 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 
 ### 2) خادم klibs.io MCP
 - أُضيف `"oauth": false` تحت `mcp.klibs` في `opencode.jsonc` مطابقةً لـREADME الرسمي (لا مصادقة). بقية الإعدادات (`.vscode/mcp.json`، `.cursor/mcp.json`، `.junie/mcp/mcp.json`) مطابقة للعنوان الرسمي `https://api.klibs.io/mcp`.
-- حُدِّثت خطوط الأساس القديمة (`2.4.21`/`1.12.2`/`datetime 0.6.x`) في `AGENTS.md`، `.opencode/skills/klibs-multiplatform/SKILL.md`، و`docs/klibs-mcp.md`.
+- حُدِّثت خطوط الأساس القديمة (`2.4.21`/`1.12.2`/`datetime 0.6.x`/`mcp.servers.klibs`) في `AGENTS.md`، `.opencode/skills/klibs-multiplatform/SKILL.md`، `.opencode/agents/dependency-auditor.md`، `.opencode/commands/klibs-check.md`، `docs/klibs-mcp.md`، `docs/MASTER-PLAN-amsak3d.md` (D3/D6)، `docs/widgets-android-7-to-18.md`، و`docs/design-compliance-2026.md`/`docs/PLAN-FULL-REBUILD-2026-11.md` (ملاحظتا سجل تاريخي).
+- تشغيل `scripts/klibs-audit.ps1` عبر `powershell -File` (لا `pwsh` على هذا المضيف) أكد الإصدارات المستقرة نفسها، وأن klibs يعيد `latestStableVersion: null` لـ`kotlinx-datetime` (بينما Maven Central يسرد 0.9.1) → أُبقي 0.7.1 لمواءمة material3 1.13.0.
 
 ### 3) مهارات Compose/KMP الرسمية
 - ثُبّتت عبر `npx --yes skills@latest add <repo> -s '*' -a opencode` في `.agents/skills` (مجلد متجاهَل في git): `chrisbanes/skills` (22 مهارة، منها `compose-navigation-nav3`، `m3-expressive`، `compose-performance`، `kotlin-tooling-agp9-migration`)، `santimattius/performance-compose-skills` (10)، `kotlin/kotlin-agent-skills` (11).

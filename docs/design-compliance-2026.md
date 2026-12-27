@@ -113,6 +113,7 @@
 - حزمة `androidx.compose.material3:material3:1.4.0` (المستقرة) تحتوي فعليًا:
   `MaterialExpressiveTheme` و`MotionScheme.expressive()` و`ShortNavigationBar` و`WideNavigationRail`.
 - **قيد مهم تم التحقق منه بالبناء:** في Compose Multiplatform 1.12.2 (حزمة JetBrains) هذه الواجهات ما زالت `internal` في `commonMain`، لذا لا يمكن استدعاؤها من الكود المشترك.
+  - **تحديث 2026-12-27:** في CMP 1.13.0 صارت `MaterialExpressiveTheme`/`MotionScheme` علنية، لكن AndroidX material3 1.5.0 (عبر BOM 2026.12.00) يعرّفهما **internal** في Kotlin metadata → فشل CI في `:shared:compileAndroidMain`؛ لذلك يبقى `MaterialTheme` + رموز `KararTokens.Motion` هو المسار المستقر.
 - البديل المطبَّق: رموز Expressive نفسها في `KararTokens.Motion`:
   - `spatial()` = `spring(dampingRatio = 0.8f, stiffness = 380f)` — للانتقالات والأحجام.
   - `effects()` = `spring(dampingRatio = 1.0f, stiffness = 3800f)` — للتلاشي والألوان.
