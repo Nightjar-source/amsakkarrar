@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.astronomy.moonDetailsAt
+import com.karrar.amsakiah.core.settings.readPersistedSettings
+import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.components.MoonPhaseIcon
 import com.karrar.amsakiah.ui.components.SunGlyph
@@ -60,7 +62,6 @@ import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTheme
 import com.karrar.amsakiah.ui.theme.SkyTheme
 import kotlinx.coroutines.delay
-import java.util.Calendar
 
 /**
  * شاشة إعدادات خلفية الودجتات.
@@ -295,32 +296,34 @@ private fun StyleOptionCard(option: StyleOption, selected: Boolean, onClick: () 
     }
 }
 
-/** ساعة/دقيقة حية للمعاينة — تُحدَّث كل ثانية مثل الودجت الحقيقي. */
+/** ساعة/دقيقة حية للمعاينة بوقت المدينة المختارة (لا توقيت الجهاز) — تُحدَّث كل ثانية. */
 @Composable
 private fun rememberLiveClock(): Triple<String, String, Int> {
-    val state by produceState(initialValue = currentClockSnapshot()) {
+    val state by produceState(
+        initialValue = currentClockSnapshot(readPersistedSettings())
+    ) {
+        val settings = readPersistedSettings()
         while (true) {
-            value = currentClockSnapshot()
+            value = currentClockSnapshot(settings)
             delay(1000L)
         }
     }
     return state
 }
 
-private fun currentClockSnapshot(): Triple<String, String, Int> {
-    val cal = Calendar.getInstance()
+private fun currentClockSnapshot(settings: com.karrar.amsakiah.core.settings.AppSettings): Triple<String, String, Int> {
+    val clock = PrayerCalculator.cityClockNow(settings)
+    val h = clock.hour
+    val m = clock.minute
+    val s = clock.second
     val countdown = String.format(
         "%02d:%02d:%02d",
-        3 - (cal.get(Calendar.HOUR_OF_DAY) % 4).coerceAtLeast(0).coerceAtMost(3),
-        59 - cal.get(Calendar.MINUTE),
-        59 - cal.get(Calendar.SECOND)
+        3 - (h % 4).coerceAtLeast(0).coerceAtMost(3),
+        59 - m,
+        59 - s
     )
-    val h = cal.get(Calendar.HOUR_OF_DAY)
-    val m = cal.get(Calendar.MINUTE)
-    val s = cal.get(Calendar.SECOND)
     val now = String.format("%02d:%02d:%02d", h, m, s)
-    val secondsOfDay = h * 3600 + m * 60 + s
-    return Triple(countdown, now, secondsOfDay)
+    return Triple(countdown, now, clock.secondsOfDay)
 }
 
 /**

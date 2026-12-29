@@ -1,8 +1,8 @@
 package com.karrar.amsakiah.core.location
 
 import com.karrar.amsakiah.core.network.httpGetText
+import com.karrar.amsakiah.core.time.isValidTimeZoneId
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -39,9 +39,9 @@ suspend fun fetchIpLocation(): IpLocation? = withTimeoutOrNull(12_000L) {
         val lon = field("longitude")?.toDoubleOrNull() ?: return@runCatching null
         if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@runCatching null
 
-        val zone = field("timezone")?.takeIf { tz ->
-            runCatching { TimeZone.of(tz) }.isSuccess
-        }
+        // تحقق نصي/منصّي: على Web يفشل TimeZone.of لكل مناطق IANA لغياب قاعدة js-joda،
+        // فلا نُسقط حقل المنطقة الزمنية القادم من الخدمة (وإلا رجع التطبيق لتوقيت الجهاز).
+        val zone = field("timezone")?.takeIf { tz -> isValidTimeZoneId(tz) }
 
         IpLocation(
             latitude = lat,

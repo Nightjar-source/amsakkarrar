@@ -3,36 +3,56 @@ package com.karrar.amsakiah.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.core.astronomy.MoonRiseSet
 import com.karrar.amsakiah.core.day.dayCycleAt
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * قوس مسار الصلوات والشمس والقمر الأفقي المتكيّف — يُعرض أسفل زر التقويم
- * وفوق بطاقات الصلوات في شاشة القوس الرئيسية، ويتمدد ويتقلص بسلاسة مائية.
+ * قوس مسار الصلوات والشمس والقمر — تصميم M3 Expressive مطابق للمرجع:
+ * - قوس مقوّس أنيق (قبة) يتقدم عليه مسار النهار ويتحرك عليه قرص الشمس المتوهج
+ *   الأصفر (أو القمر ليلًا).
+ * - طرفا القوس: أيقونة ووقت الشروق يسارًا، وأيقونة ووقت الغروب يمينًا.
+ * - أسفل القوس: قرص طور القمر الفلكي الحقيقي بين وقتي شروق القمر وغروبه.
+ * ارتفاعه أكبر من القوس القديم ليتسع لصف القمر دون تراكب، ويتمدد بسلاسة مائية.
  */
 @Composable
 fun PrayerHorizonArc(
@@ -45,9 +65,12 @@ fun PrayerHorizonArc(
     compact: Boolean,
     modifier: Modifier = Modifier,
     southernHemisphere: Boolean = false,
-    tomorrowTimes: Map<String, Double> = emptyMap()
+    tomorrowTimes: Map<String, Double> = emptyMap(),
+    sunriseHour: Double? = todayTimes["sunrise"],
+    sunsetHour: Double? = todayTimes["sunset"],
+    moonRiseSet: MoonRiseSet? = null
 ) {
-    val targetHeight = if (compact) 64.dp else 76.dp
+    val targetHeight = if (compact) 146.dp else 166.dp
     val animatedHeight by animateDpAsState(
         targetValue = targetHeight,
         animationSpec = motionSpatialFluid(),
@@ -74,155 +97,398 @@ fun PrayerHorizonArc(
         label = "horizon-sun-moon-mix"
     )
 
-    val textMeasurer = rememberTextMeasurer()
+    fun formatTimeOrDash(hour: Double?): String =
+        if (hour == null) "--:--" else PrayerCalculator.formatHour(hour, use24Hour).first
 
-    Box(
+    val sunriseText = formatTimeOrDash(sunriseHour)
+    val sunsetText = formatTimeOrDash(sunsetHour)
+    val moonriseText = formatTimeOrDash(moonRiseSet?.moonriseHour)
+    val moonsetText = formatTimeOrDash(moonRiseSet?.moonsetHour)
+
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sunLabelAlign = if (rtl) Alignment.BottomEnd else Alignment.BottomStart
+    val setLabelAlign = if (rtl) Alignment.BottomStart else Alignment.BottomEnd
+    val timeStyle = TextStyle(
+        fontSize = if (compact) 10.sp else 11.sp,
+        fontWeight = FontWeight.Bold,
+        textDirection = TextDirection.Ltr
+    )
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = if (compact) 8.dp else 16.dp)
+            .padding(horizontal = if (compact) 2.dp else 8.dp)
             .height(animatedHeight)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (w <= 0f || h <= 0f) return@Canvas
+        // ── منطقة القوس: القوس + وسيط الشمس/القمر + طرفا الشروق/الغروب ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@Canvas
 
-            val horizonY = h * 0.56f
+                val horizonY = h * 0.82f
+                val curveLeft = w * 0.07f
+                val curveSpan = w * 0.86f
+                val amp = h * 0.58f
+                val steps = 64
 
-            // خط أفق خفيف جداً بدون خلفية أو صندوق
-            drawLine(
-                color = Color.White.copy(alpha = 0.14f),
-                start = Offset(0f, horizonY),
-                end = Offset(w, horizonY),
-                strokeWidth = 1.dp.toPx()
-            )
-
-            // المنحنى الجيبي لمسار الصلوات — متمركز ومتمدد من الحافة إلى الحافة
-            // مع هوامش صغيرة فقط، فيتكيف مع كل أحجام الشاشات والنوافذ بسلاسة.
-            val curveLeft = w * 0.03f
-            val curveSpan = w * 0.94f
-            val amp = h * 0.34f
-            val inactivePath = Path()
-            val activePath = Path()
-            val steps = 56
-            for (i in 0..steps) {
-                val t = i / steps.toFloat()
-                val x = curveLeft + t * curveSpan
-                val wave = cos((t - 0.5f) * 1.45f * PI).toFloat()
-                val y = horizonY - wave * amp
-                if (i == 0) inactivePath.moveTo(x, y) else inactivePath.lineTo(x, y)
-                if (t in 0.16f..0.84f) {
-                    if (activePath.isEmpty) activePath.moveTo(x, y) else activePath.lineTo(x, y)
-                }
-            }
-
-            // لون القوس يتبع الحالة: ذهبي نهارًا وأزرق سماوي ليلًا (تحوّل ناعم بالزمن).
-            val arcAccent = androidx.compose.ui.graphics.lerp(
-                Color(0xFF93C5FD),
-                Color(0xFFFFC107),
-                animatedSunMix
-            )
-            drawPath(
-                path = inactivePath,
-                color = Color.White.copy(alpha = 0.26f),
-                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-            )
-            // مسار التقدم الفعلي من بداية القوس إلى الموضع الحالي (شمس/قمر).
-            val progressPath = Path()
-            val maxStep = (steps * animatedProgress).toInt().coerceIn(0, steps)
-            for (i in 0..maxStep) {
-                val t = i / steps.toFloat()
-                val x = curveLeft + t * curveSpan
-                val wave = cos((t - 0.5f) * 1.45f * PI).toFloat()
-                val y = horizonY - wave * amp
-                if (i == 0) progressPath.moveTo(x, y) else progressPath.lineTo(x, y)
-            }
-            drawPath(
-                path = progressPath,
-                color = arcAccent,
-                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = activePath,
-                color = arcAccent.copy(alpha = 0.22f),
-                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
-            )
-
-            // نقاط وأوقات الصلوات الظاهرة على المنحنى حسب إعدادات المستخدم
-            val shown = visibleIds.take(6)
-            if (shown.isNotEmpty()) {
-                val timeStyle = TextStyle(
-                    fontSize = if (compact) 9.sp else 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    textDirection = TextDirection.Ltr
-                )
-                shown.forEachIndexed { idx, id ->
-                    // النقاط على المنحنى نفسه بنفس خريطة التمركز (curveLeft/curveSpan)
-                    // فلا تظهر منزاحة عن مسارها في أي عرض شاشة.
-                    val t = if (shown.size == 1) 0.5f else idx.toFloat() / (shown.size - 1).toFloat()
+                fun curvePoint(t: Float): Offset {
                     val x = curveLeft + t * curveSpan
-                    val wave = cos((t - 0.5f) * 1.45f * PI).toFloat()
-                    val y = horizonY - wave * amp
-                    val isNext = id == targetId
+                    val wave = sin(t * PI).toFloat()
+                    val y = horizonY - amp * wave
+                    return Offset(x, y)
+                }
 
-                    drawCircle(
-                        color = if (isNext) Color(0xFFFFD700) else Color.White.copy(alpha = 0.85f),
-                        radius = (if (isNext) 4.2f else 2.8f).dp.toPx(),
-                        center = Offset(x, y)
-                    )
+                // القوس غير المكتمل: خط رفيع شفاف ناعم
+                val inactivePath = Path()
+                for (i in 0..steps) {
+                    val p = curvePoint(i / steps.toFloat())
+                    if (i == 0) inactivePath.moveTo(p.x, p.y) else inactivePath.lineTo(p.x, p.y)
+                }
+                drawPath(
+                    path = inactivePath,
+                    color = Color.White.copy(alpha = 0.20f),
+                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                )
 
-                    val rawHour = todayTimes[id] ?: 0.0
-                    val formatted = PrayerCalculator.formatHour(rawHour, use24Hour).first
-                    val measured = textMeasurer.measure(
-                        text = formatted,
-                        style = timeStyle.copy(color = if (isNext) Color(0xFFFFD700) else Color(0xFFE2E8F0))
-                    )
-                    val tx = (x - measured.size.width / 2f).coerceIn(4f, w - measured.size.width - 4f)
-                    val ty = if (y < horizonY) {
-                        (y - measured.size.height - 4.dp.toPx()).coerceAtLeast(2f)
-                    } else {
-                        (y + 4.dp.toPx()).coerceAtMost(h - measured.size.height - 2f)
+                // لون القوس يتبع الحالة: ذهبي نهارًا وأزرق سماوي ليلًا (تحوّل ناعم بالزمن).
+                val arcAccent = lerp(Color(0xFF93C5FD), Color(0xFFFFC107), animatedSunMix)
+
+                // مسار التقدم الفعلي (من بداية الشروق إلى موضع الشمس/القمر الحالي)
+                val progressPath = Path()
+                val maxStep = (steps * animatedProgress.coerceIn(0f, 1f)).toInt().coerceIn(0, steps)
+                for (i in 0..maxStep) {
+                    val p = curvePoint(i / steps.toFloat())
+                    if (i == 0) progressPath.moveTo(p.x, p.y) else progressPath.lineTo(p.x, p.y)
+                }
+                // هالة ناعمة تحت المسار النشط ثم الخط الحاد
+                drawPath(
+                    path = progressPath,
+                    color = arcAccent.copy(alpha = 0.18f),
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawPath(
+                    path = progressPath,
+                    color = arcAccent,
+                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                )
+
+                // نقاط أوقات الصلوات الظاهرة على القوس (نقاط صغيرة بلا نصوص مزدحمة؛
+                // الشروق والغروب لهما أيقونتاهما ووقتاهما عند الطرفين).
+                val dotIds = visibleIds.take(6).filter { it != "sunrise" && it != "sunset" }
+                if (dotIds.isNotEmpty()) {
+                    dotIds.forEachIndexed { idx, id ->
+                        val t = if (dotIds.size == 1) 0.5f else idx.toFloat() / (dotIds.size - 1).toFloat()
+                        val p = curvePoint(t)
+                        val isNext = id == targetId
+                        drawCircle(
+                            color = if (isNext) Color(0xFFFFD700) else Color.White.copy(alpha = 0.78f),
+                            radius = (if (isNext) 3.6f else 2.4f).dp.toPx(),
+                            center = p
+                        )
                     }
-                    drawText(measured, topLeft = Offset(tx, ty))
+                }
+
+                // الوسيط المتحرك (شمس متوهجة نهارًا / قمر ليلًا) بموضع تقدّم الوقت
+                val bodyT = 0.06f + animatedProgress.coerceIn(0f, 1f) * 0.88f
+                val body = curvePoint(bodyT)
+
+                val sunAlpha = animatedSunMix.coerceIn(0f, 1f)
+                val moonAlpha = (1f - sunAlpha).coerceIn(0f, 1f)
+                if (sunAlpha > 0.01f) {
+                    val sunR = (if (compact) 5.2.dp else 6.0.dp).toPx()
+                    // هالة ذهبية متوهجة واسعة
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x99FFD54F),
+                                Color(0x44FFC107),
+                                Color.Transparent
+                            ),
+                            center = body,
+                            radius = sunR * 4.2f
+                        ),
+                        radius = sunR * 4.2f,
+                        center = body,
+                        alpha = sunAlpha
+                    )
+                    // أشعة قصيرة حول القرص
+                    val rayAlpha = sunAlpha * 0.78f
+                    for (i in 0 until 8) {
+                        val angle = i * (PI / 4.0)
+                        val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                        drawLine(
+                            color = Color(0xFFFFD54F).copy(alpha = rayAlpha),
+                            start = body + dir * (sunR * 1.5f),
+                            end = body + dir * (sunR * 2.05f),
+                            strokeWidth = 1.4.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    drawCircle(color = Color(0xFFFFD54F), radius = sunR, center = body, alpha = sunAlpha)
+                    drawCircle(color = Color(0xFFFFF8E1), radius = sunR * 0.55f, center = body, alpha = sunAlpha)
+                }
+                if (moonAlpha > 0.01f) {
+                    val moonR = (if (compact) 7.2.dp else 8.2.dp).toPx()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x6693C5FD),
+                                Color(0x2293C5FD),
+                                Color.Transparent
+                            ),
+                            center = body,
+                            radius = moonR * 3.0f
+                        ),
+                        radius = moonR * 3.0f,
+                        center = body,
+                        alpha = moonAlpha
+                    )
+                    drawRealisticMoon(
+                        center = body,
+                        radius = moonR,
+                        phase = moonPhase,
+                        showHalo = true,
+                        alpha = moonAlpha,
+                        southernHemisphere = southernHemisphere
+                    )
                 }
             }
 
-            // الشمس أو القمر عند تقدّم الوقت الفعلي على القوس — أحدهما فقط حسب النهار/الليل.
-            val bodyT = 0.08f + animatedProgress * (0.92f - 0.08f)
-            val bodyX = curveLeft + bodyT * curveSpan
-            val bodyWave = cos((bodyT - 0.5f) * 1.45f * PI).toFloat()
-            val bodyY = horizonY - bodyWave * amp
-            val body = Offset(bodyX, bodyY)
+            // وقت الشروق عند الطرف الأيسر (باتجاه LTR دائمًا لمطابقة اتجاه القوس)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.align(sunLabelAlign),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SunHorizonGlyph(
+                        sunset = false,
+                        color = Color(0xFFFFD54F),
+                        modifier = Modifier.size(if (compact) 15.dp else 17.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = sunriseText,
+                        style = timeStyle,
+                        color = Color(0xFFFFE082)
+                    )
+                }
+                Row(
+                    modifier = Modifier.align(setLabelAlign),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sunsetText,
+                        style = timeStyle,
+                        color = Color(0xFFFDE0A6)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    SunHorizonGlyph(
+                        sunset = true,
+                        color = Color(0xFFFFB74D),
+                        modifier = Modifier.size(if (compact) 15.dp else 17.dp)
+                    )
+                }
+            }
+        }
 
-            // أيقونة ذكية ديناميكية: الشمس والقمر يتبادلان تدريجيًا في الموضع نفسه
-            // (فجر→شروق: القمر يبهت والشمس تشرق؛ مغرب→شفق: العكس) بلا تبديل لحظي.
-            val sunAlpha = animatedSunMix.coerceIn(0f, 1f)
-            val moonAlpha = (1f - sunAlpha).coerceIn(0f, 1f)
-            if (sunAlpha > 0.01f) {
-                val sunR = (if (compact) 7.2.dp else 8.6.dp).toPx()
-                drawRealisticSun(
-                    center = body,
-                    radius = sunR,
-                    alpha = sunAlpha,
-                    halo = true
+        // ── صف القمر أسفل القوس: شروق القمر ← قرص الطور الحقيقي ← غروب القمر ──
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = if (compact) 2.dp else 4.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MoonHorizonArrow(
+                    up = true,
+                    color = Color(0xFFB8D4FF),
+                    modifier = Modifier.size(10.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    text = moonriseText,
+                    style = TextStyle(
+                        fontSize = if (compact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textDirection = TextDirection.Ltr
+                    ),
+                    color = Color(0xFFD6E4FF)
+                )
+                Spacer(Modifier.width(10.dp))
+                // قرص طور القمر على خلفية ليلية داكنة ليبرز القرص والهلال بوضوح
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 34.dp else 38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF14213C), Color(0xFF050912))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val r = size.minDimension * 0.36f
+                        drawRealisticMoon(
+                            center = center,
+                            radius = r,
+                            phase = moonPhase,
+                            showHalo = true,
+                            southernHemisphere = southernHemisphere
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = moonsetText,
+                    style = TextStyle(
+                        fontSize = if (compact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textDirection = TextDirection.Ltr
+                    ),
+                    color = Color(0xFFD6E4FF)
+                )
+                Spacer(Modifier.width(3.dp))
+                MoonHorizonArrow(
+                    up = false,
+                    color = Color(0xFFB8D4FF),
+                    modifier = Modifier.size(10.dp)
                 )
             }
-            if (moonAlpha > 0.01f) {
-                val moonR = (if (compact) 8.4.dp else 9.8.dp).toPx()
-                drawCircle(
-                    color = Color(0x4093C5FD).copy(alpha = 0.22f * moonAlpha),
-                    radius = moonR * 1.58f,
-                    center = body
-                )
-                drawRealisticMoon(
-                    center = body,
-                    radius = moonR,
-                    phase = moonPhase,
-                    showHalo = true,
-                    alpha = moonAlpha,
-                    southernHemisphere = southernHemisphere
-                )
-            }
+        }
+    }
+}
+
+/** أيقونة شروق/غروب أنيقة: نصف شمس على خط أفق + سهم لأعلى (شروق) أو لأسفل (غروب). */
+@Composable
+private fun SunHorizonGlyph(
+    sunset: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = (size.minDimension * 0.11f).coerceAtLeast(1.1f)
+
+        // خط الأفق
+        drawLine(
+            color = color.copy(alpha = 0.9f),
+            start = Offset(w * 0.06f, h * 0.80f),
+            end = Offset(w * 0.94f, h * 0.80f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+
+        // نصف الشمس العليا فوق خط الأفق (قاعدتها على خط الأفق تمامًا)
+        drawArc(
+            color = color,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(w * 0.28f, h * 0.58f),
+            size = Size(w * 0.44f, h * 0.44f)
+        )
+
+        // أشعة جانبية قصيرة
+        drawLine(
+            color = color,
+            start = Offset(w * 0.22f, h * 0.66f),
+            end = Offset(w * 0.11f, h * 0.58f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.78f, h * 0.66f),
+            end = Offset(w * 0.89f, h * 0.58f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+
+        // سهم الاتجاه أعلى القرص: لأعلى للشروق ولأسفل للغروب
+        if (sunset) {
+            val tipY = h * 0.30f
+            drawLine(
+                color = color,
+                start = Offset(w * 0.5f, h * 0.08f),
+                end = Offset(w * 0.5f, tipY),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = color,
+                start = Offset(w * 0.5f, tipY),
+                end = Offset(w * 0.34f, h * 0.15f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = color,
+                start = Offset(w * 0.5f, tipY),
+                end = Offset(w * 0.66f, h * 0.15f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+        } else {
+            val tipY = h * 0.06f
+            drawLine(
+                color = color,
+                start = Offset(w * 0.5f, h * 0.28f),
+                end = Offset(w * 0.5f, tipY),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = color,
+                start = Offset(w * 0.5f, tipY),
+                end = Offset(w * 0.34f, h * 0.21f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = color,
+                start = Offset(w * 0.5f, tipY),
+                end = Offset(w * 0.66f, h * 0.21f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+/** سهم صغير رفيع لأعلى/لأسفل بجانب وقتي شروق القمر وغروبه. */
+@Composable
+private fun MoonHorizonArrow(
+    up: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = (size.minDimension * 0.16f).coerceAtLeast(1f)
+        drawLine(
+            color = color,
+            start = Offset(w * 0.5f, h * 0.14f),
+            end = Offset(w * 0.5f, h * 0.86f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        if (up) {
+            drawLine(color, Offset(w * 0.5f, h * 0.10f), Offset(w * 0.20f, h * 0.40f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(color, Offset(w * 0.5f, h * 0.10f), Offset(w * 0.80f, h * 0.40f), strokeWidth = stroke, cap = StrokeCap.Round)
+        } else {
+            drawLine(color, Offset(w * 0.5f, h * 0.90f), Offset(w * 0.20f, h * 0.60f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(color, Offset(w * 0.5f, h * 0.90f), Offset(w * 0.80f, h * 0.60f), strokeWidth = stroke, cap = StrokeCap.Round)
         }
     }
 }

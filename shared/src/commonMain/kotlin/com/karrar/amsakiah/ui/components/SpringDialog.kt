@@ -77,11 +77,11 @@ fun SpringDialog(
             scrimProgress.snapTo(1f)
             cardProgress.snapTo(1f)
         } else {
-            // التعتيم يتأخر ~48ms عند الاختفاء حتى تبدأ البطاقة بالانطواء قبل خبو السواد.
+            // التعتيم يخبو مع بداية الاختفاء (بلا تأخير) فلا يبقى غشاء داكن معلّقًا.
             val scrimJob = launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 170, delayMillis = 48)
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 160)
                 )
             }
             cardProgress.animateTo(
@@ -93,7 +93,8 @@ fun SpringDialog(
         }
     }
     val progress = cardProgress.value.coerceIn(0f, 1f)
-    val cardAlpha = progress
+    // البطاقة معتمة أثناء الانطواء؛ لا تتلاشى إلا في آخر ربع الحركة (يمنع الشبح/التعرّض المزدوج).
+    val cardAlpha = if (visible) 1f else (progress * 4f).coerceIn(0f, 1f)
     val cardScale = 0.88f + 0.12f * progress
     val cardOffsetY = 44f * (1f - progress)
 

@@ -264,7 +264,7 @@ fun App(onReady: () -> Unit = {}) {
                     visible = showSplash,
                     exit = fadeOut(animationSpec = motionEffects())
                 ) {
-                    SplashScreen()
+                    SplashScreen(settings = state.settings)
                 }
             }
         }

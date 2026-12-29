@@ -1,7 +1,8 @@
-﻿// v16 (2026-12-27): إصدار 1.3.35 — Nav3 الرسمي (NavigationBackHandler وحده) + إعداد klibs.io MCP
-// بلا oauth + توثيق فحص الاعتماديات (MaterialExpressiveTheme يبقى MaterialTheme لأن AndroidX يعرّفه internal).
-const CACHE = 'amsakiah-karar-v16';
-const APP_VERSION = '1.3.35';
+﻿// v17 (2026-12-29): إصدار 1.3.36 — إصلاح وقت المدينة المختارة على Web/Android/سطح المكتب
+// + انتقالات Fade Through بلا شبح + خروج الأوراق/الحوارات بلا تعرّض مزدوج
+// + رأس تقويم M3 Expressive منفصل العناصر + قوس شمس/قمر مطابق للمرجع + تباين القمر.
+const CACHE = 'amsakiah-karar-v17';
+const APP_VERSION = '1.3.36';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

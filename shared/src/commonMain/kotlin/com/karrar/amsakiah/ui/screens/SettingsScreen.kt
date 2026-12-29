@@ -101,10 +101,8 @@ import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * شاشة «الضبط والأوقات» — دمج ضبط الكفيل وV7 في أقسام منسدلة M3 Expressive.
@@ -679,13 +677,15 @@ private fun SettingsHero(
     val today = PrayerCalculator.todayDate(settings)
     val hijri = remember(settings, today) { PrayerCalculator.hijriFor(settings, today) }
 
-    // ساعة حيّة تحترم ضبط 12/24 — تُعرض بجانب المدينة (لا «pill» مزدوج).
-    val offsetHours = remember(settings) { PrayerCalculator.offsetHours(settings) }
+    // ساعة حيّة بمنطقة المدينة المختارة تحترم ضبط 12/24 — تُعرض بجانب المدينة (لا «pill» مزدوج).
+    // تحدَّث المنطقة كل ساعة مع تغيّر اللحظة فلا تبقى عالقة على إزاحة منتصف يوم سابق.
+    val zone = remember(settings.timeZoneId, settings.longitude, state.now.toEpochMilliseconds() / 3_600_000L) {
+        PrayerCalculator.zoneOf(settings)
+    }
+    val offsetHours = remember(settings, today) { PrayerCalculator.offsetHours(settings, today) }
     val is24 = settings.use24Hour
-    val (clockText, apSuffix) = remember(state.now.toEpochMilliseconds(), offsetHours, is24) {
-        val local = state.now
-            .plus((offsetHours * 3600).toInt().seconds)
-            .toLocalDateTime(TimeZone.UTC)
+    val (clockText, apSuffix) = remember(state.now.toEpochMilliseconds(), zone, is24) {
+        val local = state.now.toLocalDateTime(zone)
         fun two(v: Int) = v.toString().padStart(2, '0')
         if (is24) {
             "${two(local.hour)}:${two(local.minute)}:${two(local.second)}" to ""

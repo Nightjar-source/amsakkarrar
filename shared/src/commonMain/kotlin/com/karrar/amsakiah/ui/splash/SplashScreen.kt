@@ -44,7 +44,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karrar.amsakiah.core.settings.AppSettings
+import com.karrar.amsakiah.core.settings.SettingsDefaults
 import com.karrar.amsakiah.core.settings.SettingsStorage
+import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.resources.Res
 import com.karrar.amsakiah.resources.app_icon
 import com.karrar.amsakiah.ui.components.WeatherEffects
@@ -53,10 +56,7 @@ import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.startup.StartupGate
 import com.karrar.amsakiah.ui.theme.KararFonts
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
-import kotlin.time.Clock
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -116,7 +116,10 @@ private data class FloatingIcon(
  * الخلفية `#080514` مطابقة تمامًا لخلفية System Splash، كما في المرجع.
  */
 @Composable
-fun SplashScreen(modifier: Modifier = Modifier) {
+fun SplashScreen(
+    modifier: Modifier = Modifier,
+    settings: AppSettings = SettingsDefaults.instance
+) {
     val random = remember { Random(2026) }
     val stars = remember {
         List(150) {
@@ -156,10 +159,11 @@ fun SplashScreen(modifier: Modifier = Modifier) {
     }
 
     // حالة الطقس الحقيقية في السبلاش الثانوي: آخر رمز WMO محفوظ من التطبيق/العامل الدوري
-    // (مطر/ثلج/سحاب) + ليل أو نهار من ساعة الجهاز — نفس تأثيرات شاشة اليوم وقوس السماء.
+    // (مطر/ثلج/سحاب) + ليل أو نهار من ساعة المدينة المختارة (لا توقيت الجهاز) —
+    // نفس تأثيرات شاشة اليوم وقوس السماء.
     val weatherCode = remember { runCatching { SettingsStorage.readWeatherCode() }.getOrNull() }
-    val isNightNow = remember {
-        val hour = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
+    val isNightNow = remember(settings.timeZoneId, settings.longitude) {
+        val hour = PrayerCalculator.nowLocal(settings).hour
         hour < 6 || hour >= 18
     }
     // المسحة اللونية من قاعدة القواعد الوحيدة (نفس لون الطقس في القوس والودجت).

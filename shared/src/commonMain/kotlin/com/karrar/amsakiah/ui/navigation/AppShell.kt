@@ -847,12 +847,15 @@ fun AppShell(
 }
 
 /**
- * انتقال «انزلاق متتابع» نقي — بلا أي Fade In/Out:
- * - الداخلة تنزلق كاملة من حافة الاتجاه (100%) وتستقر فوق الخارجة.
- * - الخارجة تتراجع إلى الجهة المعاكسة (ثلث العرض) كطبقة خلفية متأخرة، فيبقى
- *   السياق البصري للشاشة السابقة ولا تظهر فجوة أو شفافية.
- * - زمن قصير بمنحنى Fluid الرسمي (`cubic-bezier(0.22, 1, 0.36, 1)`) حتى لا
- *   تتراكم شاشتان ثقيلتان معًا أطول من اللازم؛ والرجوع معكوس حرفيًا.
+ * انتقال «Fade Through» على معايير M3 Expressive — بديل الانزلاق المتزامن:
+ *
+ * لماذا؟ شاشات التطبيق شفافة فوق خلفية واحدة مشتركة في [AppShell]؛ فالانزلاق
+ * المتزامن كان يُبقي محتوى الشاشتين مرسومًا معًا فوق بعضه طوال الحركة فيظهر
+ * «تعرّض مزدوج/شبح» للنصوص. هنا:
+ * - الخارجة تتلاشى وتنكمش قليلًا أولًا (90ms) وتنتهي تمامًا.
+ * - ثم تدخل الجديدة بتلاشٍ + انزلاق أفقي خفيف (1/16 العرض باتجاه التنقل) +
+ *   تكبير طفيف (210ms) بانحناء Fluid الرسمي.
+ * فلا تتراكب الشاشتان بصريًا أبدًا، ويبقى الاتجاه محسوسًا في الدفع والرجوع.
  */
 private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTransform {
     if (reduceMotion) {
@@ -865,23 +868,27 @@ private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTrans
         )
     }
     val sign = if (direction >= 0) 1 else -1
-    val incomingSpec = tween<IntOffset>(
-        durationMillis = 260,
-        easing = KararTokens.Motion.Fluid
+    val outMs = 90
+    val inMs = 210
+    val outgoing = fadeOut(
+        animationSpec = tween(outMs, easing = KararTokens.Motion.Fluid)
+    ) + scaleOut(
+        animationSpec = tween(outMs, easing = KararTokens.Motion.Fluid),
+        targetScale = 0.96f
     )
-    // الخارجة تعيش أطول من الداخلة (300ms > 260ms): تُزال فقط بعد أن تستقر
-    // الداخلة فوقها بكامل الشاشة، فلا تختفي فجأة فيُرى وميض في منتصف الانتقال.
-    val outgoingSpec = tween<IntOffset>(
-        durationMillis = 300,
-        easing = KararTokens.Motion.Fluid
+    val incoming = fadeIn(
+        animationSpec = tween(inMs, delayMillis = outMs, easing = KararTokens.Motion.Fluid)
+    ) + slideInHorizontally(
+        animationSpec = tween(inMs, delayMillis = outMs, easing = KararTokens.Motion.Fluid)
+    ) { sign * it / 16 } + scaleIn(
+        animationSpec = tween(inMs, delayMillis = outMs, easing = KararTokens.Motion.Fluid),
+        initialScale = 0.98f
     )
-    // zIndex = 1f يُبقي الشاشة الداخلة دائمًا فوق الخارجة أثناء الانزلاق (بلا تبادل
-    // طبقات في منتصف الحركة يظهر كوميض/تداخل في بعض الإطارات).
     return ContentTransform(
-        slideInHorizontally(animationSpec = incomingSpec) { sign * it },
-        slideOutHorizontally(animationSpec = outgoingSpec) { -sign * it / 3 },
-        1f,
-        null
+        targetContentEnter = incoming,
+        initialContentExit = outgoing,
+        targetContentZIndex = 1f,
+        sizeTransform = null
     )
 }
 

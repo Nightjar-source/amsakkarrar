@@ -7,12 +7,15 @@ import com.karrar.amsakiah.core.astronomy.HijriDate
 import com.karrar.amsakiah.core.astronomy.OfflineCities
 import com.karrar.amsakiah.core.astronomy.PrayerTimes
 import com.karrar.amsakiah.core.settings.AppSettings
+import com.karrar.amsakiah.core.time.cityOffsetSeconds
+import com.karrar.amsakiah.core.time.cityTimeZone
 import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
+import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -78,25 +81,46 @@ object PrayerCalculator {
         }
     }
 
-    fun zoneOf(settings: AppSettings): TimeZone =
-        runCatching { TimeZone.of(settings.timeZoneId) }.getOrDefault(TimeZone.currentSystemDefault())
+    /**
+     * منطقة المدينة المختارة — لا رجوع أبدًا إلى `TimeZone.currentSystemDefault()`.
+     *
+     * على Web/WasmJS تفشل قاعدة IANA داخل kotlinx-datetime (يفتقد js-joda/timezone)،
+     * لذا يعيد [cityTimeZone] منطقة ثابتة الإزاحة مضبوطة على إزاحة المدينة عند
+     * اللحظة [epochMillis] عبر `Intl.DateTimeFormat`، فيبقى كل عرض (الساعة،
+     * التاريخ، القوس، الودجت) على توقيت المدينة المختارة لا على توقيت الجهاز.
+     */
+    fun zoneOf(
+        settings: AppSettings,
+        epochMillis: Long = Clock.System.now().toEpochMilliseconds()
+    ): TimeZone = cityTimeZone(settings.timeZoneId, epochMillis, settings.longitude)
+
+    /**
+     * إزاحة المدينة عن UTC بالثواني في منتصف نهار محلي لتاريخ محدد.
+     * نقدّر اللحظة بتوقيت UTC ثم نضبطها على منتصف النهار المحلي بجولتين،
+     * فتعمل على كل المنصات (بما فيها Web حيث لا تتوفر قاعدة IANA).
+     */
+    private fun offsetSecondsAtNoon(settings: AppSettings, date: LocalDate): Int {
+        val utcNoonMs = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 12, 0)
+            .toInstant(TimeZone.UTC)
+            .toEpochMilliseconds()
+        val first = cityOffsetSeconds(settings.timeZoneId, utcNoonMs, settings.longitude)
+        val localNoonMs = utcNoonMs - first * 1000L
+        return cityOffsetSeconds(settings.timeZoneId, localNoonMs, settings.longitude)
+    }
 
     /** إزاحة المنطقة عن UTC بالساعات في منتصف نهار تاريخ محدد. */
-    private fun offsetAtNoon(zone: TimeZone, date: LocalDate): Double =
-        zone.offsetAt(
-            LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 12, 0)
-                .toInstant(zone)
-        ).totalSeconds / 3600.0
+    private fun offsetAtNoon(settings: AppSettings, date: LocalDate): Double =
+        offsetSecondsAtNoon(settings, date) / 3600.0
 
     /**
      * أكبر/أصغر إزاحة خلال السنة — تُستخدم لوضعي «صيفي» و«شتوي» الإجباريين.
      * أخذ عيّنة من منتصف كل شهر يجعلها صحيحة في نصفي الكرة الأرضية وفي
      * المناطق التي تبدأ DST في تواريخ مختلفة (مثل المغرب).
      */
-    private fun extremeOffset(zone: TimeZone, year: Int, max: Boolean): Double {
-        var best = offsetAtNoon(zone, LocalDate(year, 1, 15))
+    private fun extremeOffset(settings: AppSettings, year: Int, max: Boolean): Double {
+        var best = offsetAtNoon(settings, LocalDate(year, 1, 15))
         for (month in 2..12) {
-            val value = offsetAtNoon(zone, LocalDate(year, month, 15))
+            val value = offsetAtNoon(settings, LocalDate(year, month, 15))
             best = if (max) maxOf(best, value) else minOf(best, value)
         }
         return best
@@ -110,12 +134,37 @@ object PrayerCalculator {
      * التوقيت الصيفي خاطئة بساعة كاملة. نحسب هنا إزاحة منتصف نهار `date`.
      */
     fun offsetHours(settings: AppSettings, date: LocalDate): Double {
-        val zone = zoneOf(settings)
         return when (settings.dstMode) {
-            "summer" -> extremeOffset(zone, date.year, max = true)
-            "winter" -> extremeOffset(zone, date.year, max = false)
-            else -> offsetAtNoon(zone, date)
+            "summer" -> extremeOffset(settings, date.year, max = true)
+            "winter" -> extremeOffset(settings, date.year, max = false)
+            else -> offsetAtNoon(settings, date)
         }
+    }
+
+    /**
+     * منطقة التاريخ نفسه لإسناد مواعيده إلى لحظة مطلقة — ثابتة الإزاحة على إزاحة
+     * منتصف نهار [date] نفسها التي حُسبت بها المواعيد (`offsetHours`)، فيتطابق
+     * التحويل مع الحساب على كل المنصات بما فيها أوضاع «صيفي/شتوي» الإجبارية وWeb.
+     */
+    fun zoneForDate(settings: AppSettings, date: LocalDate): TimeZone {
+        val offsetSec = (offsetHours(settings, date) * 3600.0).roundToInt()
+        return FixedOffsetTimeZone(UtcOffset(seconds = offsetSec))
+    }
+
+    /** بداية اليوم المحلي (منتصف الليل) لتاريخ المدينة المختارة كطابع UTC بالملي ثانية. */
+    fun dayStartEpochMs(settings: AppSettings, date: LocalDate): Long {
+        val utcMidnightMs = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 0, 0)
+            .toInstant(TimeZone.UTC)
+            .toEpochMilliseconds()
+        val first = cityOffsetSeconds(settings.timeZoneId, utcMidnightMs, settings.longitude)
+        var offset = cityOffsetSeconds(settings.timeZoneId, utcMidnightMs - first * 1000L, settings.longitude)
+        var ms = utcMidnightMs - offset * 1000L
+        val refined = cityOffsetSeconds(settings.timeZoneId, ms, settings.longitude)
+        if (refined != offset) {
+            offset = refined
+            ms = utcMidnightMs - offset * 1000L
+        }
+        return ms
     }
 
     fun offsetHours(settings: AppSettings): Double = offsetHours(settings, todayDate(settings))
@@ -263,6 +312,16 @@ object PrayerCalculator {
 
     fun secondsOfDay(now: kotlinx.datetime.LocalDateTime): Int =
         now.hour * 3600 + now.minute * 60 + now.second
+
+    /** ساعة المدينة المختارة الآن (ساعة/دقيقة/ثانية) — بلا أي رجوع لتوقيت الجهاز. */
+    data class CityClock(val hour: Int, val minute: Int, val second: Int) {
+        val secondsOfDay: Int get() = hour * 3600 + minute * 60 + second
+    }
+
+    fun cityClockNow(settings: AppSettings): CityClock {
+        val ldt = nowLocal(settings)
+        return CityClock(ldt.hour, ldt.minute, ldt.second)
+    }
 
     fun nowLocal(settings: AppSettings): kotlinx.datetime.LocalDateTime =
         Clock.System.now().toLocalDateTime(zoneOf(settings))

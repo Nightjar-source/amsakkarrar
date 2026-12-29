@@ -69,6 +69,8 @@ fun CityPickerSheet(
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<OfflineCity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    // فتح الضبط ينتظر اكتمال خروج الورقة أولًا (يمنع ظهور الشاشة الجديدة تحت الورقة أثناء انزلاقها).
+    var openSettingsAfterExit by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val permissions = rememberPermissionController()
 
@@ -107,7 +109,13 @@ fun CityPickerSheet(
         containerColor = KararColors.Card,
         imePadding = true,
         contentPadding = PaddingValues(horizontal = 16.dp),
-        maxHeight = 640.dp
+        maxHeight = 640.dp,
+        onExitFinished = {
+            if (openSettingsAfterExit) {
+                openSettingsAfterExit = false
+                onOpenSettings?.invoke()
+            }
+        }
     ) {
         Column(
             modifier = Modifier
@@ -138,8 +146,8 @@ fun CityPickerSheet(
                             .clip(RoundedCornerShape(50))
                             .background(KararColors.Teal.copy(alpha = 0.14f))
                             .clickable {
+                                openSettingsAfterExit = true
                                 onDismiss()
-                                onOpenSettings()
                             }
                             .padding(horizontal = 11.dp, vertical = 7.dp)
                     ) {

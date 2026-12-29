@@ -5,9 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.karrar.amsakiah.core.time.cityOffsetSeconds
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -55,10 +54,9 @@ data class OfflineCity(
     /** مفتاح ثابت فريد للقوائم (بلا تكرار حتى مع أسماء متطابقة). */
     val stableId: String get() = "$name|$country|$lat|$lon|$kind"
 
-    /** فرق التوقيت بالساعات عن UTC في اللحظة الحالية */
-    fun offsetHoursNow(): Double = runCatching {
-        TimeZone.of(timeZoneId).offsetAt(Clock.System.now()).totalSeconds / 3600.0
-    }.getOrDefault(0.0)
+    /** فرق التوقيت بالساعات عن UTC في اللحظة الحالية (يعمل على Web أيضًا عبر Intl) */
+    fun offsetHoursNow(): Double =
+        cityOffsetSeconds(timeZoneId, Clock.System.now().toEpochMilliseconds(), lon) / 3600.0
 
     fun toCity(): City = City(country, name, lat, lon, offsetHoursNow())
 }

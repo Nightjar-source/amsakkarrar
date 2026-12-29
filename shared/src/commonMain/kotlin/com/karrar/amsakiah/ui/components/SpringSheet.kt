@@ -76,6 +76,8 @@ fun SpringSheet(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     /** إظهار مقضة السحب (توصية M3 Expressive للأوراق السفلية). */
     dragHandle: Boolean = true,
+    /** يُستدعى مرة واحدة بعد اكتمال حركة الخروج فعليًا (للتوجيه دون أن يظهر تحت الورقة). */
+    onExitFinished: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     // «تقليل الحركة»: لا انزلاق، والورقة تظهر/تختفي فورًا.
@@ -102,11 +104,12 @@ fun SpringSheet(
             scrimProgress.snapTo(1f)
             sheetProgress.snapTo(1f)
         } else {
-            // التعتيم يسبق الورقة قليلًا (تأخير 56ms) حتى تبدأ الورقة بالانزلاق قبل أن يخبو السواد.
+            // التعتيم يخبو فورًا مع بداية الانزلاق (لا تأخير) حتى لا يبقى غشاء داكن
+            // معلّقًا فوق الشاشة بعد أن تبدأ الورقة بالخروج.
             val scrimJob = launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 170, delayMillis = 56)
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 160)
                 )
             }
             sheetProgress.animateTo(
@@ -117,14 +120,19 @@ fun SpringSheet(
             // كان فكّها عند انتهاء الورقة وحدها يقفز بالتعتيمة المتبقية = ومضة الغلق.
             scrimJob.join()
             composing = false
+            onExitFinished?.invoke()
         }
     }
 
     // إزاحة الإخفاء بالدينز (وليس 420 بكسل ثابتة!) حتى تخرج الورقة كاملة خارج الشاشة
     // مهما كان ارتفاعها أو كثافة الجهاز (420px على شاشة 3x = 140dp فقط تسبب قطعًا/قفزة).
     val hiddenOffsetPx = with(LocalDensity.current) { 760.dp.toPx() }
-    val sheetAlpha = sheetProgress.value.coerceIn(0f, 1f)
-    val sheetOffset = (1f - sheetAlpha) * hiddenOffsetPx
+    val sheetProgressValue = sheetProgress.value.coerceIn(0f, 1f)
+    // الورقة تبقى **معتمة تمامًا** أثناء الانزلاق للأسفل؛ التلاشي لا يبدأ إلا في آخر
+    // ربع الحركة. ربط الشفافية بالإزاحة (سابقًا) كان يجعل الورقة نصف شفافة فوق الشاشة
+    // أثناء الخروج فيظهر «تعرّض مزدوج»/شبح للشاشة السفلية خلف محتوى الورقة.
+    val sheetAlpha = if (visible) 1f else (sheetProgressValue * 4f).coerceIn(0f, 1f)
+    val sheetOffset = (1f - sheetProgressValue) * hiddenOffsetPx
 
     if (!composing) return
 

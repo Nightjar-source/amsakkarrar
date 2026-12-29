@@ -47,8 +47,8 @@ object UnifiedDayModel {
         tomorrowTimes: Map<String, Double>,
         nowOverride: Instant? = null
     ): UnifiedDay {
-        val zone = PrayerCalculator.zoneOf(settings)
         val instant = nowOverride ?: Instant.fromEpochMilliseconds(nowEpochMs)
+        val zone = PrayerCalculator.zoneOf(settings, instant.toEpochMilliseconds())
         val ldt = instant.toLocalDateTime(zone)
         val date = ldt.date
         val nowSeconds = PrayerCalculator.secondsOfDay(ldt)
@@ -74,8 +74,8 @@ object UnifiedDayModel {
 
     /** يبني اللقطة محسوبًا أوقاتها من `PrayerCalculator` (نفس مصدر PrayerSchedule). */
     fun snapshot(nowEpochMs: Long, settings: AppSettings, nowOverride: Instant? = null): UnifiedDay {
-        val zone = PrayerCalculator.zoneOf(settings)
         val instant = nowOverride ?: Instant.fromEpochMilliseconds(nowEpochMs)
+        val zone = PrayerCalculator.zoneOf(settings, instant.toEpochMilliseconds())
         val date = instant.toLocalDateTime(zone).date
         val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
         val tomorrowTimes = PrayerCalculator.adjustedTimes(

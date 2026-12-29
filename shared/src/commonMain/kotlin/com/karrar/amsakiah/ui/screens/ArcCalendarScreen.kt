@@ -160,6 +160,17 @@ fun ArcCalendarScreen(
         val todayTimes = remember(settings, today) {
             PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, today), settings)
         }
+        // أوقات شروق/غروب القمر لتاريخ اليوم بتوقيت المدينة المختارة (لا الجهاز)
+        val dayStartMs = remember(today, settings) {
+            PrayerCalculator.dayStartEpochMs(settings, today)
+        }
+        val moonRiseSet = remember(dayStartMs, settings.latitude, settings.longitude) {
+            com.karrar.amsakiah.core.astronomy.SkyBodyCalculator.moonRiseSet(
+                dayStartMs,
+                settings.latitude,
+                settings.longitude
+            )
+        }
         val visibleTodayIds = remember(settings, today) { PrayerCalculator.visibleIds(settings, today) }
         val nextPrayerId = remember(settings, today, nowSeconds / 60) {
             // نفس منطق «الصلاة القادمة» الموحّد (PrayerSchedule) المستخدم في الإشعارات والودجت.
@@ -228,7 +239,10 @@ fun ArcCalendarScreen(
                             moonPhase = moonPhase,
                             use24Hour = settings.use24Hour,
                             compact = true,
-                            southernHemisphere = settings.latitude < 0.0
+                            southernHemisphere = settings.latitude < 0.0,
+                            sunriseHour = todayTimes["sunrise"],
+                            sunsetHour = todayTimes["sunset"],
+                            moonRiseSet = moonRiseSet
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -291,8 +305,10 @@ fun ArcCalendarScreen(
             }
         }
 
-        // ---------- رأس ثابت عائم: عنوان + التاريخ/المسار (كارت مستطيل أنيق) ----------
-        Column(
+        // ---------- رأس ثابت عائم بثلاثة عناصر M3 Expressive منفصلة ----------
+        // (زر الرجوع) + (شكل العنوان والتاريخ) + (كبسولة التنقل بين الشهرين) — كلٌّ
+        // بشكل مستقل عائم فوق الخلفية بدل صندوق واحد جامع لكل الأزرار والعنوان.
+        Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -301,41 +317,49 @@ fun ArcCalendarScreen(
                     end = 12.dp + endInset,
                     top = topInset + 6.dp
                 )
-                .onSizeChanged { size -> headerHeightPx = size.height }
-                .clip(RoundedCornerShape(22.dp))
-                .background(palette.surfaceHigh.copy(alpha = 0.95f))
-                .border(1.dp, palette.border, RoundedCornerShape(22.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .onSizeChanged { size -> headerHeightPx = size.height },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            CalendarHeaderIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                description = "رجوع",
+                onClick = onBack
+            )
+            // شكل العنوان — عنصر مستقل بزوايا ناعمة وعنوان + سطر التاريخ الموحد.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.surfaceHigh.copy(alpha = 0.95f))
+                    .border(1.dp, palette.border, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
             ) {
-                CalendarHeaderIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    description = "رجوع",
-                    onClick = onBack
+                Text(
+                    text = "تقويم مواقيت الصلاة",
+                    color = palette.textPrimary,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "تقويم مواقيت الصلاة",
-                        color = palette.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = todayLine,
-                        color = palette.textMuted,
-                        fontSize = 9.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                // سهم الشهر السابق — أيقونة متجهية مركّزة في منتصف الزر بدل محرف نصي مائل.
-                CalendarHeaderIconButton(
+                Text(
+                    text = todayLine,
+                    color = palette.textMuted,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            // كبسولة تنقل الشهرين — سطح مستقل يجمع السهمين بفاصل رفيع.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.surfaceHigh.copy(alpha = 0.95f))
+                    .border(1.dp, palette.border, RoundedCornerShape(22.dp)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CalendarHeaderNavButton(
                     icon = Icons.Filled.KeyboardArrowRight,
                     description = "الشهر السابق",
                     onClick = {
@@ -343,8 +367,13 @@ fun ArcCalendarScreen(
                         if (month == 1) { month = 12; year -= 1 } else month -= 1
                     }
                 )
-                // سهم الشهر التالي
-                CalendarHeaderIconButton(
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(20.dp)
+                        .background(palette.border)
+                )
+                CalendarHeaderNavButton(
                     icon = Icons.Filled.KeyboardArrowLeft,
                     description = "الشهر التالي",
                     onClick = {
@@ -390,6 +419,36 @@ private fun CalendarHeaderIconButton(
             .pressScale(source, 0.90f)
             .background(palette.surface, shape)
             .border(1.dp, palette.border, shape)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = palette.textPrimary,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+/** زر سهم داخلي شفاف داخل كبسولة التنقل بين الأشهر (الخلفية للسطح الأب). */
+@Composable
+private fun CalendarHeaderNavButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    val palette = LocalKararPalette.current
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .pressScale(source, 0.90f)
+            .clip(CircleShape)
             .clickable(
                 interactionSource = source,
                 indication = LocalIndication.current,

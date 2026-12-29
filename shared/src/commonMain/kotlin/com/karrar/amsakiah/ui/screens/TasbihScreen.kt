@@ -78,6 +78,7 @@ import com.karrar.amsakiah.core.data.TasbihPresets
 import com.karrar.amsakiah.core.feedback.playTasbihClick
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.core.feedback.playTasbihComplete
+import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
@@ -91,7 +92,6 @@ import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 // الألوان تقرأ من اللوحة الحالية حتى يتبدّل الوضع الداكن/الفاتح فورًا —
@@ -128,8 +128,10 @@ fun TasbihScreen(state: AppState, contentPadding: PaddingValues) {
     var showResetAllConfirm by remember { mutableStateOf(false) }
     var showAddDhikr by remember { mutableStateOf(false) }
 
-    val todayKey = remember {
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+    // تاريخ اليوم بتوقيت المدينة المختارة (لا توقيت الجهاز) — يتحدّث عند عبور منتصف ليل المدينة.
+    val todayZone = remember(settings.timeZoneId, settings.longitude) { PrayerCalculator.zoneOf(settings) }
+    val todayKey = remember(settings.timeZoneId, state.now.toEpochMilliseconds() / 60_000L, todayZone) {
+        state.now.toLocalDateTime(todayZone).date.toString()
     }
 
     // تصفير عدّاد اليوم تلقائيًا عند تغيّر التاريخ (كما في مسبحة.html)

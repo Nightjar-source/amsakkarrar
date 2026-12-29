@@ -85,9 +85,11 @@ object PrayerSchedule {
 
     /** جدول الأحداث الموحد لكل التواريخ المطلوبة. */
     fun occurrences(settings: AppSettings, dates: List<LocalDate>): List<PrayerOccurrence> {
-        val zone = PrayerCalculator.zoneOf(settings)
         val result = ArrayList<PrayerOccurrence>(dates.size * PrayerMeta.order.size)
         for (date in dates) {
+            // منطقة التاريخ نفسه (منتصف نهاره المحلي) لا منطقة «الآن» — تضمن صحة
+            // التحويل عبر تغييرات التوقيت الصيفي وتطابق إزاحة حساب الأوقات على Web.
+            val zone = PrayerCalculator.zoneForDate(settings, date)
             val times = PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, date), settings)
             for (id in PrayerMeta.order) {
                 val raw = times[id] ?: continue

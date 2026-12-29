@@ -403,3 +403,12 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 ### 7) قرارات معلنة
 - `profileinstaller`/`lifecycle-viewmodel-navigation3` غير مستخدمتين (أُزيلتا سابقًا في v1.3.31) — لا تغيير.
 - `MaterialExpressiveTheme`/`MotionScheme` **لا تُستخدم** من `commonMain` لأن AndroidX material3 يعرّفهما internal في Kotlin metadata (CI 2026-12-27)؛ يبقى `MaterialTheme` + `KararTokens.Motion` هو المسار الرسمي المستقر على Android وCMP معًا.
+
+---
+
+## فحص 2026-12-29 — v1.3.36 (وقت المدينة + انتقالات + واجهات M3 Expressive)
+
+- **الاعتماديات:** لا إضافات ولا ترقيات جديدة؛ فحص klibs.io السابق (28 حزمة، 2026-12-27) ساري والمستقرات مثبتة في `gradle/libs.versions.toml`. `kotlinx-datetime` يبقى **0.7.1** (مواءمة material3 1.13.0؛ klibs يعيد `latestStableVersion: null`)، وGradle Wrapper يبقى **9.4.1**.
+- **إصلاح الوقت على Web بلا مكتبة جديدة:** بدل إضافة طبقة قاعدة IANA للويب، أُضيف جسر صغير عبر `Intl.DateTimeFormat` في `wasmJsMain/core/time/CityTime.wasmJs.kt` + `FixedOffsetTimeZone` (API مستقر في kotlinx-datetime 0.7.1). لا اعتمادية جديدة على `commonMain`.
+- **تطبيق القرار السابق:** بقي `MaterialTheme` + `KararTokens.Motion` (لم تُستخدم `MaterialExpressiveTheme`/`MotionScheme` internal)؛ التغييرات البصرية (رأس التقويم، قوس الشمس/القمر، خروج الأوراق، Fade Through) مبنية على واجهات Compose foundation/animation/material3 المستقرة.
+- **الإصدار:** رُفع إلى **1.3.36** (AppVersion، Android `versionCode 10839`، Desktop، Web مع `sw.js` v17 و`index.html` `sw.js?v=17`)؛ النتائج التفصيلية وCI في `docs/NEXT-SESSION.md`.

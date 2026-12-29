@@ -112,14 +112,15 @@ private fun DrawScope.drawRealisticMoonCore(
             addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
         }
 
-        // 3. الجانب المظلم (Earthshine — أزرق سماوي ليلي عميق يندمج طبيعيًا مع سماء الليل)
+        // 3. الجانب المظلم (Earthshine — أزرق سماوي ليلي واضح يبقى مرئيًا فوق
+        // السماء السوداء تمامًا، فلا يختفي قرص القمر في المحاق/الأهلّة الرقيقة)
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to Color(0xFF394D7A),
-                    0.55f to Color(0xFF2B3C67),
-                    0.85f to Color(0xFF202F54),
-                    1.0f to Color(0xFF172240)
+                    0.0f to Color(0xFF41588C),
+                    0.55f to Color(0xFF2F4374),
+                    0.85f to Color(0xFF25355C),
+                    1.0f to Color(0xFF1C2A4E)
                 ),
                 center = Offset(center.x + if (geom.isWaxing) -r * 0.12f else r * 0.12f, center.y - r * 0.12f),
                 radius = r * 1.15f
@@ -205,14 +206,15 @@ private fun DrawScope.drawRealisticMoonCore(
                 }
             }
 
-            // 6. التعتيم الحافي ثلاثي الأبعاد (3D Spherical Limb Darkening)
+            // 6. التعتيم الحافي ثلاثي الأبعاد (3D Spherical Limb Darkening) — مخفّف
+            // عند الحافة كي لا يذوب القرص المظلم في سواد السماء
             drawCircle(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
                         0.0f to Color.Transparent,
-                        0.76f to Color.Transparent,
-                        0.92f to Color(0x280D1528),
-                        1.0f to Color(0x66080E1E)
+                        0.80f to Color.Transparent,
+                        0.93f to Color(0x220D1528),
+                        1.0f to Color(0x4D080E1E)
                     ),
                     center = center,
                     radius = r
@@ -222,12 +224,18 @@ private fun DrawScope.drawRealisticMoonCore(
             )
         }
 
-        // 7. حافة دائرية محددة + رشقة ضوء على الطرف المضيء: يُقرأ القرص كدائرة
-        // قمر حقيقية بحافة مرسومة، والإضاءة تلمّع من الجهة المواجهة للشمس.
+        // 7. هالة حافة خارجية خفيفة + حافة دائرية محددة + رشقة ضوء على الطرف
+        // المضيء: يُقرأ القرص كدائرة قمر حقيقية بحافة واضحة على السماء الداكنة،
+        // والإضاءة تلمّع من الجهة المواجهة للشمس حتى في الأهلّة الرقيقة.
         drawCircle(
-            color = Color(0x2EE8F0FF),
+            color = Color(0x2EDCE6FA),
+            radius = r * 1.04f,
+            style = Stroke(width = max(1.6f, r * 0.075f))
+        )
+        drawCircle(
+            color = Color(0x80D8E6FF),
             radius = r,
-            style = Stroke(width = max(1f, r * 0.025f))
+            style = Stroke(width = max(1.2f, r * 0.032f))
         )
         if (!geom.isNewMoon) {
             val litLimb = Path().apply {
@@ -239,9 +247,26 @@ private fun DrawScope.drawRealisticMoonCore(
             }
             drawPath(
                 path = litLimb,
-                color = Color(0x59FFF3D6),
-                style = Stroke(width = max(1.2f, r * 0.05f))
+                color = Color(0x99FFE8B0),
+                style = Stroke(width = max(1.4f, r * 0.06f))
             )
+            // شفة ضوء رفيعة على الحد الفاصل المضيء تُبرز انحناء الهلال
+            val crescent = geom.isWaxing == (k < 0.5f)
+            if (!geom.isFullMoon && k > 0.02f) {
+                val baseRx = max(geom.rx * r, r * 0.004f)
+                val terminatorArc = Path().apply {
+                    addArc(
+                        Rect(center.x - baseRx, center.y - r, center.x + baseRx, center.y + r),
+                        90f,
+                        if (crescent) -180f else 180f
+                    )
+                }
+                drawPath(
+                    path = terminatorArc,
+                    color = Color(0x55FFF3D6),
+                    style = Stroke(width = max(1f, r * 0.035f))
+                )
+            }
         }
     }
 }

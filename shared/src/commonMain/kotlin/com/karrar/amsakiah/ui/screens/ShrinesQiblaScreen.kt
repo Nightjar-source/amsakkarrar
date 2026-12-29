@@ -69,7 +69,6 @@ import com.karrar.amsakiah.ui.theme.KararColors
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.cos
@@ -316,10 +315,9 @@ fun ShrinesQiblaScreen(state: AppState, contentPadding: PaddingValues) {
             val moonAgeDays = remember(moon.ageDays) {
                 ((moon.ageDays * 10.0).roundToInt() / 10.0).toString()
             }
-            val dayStartMs = remember(today, zone) {
-                LocalDateTime(today.year, today.monthNumber, today.dayOfMonth, 0, 0)
-                    .toInstant(zone)
-                    .toEpochMilliseconds()
+            val dayStartMs = remember(today, settings) {
+                // بداية اليوم المحلي للمدينة المختارة (تعمل على Web بلا قاعدة IANA)
+                PrayerCalculator.dayStartEpochMs(settings, today)
             }
             val moonRiseSet = remember(dayStartMs, settings.latitude, settings.longitude) {
                 SkyBodyCalculator.moonRiseSet(dayStartMs, settings.latitude, settings.longitude)

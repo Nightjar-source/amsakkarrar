@@ -29,12 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,8 +56,6 @@ import com.karrar.amsakiah.ui.components.SectionTitle
 import com.karrar.amsakiah.ui.components.SunGlyph
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.SkyTheme
-import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -143,6 +139,8 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
     val nowMs = state.now.toEpochMilliseconds()
     val nowLdt = remember(nowMs, zone) { state.now.toLocalDateTime(zone) }
     val date = nowLdt.date
+    // ثواني اليوم بتوقيت المدينة المختارة (لا توقيت الجهاز) لمعاينة سماء الودجت الحيّة
+    val secondsOfDay = nowLdt.hour * 3600 + nowLdt.minute * 60 + nowLdt.second
     val hijri = remember(settings, date) { PrayerCalculator.hijriFor(settings, date) }
     // طور القمر الفلكي الحقيقي للعرض في معاينة الكشيدة (نفس القوس والودجت)
     val moonPhase = remember(nowMs / 60_000L) {
@@ -295,7 +293,7 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
                 Text(def.description, color = KararColors.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 Spacer(Modifier.height(10.dp))
 
-                WidgetPreviewFrame(style = style, accent = def.accent) {
+                WidgetPreviewFrame(style = style, accent = def.accent, secondsOfDay = secondsOfDay) {
                     when (def.key) {
                         WidgetPinBridge.TODAY -> TodayPreview(
                             hijriDay = hijri.day,
@@ -448,25 +446,15 @@ private fun StyleChip(
 // ============================================================================
 //  إطار المعاينة + الأشكال السبعة
 // ============================================================================
-private fun currentSecondsOfDay(): Int {
-    val ldt = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-    return ldt.hour * 3600 + ldt.minute * 60 + ldt.second
-}
-
 @Composable
 private fun WidgetPreviewFrame(
     style: String,
     accent: Color,
+    secondsOfDay: Int,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // معاينة حيّة حقيقية: الوقت يتقدّم كل ثانية والسماء تُشتق من اللحظة الفعلية
-    // (نفس مصدر ألوان شاشة اليوم وSkyTheme) بدل لون ثابت.
-    val secondsOfDay by produceState(initialValue = currentSecondsOfDay()) {
-        while (true) {
-            value = currentSecondsOfDay()
-            delay(1000L)
-        }
-    }
+    // معاينة حيّة حقيقية: الوقت يتقدّم كل ثانية والسماء تُشتق من ساعة المدينة المختارة
+    // (نفس مصدر ألوان شاشة اليوم وSkyTheme) بدل لون ثابت أو توقيت الجهاز.
     val (skyTop, skyBottom, glow) = remember(secondsOfDay) {
         SkyTheme.getDynamicSkyColors(secondsOfDay.toFloat(), null)
     }
