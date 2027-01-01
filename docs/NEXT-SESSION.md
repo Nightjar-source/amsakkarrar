@@ -24,7 +24,7 @@
    - `ModePill`: `heightIn(min = 36.dp)` + `contentAlignment = Alignment.Center` + `textAlign = TextAlign.Center`.
    - زر «اليوم» أُعيد تصميمه (`TodayPill`): سطح `SurfaceHigh` + حد + نص ذهبي موسّط + `pressScale` + هدف لمس 36dp بدل الحبة الشفافة الباهتة.
 6. **الإصدار:** `AppVersion.NAME = 1.3.37`، Android `versionCode 10840`/`versionName 1.3.37`، Desktop `packageVersion 1.3.37`، `sw.js` (`amsakiah-karar-v18` + `APP_VERSION='1.3.37'`)، `index.html` (`V='1.3.37'` + `sw.js?v=18`). لا تغييرات اعتماديات (`kotlinx-datetime` 0.7.1 باقٍ، Gradle Wrapper 9.4.1 مثبّت).
-7. **التحقق:** التجميع المحلي **نجح** (`:shared:compileAndroidMain` و`:androidApp:compileDebugKotlin` — BUILD SUCCESSFUL، لا أخطاء). CI الوسم ونتائج النشر تُملأ بعد الدفع والوسم.
+7. **التحقق:** التجميع المحلي **نجح** (`:shared:compileAndroidMain` و`:androidApp:compileDebugKotlin` — BUILD SUCCESSFUL، لا أخطاء). الالتزام `66c04d5` على `main`، وسم `v1.3.37`، CI الوسم `53153902969`: **نجح بالكامل** (Android APK ✅، iOS XCFramework ✅، Windows MSI/ZIP ✅، Web PWA + Pages ✅). GitHub Release «إمساكية كرار 2026 v1.3.37» نُشر بـ6 أصول (`amsakkarrar-release.apk`، `androidApp-release.apk`، `amsakkarrar-windows-x64.msi`، `amsakkarrar-windows-x64.zip`، `amsakkarrar-web-pwa.zip`، `amsakkarrar-ios-xcframework.zip`). الموقع الحي مؤكد: `index.html` يعرض `var V = '1.3.37'` و`sw.js?v=18`، و`sw.js` يعرض `CACHE = 'amsakiah-karar-v18'` و`APP_VERSION = '1.3.37'`. لم يُتحقق بصريًا/حيًا من حركات الأجهزة الحقيقية أو تبديل الودجت عند الصلاة بعد (يحتاج تجربة المالك).
 
 **التالي:** اختبار المستخدم الفعلي للحركات/الانتقالات على الأجهزة الحقيقية وبقية مهام الخطة في `docs/MASTER-PLAN-amsak3d.md`.
 
