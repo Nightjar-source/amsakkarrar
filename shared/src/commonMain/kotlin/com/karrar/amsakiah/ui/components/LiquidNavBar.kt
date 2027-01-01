@@ -168,14 +168,25 @@ fun LiquidFloatingBottomBar(
                 label = "bar-offset"
             )
             // المؤشر النشط — كبسولة ذهبية صلبة (تباين مضمون فوق أي خلفية) بشكل M3 Expressive.
+            // أثناء السحب يتمدد رأسيًا قليلًا ويلين طرفاه (فقاعة سائلة) ثم يعود بنابض.
             val indicatorCorner by animateDpAsState(
-                targetValue = 18.dp,
+                targetValue = if (dragFraction != null) 14.dp else 18.dp,
                 animationSpec = motionSpatialFluid(),
                 label = "nav-indicator-corner"
             )
+            val indicatorLift = animateFloatAsState(
+                targetValue = if (dragFraction != null) 1f else 0f,
+                animationSpec = motionSpatial(dampingRatio = 0.62f),
+                label = "nav-indicator-lift"
+            )
             Box(
                 modifier = Modifier
-                    .graphicsLayer { translationX = offsetX * density }
+                    .graphicsLayer {
+                        translationX = offsetX * density
+                        val lift = indicatorLift.value
+                        scaleY = 1f + 0.08f * lift
+                        scaleX = 1f - 0.02f * lift
+                    }
                     .fillMaxHeight()
                     .width(slotWidth)
                     .padding(horizontal = 4.dp)
@@ -347,9 +358,19 @@ fun LiquidVerticalRail(
                 animationSpec = if (dragFraction != null) snap<Float>() else motionSpatial(),
                 label = "rail-offset"
             )
+            val railLift = animateFloatAsState(
+                targetValue = if (dragFraction != null) 1f else 0f,
+                animationSpec = motionSpatial(dampingRatio = 0.62f),
+                label = "rail-indicator-lift"
+            )
             Box(
                 modifier = Modifier
-                    .graphicsLayer { translationY = offsetY * density }
+                    .graphicsLayer {
+                        translationY = offsetY * density
+                        val lift = railLift.value
+                        scaleX = 1f + 0.06f * lift
+                        scaleY = 1f - 0.02f * lift
+                    }
                     .fillMaxWidth()
                     .height(slotHeight)
                     .padding(horizontal = 2.dp)

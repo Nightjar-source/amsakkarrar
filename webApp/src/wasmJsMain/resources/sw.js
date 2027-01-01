@@ -1,8 +1,7 @@
-﻿// v17 (2026-12-29): إصدار 1.3.36 — إصلاح وقت المدينة المختارة على Web/Android/سطح المكتب
-// + انتقالات Fade Through بلا شبح + خروج الأوراق/الحوارات بلا تعرّض مزدوج
-// + رأس تقويم M3 Expressive منفصل العناصر + قوس شمس/قمر مطابق للمرجع + تباين القمر.
-const CACHE = 'amsakiah-karar-v17';
-const APP_VERSION = '1.3.36';
+﻿// v18 (2026-12-30): إصدار 1.3.37 — تباين القوس/حبوب التقويم + حركة M3 Expressive + استباق انتهاء عدّاد الودجت
+// (ألوان متكيفة من اللوحة الدلالية للقوس غير النشط والنقاط والشروق/الغروب/القمر).
+const CACHE = 'amsakiah-karar-v18';
+const APP_VERSION = '1.3.37';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

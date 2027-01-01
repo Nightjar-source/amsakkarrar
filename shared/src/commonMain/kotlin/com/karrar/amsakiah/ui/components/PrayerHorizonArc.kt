@@ -42,6 +42,7 @@ import com.karrar.amsakiah.core.day.dayCycleAt
 import com.karrar.amsakiah.core.state.PrayerCalculator
 import com.karrar.amsakiah.ui.motion.motionEffects
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.theme.LocalKararPalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -105,6 +106,21 @@ fun PrayerHorizonArc(
     val moonriseText = formatTimeOrDash(moonRiseSet?.moonriseHour)
     val moonsetText = formatTimeOrDash(moonRiseSet?.moonsetHour)
 
+    // ألوان متكيفة مع الوضعين: على الأسطح الفاتحة تُقرأ من اللوحة الدلالية
+    // لضمان تباين واضح للقوس والنقاط ونصوص الشروق/الغروب/القمر.
+    val palette = LocalKararPalette.current
+    val inactiveArcColor =
+        if (palette.isDark) Color.White.copy(alpha = 0.22f) else palette.textMuted.copy(alpha = 0.45f)
+    val dotColor =
+        if (palette.isDark) Color.White.copy(alpha = 0.78f) else palette.textMuted.copy(alpha = 0.60f)
+    val nextDotColor = if (palette.isDark) Color(0xFFFFD700) else palette.gold
+    val sunriseColor = if (palette.isDark) Color(0xFFFFD54F) else palette.gold
+    val sunsetColor = if (palette.isDark) Color(0xFFFFB74D) else palette.goldDeep
+    val sunriseTextColor = if (palette.isDark) Color(0xFFFFE082) else palette.gold
+    val sunsetTextColor = if (palette.isDark) Color(0xFFFDE0A6) else palette.goldDeep
+    val moonTextColor = if (palette.isDark) Color(0xFFD6E4FF) else palette.sky
+    val moonArrowColor = if (palette.isDark) Color(0xFFB8D4FF) else palette.sky
+
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val sunLabelAlign = if (rtl) Alignment.BottomEnd else Alignment.BottomStart
     val setLabelAlign = if (rtl) Alignment.BottomStart else Alignment.BottomEnd
@@ -152,7 +168,7 @@ fun PrayerHorizonArc(
                 }
                 drawPath(
                     path = inactivePath,
-                    color = Color.White.copy(alpha = 0.20f),
+                    color = inactiveArcColor,
                     style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
                 )
 
@@ -187,7 +203,7 @@ fun PrayerHorizonArc(
                         val p = curvePoint(t)
                         val isNext = id == targetId
                         drawCircle(
-                            color = if (isNext) Color(0xFFFFD700) else Color.White.copy(alpha = 0.78f),
+                            color = if (isNext) nextDotColor else dotColor,
                             radius = (if (isNext) 3.6f else 2.4f).dp.toPx(),
                             center = p
                         )
@@ -268,14 +284,14 @@ fun PrayerHorizonArc(
                 ) {
                     SunHorizonGlyph(
                         sunset = false,
-                        color = Color(0xFFFFD54F),
+                        color = sunriseColor,
                         modifier = Modifier.size(if (compact) 15.dp else 17.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = sunriseText,
                         style = timeStyle,
-                        color = Color(0xFFFFE082)
+                        color = sunriseTextColor
                     )
                 }
                 Row(
@@ -285,12 +301,12 @@ fun PrayerHorizonArc(
                     Text(
                         text = sunsetText,
                         style = timeStyle,
-                        color = Color(0xFFFDE0A6)
+                        color = sunsetTextColor
                     )
                     Spacer(Modifier.width(4.dp))
                     SunHorizonGlyph(
                         sunset = true,
-                        color = Color(0xFFFFB74D),
+                        color = sunsetColor,
                         modifier = Modifier.size(if (compact) 15.dp else 17.dp)
                     )
                 }
@@ -308,7 +324,7 @@ fun PrayerHorizonArc(
             ) {
                 MoonHorizonArrow(
                     up = true,
-                    color = Color(0xFFB8D4FF),
+                    color = moonArrowColor,
                     modifier = Modifier.size(10.dp)
                 )
                 Spacer(Modifier.width(3.dp))
@@ -319,7 +335,7 @@ fun PrayerHorizonArc(
                         fontWeight = FontWeight.SemiBold,
                         textDirection = TextDirection.Ltr
                     ),
-                    color = Color(0xFFD6E4FF)
+                    color = moonTextColor
                 )
                 Spacer(Modifier.width(10.dp))
                 // قرص طور القمر على خلفية ليلية داكنة ليبرز القرص والهلال بوضوح
@@ -354,12 +370,12 @@ fun PrayerHorizonArc(
                         fontWeight = FontWeight.SemiBold,
                         textDirection = TextDirection.Ltr
                     ),
-                    color = Color(0xFFD6E4FF)
+                    color = moonTextColor
                 )
                 Spacer(Modifier.width(3.dp))
                 MoonHorizonArrow(
                     up = false,
-                    color = Color(0xFFB8D4FF),
+                    color = moonArrowColor,
                     modifier = Modifier.size(10.dp)
                 )
             }

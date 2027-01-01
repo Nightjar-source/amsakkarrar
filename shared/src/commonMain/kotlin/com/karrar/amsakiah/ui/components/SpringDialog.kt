@@ -67,16 +67,30 @@ fun SpringDialog(
     // «تقليل الحركة»: لا حركة خروج ننتظرها، والبطاقة تظهر/تختفي فورًا بلا زووم.
     val reduceMotion = rememberReduceMotion()
     var composing by remember { mutableStateOf(visible) }
-    val cardProgress = remember { Animatable(if (visible) 1f else 0f) }
-    val scrimProgress = remember { Animatable(if (visible) 1f else 0f) }
+    val cardProgress = remember { Animatable(0f) }
+    val scrimProgress = remember { Animatable(0f) }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) {
-            // الظهور فوري (بلا تأخير زمني) — التعتيم والبطاقة يظهران في الإطار الأول،
-            // وحركة الخروج وحدها نابضة مائية سلسة.
             composing = true
-            scrimProgress.snapTo(1f)
-            cardProgress.snapTo(1f)
-        } else {
+            if (reduceMotion) {
+                scrimProgress.snapTo(1f)
+                cardProgress.snapTo(1f)
+            } else {
+                // الدخول: تعتيمة سريعة (Effects) + بطاقة تتكبر وتنزلق قليلًا بنابض Spatial
+                // حيوي — بلا انتظار حركة قبل التفاعل وبلا جسم شبه شفاف فوق المحتوى.
+                launch {
+                    scrimProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 180)
+                    )
+                }
+                cardProgress.snapTo(0f)
+                cardProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.84f, stiffness = 360f)
+                )
+            }
+        } else if (composing) {
             // التعتيم يخبو مع بداية الاختفاء (بلا تأخير) فلا يبقى غشاء داكن معلّقًا.
             val scrimJob = launch {
                 scrimProgress.animateTo(
@@ -93,7 +107,7 @@ fun SpringDialog(
         }
     }
     val progress = cardProgress.value.coerceIn(0f, 1f)
-    // البطاقة معتمة أثناء الانطواء؛ لا تتلاشى إلا في آخر ربع الحركة (يمنع الشبح/التعرّض المزدوج).
+    // البطاقة معتمة أثناء الدخول والانطواء؛ لا تتلاشى إلا في آخر ربع حركة الخروج (يمنع الشبح/التعرّض المزدوج).
     val cardAlpha = if (visible) 1f else (progress * 4f).coerceIn(0f, 1f)
     val cardScale = 0.88f + 0.12f * progress
     val cardOffsetY = 44f * (1f - progress)

@@ -53,6 +53,8 @@ data class KararPalette(
 
     // الحالة
     val teal: Color,
+    /** لون محتوى عالي التباين فوق تعبئة [teal] (داكن في الوضع الليلي، أبيض في الفاتح). */
+    val onTeal: Color,
     val sky: Color,
     val rose: Color,
     val violet: Color,
@@ -102,6 +104,7 @@ val KararDarkPalette = KararPalette(
     cyan = Color(0xFF00F2FE),
     pink = Color(0xFFFBC2EB),
     teal = Color(0xFF2DD4BF),
+    onTeal = Color(0xFF06281F),
     sky = Color(0xFF38BDF8),
     rose = Color(0xFFF43F5E),
     violet = Color(0xFFA78BFA),
@@ -148,6 +151,7 @@ val KararLightPalette = KararPalette(
     cyan = Color(0xFF00696E),
     pink = Color(0xFF8E4585),
     teal = Color(0xFF0F766E),
+    onTeal = Color(0xFFFFFFFF),
     sky = Color(0xFF0369A1),
     rose = Color(0xFFBE123C),
     violet = Color(0xFF6D28D9),

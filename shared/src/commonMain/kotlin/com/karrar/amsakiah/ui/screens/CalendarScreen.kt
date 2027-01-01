@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,6 +71,7 @@ import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.motion.monthSlideTransition
 import com.karrar.amsakiah.ui.motion.pressScale
+import com.karrar.amsakiah.ui.motion.staggeredPopIn
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararIcons
@@ -225,7 +227,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
 
     @Composable
     fun HeaderCard() {
-        GlassCard(modifier = Modifier.fillMaxWidth(), corner = 24.dp) {
+        GlassCard(modifier = Modifier.fillMaxWidth().staggeredPopIn(0), corner = 24.dp) {
                 // ---- تبديل التقويم ----
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -260,19 +262,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                         }
                     )
                     Spacer(Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier
-                            .background(KararColors.Teal.copy(alpha = 0.12f), RoundedCornerShape(50))
-                            .clickable { resetToToday() }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            "اليوم",
-                            color = KararColors.Teal,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    TodayPill(onClick = { resetToToday() })
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -362,7 +352,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                 AnimatedContent(
                     targetState = currentPage,
                     transitionSpec = { monthSlideTransition(monthFlipDirection, rtl, reduceMotion) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().staggeredPopIn(1),
                     label = "calendar-month-table"
                 ) { page ->
                     val pageDays = monthPages[page.key].orEmpty()
@@ -442,7 +432,7 @@ private fun YearPicker(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            GlassCard(modifier = Modifier.fillMaxWidth(), corner = 24.dp) {
+            GlassCard(modifier = Modifier.fillMaxWidth().staggeredPopIn(0), corner = 24.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MonthArrow(Icons.Filled.KeyboardArrowRight) { onRangeShift(-span) }
                     Column(
@@ -476,6 +466,7 @@ private fun YearPicker(
                     val backSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
+                            .heightIn(min = 34.dp)
                             .clip(RoundedCornerShape(50))
                             .pressScale(backSource, 0.92f)
                             .background(KararColors.CardSoft, RoundedCornerShape(50))
@@ -485,13 +476,15 @@ private fun YearPicker(
                                 indication = LocalIndication.current,
                                 onClick = onClose
                             )
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             "رجوع",
                             color = KararColors.Teal,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -505,6 +498,7 @@ private fun YearPicker(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1.4f)
+                    .staggeredPopIn(index + 1)
                     .clip(RoundedCornerShape(18.dp))
                     .background(if (isSelected) KararColors.Gold else KararColors.CardSoft)
                     .border(
@@ -519,7 +513,8 @@ private fun YearPicker(
                     text = "$year",
                     color = if (isSelected) KararColors.OnGold else KararColors.TextPrimary,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -530,8 +525,11 @@ private fun YearPicker(
 private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
     val pillSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
+    // التعبئة المختارة teal دلالي مع محتوى onTeal (داكن في الليلي/أبيض في الفاتح):
+    // تباين ≥ 5:1 في الوضعين — كان النص الداكن الثابت على teal الفاتح يفشل في الوضع الفاتح.
     Box(
         modifier = Modifier
+            .heightIn(min = 36.dp)
             .clip(shape)
             .pressScale(pillSource, 0.93f)
             .background(
@@ -548,13 +546,48 @@ private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
                 indication = LocalIndication.current,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             label,
-            color = if (selected) Color(0xFF06281F) else KararColors.TextSecondary,
+            color = if (selected) KararColors.OnTeal else KararColors.TextPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/**
+ * زر «اليوم» — كبسولة مستقلة عالية التباين (سطح مرتفع + حد + ذهبي الهوية)
+ * بنص موسّط فعلًا وهدف لمس مريح وحركة ضغط نابضة، بدل الحبة الشفافة الباهتة سابقًا.
+ */
+@Composable
+private fun TodayPill(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .pressScale(source, 0.93f)
+            .background(KararColors.SurfaceHigh, shape)
+            .border(1.dp, KararColors.Border, shape)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "اليوم",
+            color = KararColors.Gold,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
     }
 }

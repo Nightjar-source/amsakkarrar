@@ -49,6 +49,7 @@ object KararColors {
     val Rose: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.rose
     val Mint: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.mint
     val Teal: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.teal
+    val OnTeal: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.onTeal
     val Violet: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.violet
     val TextPrimary: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.textPrimary
     val TextSecondary: Color @Composable @ReadOnlyComposable get() = LocalKararPalette.current.textSecondary

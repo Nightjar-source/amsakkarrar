@@ -98,12 +98,25 @@ data class PrayerSnapshot(
 object PrayerSnapshotLoader {
 
     /**
+     * هامش الاستباق قبل الوصول للصلاة: آخر ‎2.4 ثانية‎ من العدّ ينتقل «التالية»
+     * إلى الصلاة التي تلي الصلاة الحالية. لماذا؟
+     * - ودجت/إشعار أندرويد يستخدمان `Chronometer` لا يتوقف عند الصفر (يعرض السالب).
+     * - إنذار الودجت يُجدول ‎2 ثانية‎ قبل الموعد (انظر `PRE_SWITCH_LEAD_MS`)
+     *   فيُعاد البناء والهدف الجديد معروف مسبقًا — لا ومضة `00:00` ولا سالب ولا
+     *   اسم صلاة قديم معلّق. الهامش الزائد ‎400ms‎ يغطي تأخر البناء/الجدولة.
+     */
+    const val LEAD_CUTOFF_MS: Long = 2_400L
+
+    /**
      * لا كاش إطلاقًا: كل طلب يبني اللقطة من ساعة الجهاز لحظيًا —
      * التاريخ/الخلفية/الودجت والإشعارات تتزامن فورًا مع الجهاز.
      */
-    fun load(context: Context): PrayerSnapshot = build(SettingsLoader.load(context))
+    fun load(
+        context: Context,
+        leadCutoffMs: Long = LEAD_CUTOFF_MS
+    ): PrayerSnapshot = build(SettingsLoader.load(context), leadCutoffMs)
 
-    private fun build(settings: AppSettings): PrayerSnapshot {
+    private fun build(settings: AppSettings, leadCutoffMs: Long): PrayerSnapshot {
         val zone = PrayerCalculator.zoneOf(settings)
         val nowInstant = Clock.System.now()
         val nowMs = nowInstant.toEpochMilliseconds()
@@ -133,9 +146,9 @@ object PrayerSnapshotLoader {
             .occurrences(settings, yesterday, dayAfterTomorrow)
             .filter { it.id in prayerIds }
 
-        // هامش 900ms: إذا بقي أقل من ثانية للصلاة، ننتقل فورًا للتالية حتى لا يقفز Chronometer للسالب.
-        val leadCutoffMs = nowMs + 900L
-        val foundNext = occurrences.indexOfFirst { it.epochMs > leadCutoffMs }
+        // هامش الاستباق (افتراضيًا 2.4 ثانية): إذا بقي أقل منه للصلاة ننتقل للتالية
+        // حتى يعرف الودجت/الإشعار الصلاة القادمة قبل الصفر ولا يقفز Chronometer للسالب.
+        val foundNext = occurrences.indexOfFirst { it.epochMs > nowMs + leadCutoffMs }
         val nextIndex = if (foundNext >= 0) foundNext else occurrences.lastIndex.coerceAtLeast(0)
         val fallbackId = prayerIds.firstOrNull() ?: "fajr"
         val nextOcc = occurrences.getOrNull(nextIndex) ?: PrayerOccurrence(

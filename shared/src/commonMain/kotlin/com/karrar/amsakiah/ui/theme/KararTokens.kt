@@ -78,6 +78,8 @@ object KararTokens {
     /** حركة Fluid — نفس منحنى التصميم `cubic-bezier(0.22, 1, 0.36, 1)`. */
     object Motion {
         val Fluid: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+        /** منحنى الظهور العنقودي (Pop In) — انطلاق سريع ثم استقرار ناعم. */
+        val ExpressiveEntrance: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         const val fastMs = 180
         const val normalMs = 300
         const val mediumMs = 420

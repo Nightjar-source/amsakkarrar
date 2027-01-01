@@ -43,6 +43,12 @@ class WidgetRefreshWorker(
         private const val UNIQUE_PERIODIC = "karar_widget_refresh_periodic"
         private const val UNIQUE_NEXT_BOUNDARY = "karar_widget_refresh_boundary"
 
+        /**
+         * الاستباق الزمني لإنذار الودجت قبل موعد الصلاة: يُعاد البناء ‎2 ثانية‎ قبل
+         * الصفر فتكون الصلاة التالية معروفة ومبنية مسبقًا — انتقال سلس بلا ومضة صفر/سالب.
+         */
+        const val PRE_SWITCH_LEAD_MS = 2_000L
+
         /** جدولة دورية كل 15 دقيقة (أقل مدة يسمح بها أندرويد) */
         fun ensurePeriodic(context: Context) {
             val constraints = Constraints.Builder()
@@ -109,21 +115,19 @@ class WidgetRefreshWorker(
         )
 
         /**
-         * تحديث عند انتهاء العدّاد: إنذار دقيق أولًا + شبكة أمان عبر WorkManager.
+         * تحديث ما قبل انتهاء العدّاد (‎2 ثانية‎ قبل موعد الصلاة): إنذار دقيق أولًا
+         * + شبكة أمان عبر WorkManager.
          *
-         * لماذا هذا مهم للعدّاد؟ `Chronometer` في أندرويد لا يتوقف عند الصفر —
-         * بعد تجاوز الأساس يعرض `-MM:SS` (‎`R.string.negative_duration`‎)، وأول
-         * نقرة سالبة تأتي ≈ 1001ms بعد الأساس. والإنذار الدقيق يعيد بناء الودجت
-         * عند الأساس مباشرة، فتُبنى اللقطة الجديدة بهدف جديد ومدة موجبة وينقلب
-         * العدّاد بلا أي إطار سالب.
+         * لماذا؟ `Chronometer` في أندرويد لا يتوقف عند الصفر — بعد تجاوز الأساس
+         * يعرض `-MM:SS` (‎`R.string.negative_duration`‎). وحتى لو أُعيد البناء عند
+         * الصفر فقد تظهر ومضة `00:00` أو يبقى اسم الصلاة السابقة/الصلاة نفسها معلّقًا.
+         * لذلك يُرسل الإنذار ‎2 ثانية‎ قبل الموعد، واللقطة (بهامش [PrayerSnapshotLoader.LEAD_CUTOFF_MS])
+         * تكون قد انتقلت للصلاة التالية وبنَت هدف العدّاد الجديد — انتقال مبكر سلس
+         * بلا صفر/سالب. وإن فشل الإنذار الدقيق (أو رُفض الإذن) تتولّى شبكة WorkManager
+         * التنفيذ بأقرب وقت، وكل استدعاء لاحق لـ[scheduleBoundary] يستبدل الموعد القديم.
          *
-         * التأخير القديم ‎`+3000`‎ كان يضمن 3 ثوانٍ سالبة على الأقل، وWorkManager
-         * وحده غير دقيق في السكون فيطيل النافذة السالبة.
-         *
-         * شبكة الأمان تُلغى تلقائيًا حين ينجح الإنذار: التحديث الناجح يستدعي
-         * [scheduleBoundary] من جديد فيستبدل المهمة الفريدة (`REPLACE`).
-         *
-         * @param delayMillis المدة من الآن حتى الحد (تحتوي مهلة التموضع).
+         * @param delayMillis المدة من الآن حتى لحظة ما قبل الصلاة (المستدعي يحسبها من
+         *   `nextTargetEpochMs - PRE_SWITCH_LEAD_MS` مع مهلة التموضع).
          */
         fun scheduleBoundary(context: Context, delayMillis: Long) {
             val appContext = context.applicationContext

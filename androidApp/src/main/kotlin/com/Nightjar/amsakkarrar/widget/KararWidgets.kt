@@ -1178,9 +1178,18 @@ object WidgetUpdater {
             // Chronometer أصلي داخل الودجت فلا يتوقف بين التحديثات.
             WidgetRefreshWorker.syncPeriodic(appContext)
             snapshot?.let {
-                // حد انتهاء العدّاد: ‎+50ms‎ بعد الثانية صفر بدقة الملي ثانية
-                // لمنع العد السالب والانتقال الفوري إلى الصلاة القادمة.
-                WidgetRefreshWorker.scheduleBoundary(appContext, it.remainingMillis + 50L)
+                // إنذار الاستباق: يُعاد بناء الودجت نحو ثانيتين قبل موعد الصلاة
+                // (نُسند للطابع المطلق للهدف لا للمدة المحسوبة سابقًا حتى لا يضيف
+                // زمن تحديث الودجت تأخيرًا على الموعد). عندها يكون الهدف التالي
+                // معروفًا ومبنيًا مسبقًا (LEAD_CUTOFF_MS = 2.4s) بلا ومضة صفر/سالب.
+                val nowWallMs = System.currentTimeMillis()
+                val delayToPreSwitch = if (it.nextTargetEpochMs > 0L) {
+                    (it.nextTargetEpochMs - WidgetRefreshWorker.PRE_SWITCH_LEAD_MS - nowWallMs)
+                        .coerceAtLeast(50L)
+                } else {
+                    (it.remainingMillis - WidgetRefreshWorker.PRE_SWITCH_LEAD_MS).coerceAtLeast(50L)
+                }
+                WidgetRefreshWorker.scheduleBoundary(appContext, delayToPreSwitch)
                 // تحوّل لون السماء في وقته تمامًا (لا بفارق العامل الدوري).
                 WidgetRefreshWorker.scheduleSkyTransition(appContext, it.nowSeconds, it.skyTimes)
                 // مزامنة شريط التقدم مع حركة العد التنازلي (1% لكل خطوة بحد 2–10 دقائق).

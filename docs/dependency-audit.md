@@ -412,3 +412,16 @@ ersion.ref = "profileinstaller" | توحيد مصدر الإصدارات في li
 - **إصلاح الوقت على Web بلا مكتبة جديدة:** بدل إضافة طبقة قاعدة IANA للويب، أُضيف جسر صغير عبر `Intl.DateTimeFormat` في `wasmJsMain/core/time/CityTime.wasmJs.kt` + `FixedOffsetTimeZone` (API مستقر في kotlinx-datetime 0.7.1). لا اعتمادية جديدة على `commonMain`.
 - **تطبيق القرار السابق:** بقي `MaterialTheme` + `KararTokens.Motion` (لم تُستخدم `MaterialExpressiveTheme`/`MotionScheme` internal)؛ التغييرات البصرية (رأس التقويم، قوس الشمس/القمر، خروج الأوراق، Fade Through) مبنية على واجهات Compose foundation/animation/material3 المستقرة.
 - **الإصدار:** رُفع إلى **1.3.36** (AppVersion، Android `versionCode 10839`، Desktop، Web مع `sw.js` v17 و`index.html` `sw.js?v=17`)؛ النتائج التفصيلية وCI في `docs/NEXT-SESSION.md`.
+
+---
+
+## فحص 2026-12-30 — v1.3.37 (تحقق بصري حي + تباين القوس في الوضع الفاتح)
+
+- **الاعتماديات:** لا إضافات ولا ترقيات جديدة؛ لم تتغير `gradle/libs.versions.toml` ولا Gradle Wrapper. `kotlinx-datetime` يبقى **0.7.1** وGradle Wrapper **9.4.1**.
+- **تغييرات الكود:**
+  - `PrayerHorizonArc.kt` — ألوان القوس غير النشط والنقاط ونصوص/أيقونات الشروق والغروب والقمر تُقرأ من `LocalKararPalette` في الوضع الفاتح (تباين واضح على الأسطح الكريمية) مع الإبقاء على قيم الوضع الداكن.
+  - حركة M3 Expressive: `KararTokens.Motion.ExpressiveEntrance` + `Modifier.staggeredPopIn` (ظهور عنقودي 320ms/35ms) في `Motion.kt`، دخول نابض حقيقي لـ`SpringSheet`/`SpringDialog` بجسم معتم، تمدد سائل لمؤشر `LiquidNavBar` أثناء السحب، ظهور عنقودي في التقويم وورقة المدن.
+  - التقويم: رمز `onTeal` في `KararPalette` و`KararColors.OnTeal` لتباين حبوب «هجري/ميلادي» في الوضعين، وزر «اليوم» الجديد (`TodayPill`) بسطح مرتفع ونص موسّط وهدف لمس 36dp.
+  - الودجت: استباق انتهاء العدّاد (`PRE_SWITCH_LEAD_MS = 2000L` + `PrayerSnapshotLoader.LEAD_CUTOFF_MS = 2400L`) — يعرف الودجت/الإشعار الصلاة التالية قبيل الصفر ويبدّل العدّاد بسلاسة بلا ومضة `00:00` أو سالب، مع بقاء شبكة WorkManager.
+- **التحقق البصري الحي:** على محاكي Tinydroid (Android 11/API 30 arm64) ثُبّت APK v1.3.36 وشُغّل التطبيق الصحيح وتأكد أن الوقت الحالي يعرض توقيت المدينة المختارة (لندن 7:27 ص مقابل ساعة الجهاز 10:27 +03)، وأن ورقة المدن تُغلق بلا شبح، وأن رأسي التقويم وقوس الشمس/القمر وتباين القمر تظهر كما صُممت (شروق/غروب القمر يُعرض `--:--` حين لا تحدث الظاهرة في اليوم المحلي).
+- **الإصدار:** رُفع إلى **1.3.37** (AppVersion، Android `versionCode 10840`، Desktop، Web مع `sw.js` v18 و`index.html` `sw.js?v=18`)؛ النتائج التفصيلية وCI في `docs/NEXT-SESSION.md`.

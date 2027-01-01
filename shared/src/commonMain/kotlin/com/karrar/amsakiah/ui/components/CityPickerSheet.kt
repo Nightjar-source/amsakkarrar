@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.astronomy.CityDatabase
 import com.karrar.amsakiah.core.astronomy.OfflineCity
+import com.karrar.amsakiah.ui.motion.staggeredPopIn
 import com.karrar.amsakiah.ui.permissions.rememberPermissionController
 import com.karrar.amsakiah.ui.state.AppState
 import com.karrar.amsakiah.ui.theme.KararColors
@@ -125,7 +126,10 @@ fun CityPickerSheet(
                 // معقول مع LazyColumn بوزن كامل يعطي نفس الشكل بأمان.
                 .heightIn(min = 320.dp, max = 640.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth().staggeredPopIn(0),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         "اختيار المدينة",
@@ -149,7 +153,8 @@ fun CityPickerSheet(
                                 openSettingsAfterExit = true
                                 onDismiss()
                             }
-                            .padding(horizontal = 11.dp, vertical = 7.dp)
+                            .padding(horizontal = 11.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -184,7 +189,8 @@ fun CityPickerSheet(
                                 state.showLocationPrompt = true
                             }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -209,7 +215,7 @@ fun CityPickerSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().staggeredPopIn(1),
                 placeholder = { Text("اسم المدينة أو الدولة…", fontSize = 12.sp) },
                 leadingIcon = {
                     Icon(

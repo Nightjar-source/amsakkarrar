@@ -7,8 +7,8 @@ import android.os.PowerManager
 import com.Nightjar.amsakkarrar.notifications.LiveNotificationManager
 
 /**
- * يستقبل لحظة انتهاء عدّاد الودجت أو تحوّل السماء أو مزامنة شريط التقدم
- * ويعيد بناء الودجتات والإشعار الحي فورًا بأقل تأخير ممكن.
+ * يستقبل إنذار الاستباق قبل انتهاء عدّاد الودجت (نحو ثانيتين) أو تحوّل السماء
+ * أو مزامنة شريط التقدم، ويعيد بناء الودجتات والإشعار الحي فورًا بأقل تأخير ممكن.
  */
 class WidgetBoundaryReceiver : BroadcastReceiver() {
 

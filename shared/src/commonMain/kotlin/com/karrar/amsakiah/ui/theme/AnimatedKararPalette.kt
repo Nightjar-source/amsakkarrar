@@ -48,6 +48,7 @@ fun animateKararPalette(target: KararPalette): KararPalette {
         cyan = c(target.cyan, "pk-cyan"),
         pink = c(target.pink, "pk-pink"),
         teal = c(target.teal, "pk-teal"),
+        onTeal = c(target.onTeal, "pk-on-teal"),
         sky = c(target.sky, "pk-sky"),
         rose = c(target.rose, "pk-rose"),
         violet = c(target.violet, "pk-violet"),

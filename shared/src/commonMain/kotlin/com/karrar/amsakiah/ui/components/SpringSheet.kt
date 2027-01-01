@@ -84,9 +84,10 @@ fun SpringSheet(
     val reduceMotion = rememberReduceMotion()
     var composing by remember { mutableStateOf(visible) }
     // تقدّم الحركة 0..1 يقود الإزاحة/الشفافية معًا؛ لا مؤقت إغلاق ثابت (delay) —
-    // النافذة تبقى حتى ينتهي نابض الخروج فعليًا ثم تُفكّ فورًا.
-    val sheetProgress = remember { Animatable(if (visible) 1f else 0f) }
-    val scrimProgress = remember { Animatable(if (visible) 1f else 0f) }
+    // النافذة تبقى حتى ينتهي نابض الخروج فعليًا ثم تُفكّ فورًا. نبدأ من 0 كي
+    // تحصل الورقة على دخول نابض حقيقي في أول إطار ظاهر (لا قفزة ظهور).
+    val sheetProgress = remember { Animatable(0f) }
+    val scrimProgress = remember { Animatable(0f) }
     // سحب الورقة للأسفل بالإصبع: مقاومة مطاطية ثم نابض يعيدها أو يغلقها (بلا ارتداد عنيف).
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val dragScope = rememberCoroutineScope()
@@ -97,13 +98,27 @@ fun SpringSheet(
     }
     LaunchedEffect(visible, reduceMotion) {
         if (visible) {
-            // الظهور فوري بلا تأخير (معايير Compose للحوارات/الأوراق: لا تجعل
-            // المستخدم ينتظر حركة دخول قبل التفاعل)، والخروج وحده نابض مائي سائل.
             composing = true
             dragOffset = 0f
-            scrimProgress.snapTo(1f)
-            sheetProgress.snapTo(1f)
-        } else {
+            if (reduceMotion) {
+                scrimProgress.snapTo(1f)
+                sheetProgress.snapTo(1f)
+            } else {
+                // الدخول: سماكة التعتيمة تتلاشى بسرعة (Effects) والورقة تصعد بنابض
+                // Spatial مكاني حيوي (M3 Expressive) من أسفل الشاشة بجسم معتم تمامًا.
+                launch {
+                    scrimProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 180)
+                    )
+                }
+                sheetProgress.snapTo(0f)
+                sheetProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spatialFluidSpec(reduceMotion, dampingRatio = 0.86f, stiffness = 320f)
+                )
+            }
+        } else if (composing) {
             // التعتيم يخبو فورًا مع بداية الانزلاق (لا تأخير) حتى لا يبقى غشاء داكن
             // معلّقًا فوق الشاشة بعد أن تبدأ الورقة بالخروج.
             val scrimJob = launch {
