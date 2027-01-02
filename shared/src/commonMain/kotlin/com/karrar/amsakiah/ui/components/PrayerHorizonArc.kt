@@ -175,12 +175,19 @@ fun PrayerHorizonArc(
                 // لون القوس يتبع الحالة: ذهبي نهارًا وأزرق سماوي ليلًا (تحوّل ناعم بالزمن).
                 val arcAccent = lerp(Color(0xFF93C5FD), Color(0xFFFFC107), animatedSunMix)
 
-                // مسار التقدم الفعلي (من بداية الشروق إلى موضع الشمس/القمر الحالي)
+                // موضع القرص الموحّد (0.06..0.94) — يُستخدم لكل من طرف المسار والقرص معًا فلا يسبقه أو يتأخر عنه
+                val bodyT = 0.06f + animatedProgress.coerceIn(0f, 1f) * 0.88f
+                val body = curvePoint(bodyT)
+
+                // مسار التقدم الفعلي (من بداية القوس إلى موضع الشمس/القمر الحالي بدقة)
                 val progressPath = Path()
-                val maxStep = (steps * animatedProgress.coerceIn(0f, 1f)).toInt().coerceIn(0, steps)
-                for (i in 0..maxStep) {
-                    val p = curvePoint(i / steps.toFloat())
-                    if (i == 0) progressPath.moveTo(p.x, p.y) else progressPath.lineTo(p.x, p.y)
+                val startT = 0.06f
+                val startP = curvePoint(startT)
+                progressPath.moveTo(startP.x, startP.y)
+                for (i in 1..steps) {
+                    val t = startT + (bodyT - startT) * (i / steps.toFloat())
+                    val p = curvePoint(t)
+                    progressPath.lineTo(p.x, p.y)
                 }
                 // هالة ناعمة تحت المسار النشط ثم الخط الحاد
                 drawPath(
@@ -194,12 +201,22 @@ fun PrayerHorizonArc(
                     style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                 )
 
-                // نقاط أوقات الصلوات الظاهرة على القوس (نقاط صغيرة بلا نصوص مزدحمة؛
-                // الشروق والغروب لهما أيقونتاهما ووقتاهما عند الطرفين).
+                // نقاط أوقات الصلوات الظاهرة على القوس حسب أوقاتها الزمنية الفعلية من todayTimes
                 val dotIds = visibleIds.take(6).filter { it != "sunrise" && it != "sunset" }
                 if (dotIds.isNotEmpty()) {
+                    val arcStartHour = todayTimes["fajr"] ?: sunriseHour ?: 5.0
+                    val arcEndHour = todayTimes["maghrib"] ?: sunsetHour ?: 18.0
+                    val arcSpanHours = (arcEndHour - arcStartHour).takeIf { it > 0.5 }
                     dotIds.forEachIndexed { idx, id ->
-                        val t = if (dotIds.size == 1) 0.5f else idx.toFloat() / (dotIds.size - 1).toFloat()
+                        val prayerHour = todayTimes[id]
+                        val frac = if (prayerHour != null && arcSpanHours != null) {
+                            ((prayerHour - arcStartHour) / arcSpanHours).toFloat().coerceIn(0f, 1f)
+                        } else if (dotIds.size == 1) {
+                            0.5f
+                        } else {
+                            idx.toFloat() / (dotIds.size - 1).toFloat()
+                        }
+                        val t = 0.06f + frac * 0.88f
                         val p = curvePoint(t)
                         val isNext = id == targetId
                         drawCircle(
@@ -209,10 +226,6 @@ fun PrayerHorizonArc(
                         )
                     }
                 }
-
-                // الوسيط المتحرك (شمس متوهجة نهارًا / قمر ليلًا) بموضع تقدّم الوقت
-                val bodyT = 0.06f + animatedProgress.coerceIn(0f, 1f) * 0.88f
-                val body = curvePoint(bodyT)
 
                 val sunAlpha = animatedSunMix.coerceIn(0f, 1f)
                 val moonAlpha = (1f - sunAlpha).coerceIn(0f, 1f)

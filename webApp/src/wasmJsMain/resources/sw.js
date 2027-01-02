@@ -1,7 +1,7 @@
 ﻿// v18 (2026-12-30): إصدار 1.3.37 — تباين القوس/حبوب التقويم + حركة M3 Expressive + استباق انتهاء عدّاد الودجت
 // (ألوان متكيفة من اللوحة الدلالية للقوس غير النشط والنقاط والشروق/الغروب/القمر).
-const CACHE = 'amsakiah-karar-v18';
-const APP_VERSION = '1.3.37';
+const CACHE = 'amsakiah-karar-v19';
+const APP_VERSION = '1.3.38';
 const CORE = ['./', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

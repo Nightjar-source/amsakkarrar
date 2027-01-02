@@ -203,13 +203,14 @@ fun ArcCalendarScreen(
             val pageTitle = PrayerCalculator.hijriMonths[page.month - 1]
             val pageTodayIndex = pageDays.indexOfFirst { it.date == today }
             // تمرير أولي قابل للحفظ عبر تغير التوجيه والطيّ (Step 6.2 من adaptive)
+            // العنصر 0 في الشبكة هو قوس الصلوات؛ لذا فبطاقة اليوم تقع عند الفهرس (pageTodayIndex + 1)
             val pageGridState = rememberLazyGridState(
-                initialFirstVisibleItemIndex = if (pageTodayIndex >= 0) (pageTodayIndex - 1).coerceAtLeast(0) else 0
+                initialFirstVisibleItemIndex = if (pageTodayIndex >= 0) (pageTodayIndex + 1) else 0
             )
             LaunchedEffect(pageDays) {
                 if (pageDays.isEmpty()) return@LaunchedEffect
                 val idx = pageDays.indexOfFirst { it.date == today }
-                pageGridState.scrollToItem(if (idx >= 0) (idx - 1).coerceAtLeast(0) else 0)
+                pageGridState.scrollToItem(if (idx >= 0) (idx + 1) else 0)
             }
             LazyVerticalGrid(
                 // أعمدة محدّدة حسب فئة العرض الرسمية (لا تمدّد/مطّ للبطاقات على الشاشات العريضة)
@@ -240,6 +241,12 @@ fun ArcCalendarScreen(
                             use24Hour = settings.use24Hour,
                             compact = true,
                             southernHemisphere = settings.latitude < 0.0,
+                            tomorrowTimes = remember(settings, today) {
+                                PrayerCalculator.adjustedTimes(
+                                    PrayerCalculator.timesFor(settings, today.plus(DatePeriod(days = 1))),
+                                    settings
+                                )
+                            },
                             sunriseHour = todayTimes["sunrise"],
                             sunsetHour = todayTimes["sunset"],
                             moonRiseSet = moonRiseSet
