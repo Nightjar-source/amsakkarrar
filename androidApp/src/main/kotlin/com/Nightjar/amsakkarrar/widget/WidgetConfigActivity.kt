@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -517,9 +518,21 @@ private fun StylePreview(style: String, opacity: Float = 1f) {
             WidgetStyleStore.GLASS -> Modifier.background(
                 Brush.verticalGradient(listOf(Color(0xCC141C2E), Color(0xB30D1525)))
             )
-            WidgetStyleStore.BLUR -> Modifier.background(
-                Brush.verticalGradient(listOf(Color(0xD91B2438), Color(0xC0141D30)))
-            )
+            WidgetStyleStore.BLUR -> Modifier
+                .drawBehind {
+                    drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(glow.copy(alpha = glow.alpha * pulse), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.85f),
+                            radius = size.width * 0.65f
+                        ),
+                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.5f, size.height * 0.85f)
+                    )
+                }
+                .blur(18.dp)
+                .background(Color(0x33FFFFFF))
             WidgetStyleStore.TRANSPARENT -> Modifier.background(Color(0x26000000))
             else -> Modifier.drawBehind {
                 drawRect(Brush.verticalGradient(listOf(Color(0xF2050A15), Color(0xE60F1524))))

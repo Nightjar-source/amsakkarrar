@@ -1,6 +1,10 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.karrar.amsakiah.ui.motion.motionEffects
+import com.karrar.amsakiah.ui.motion.pressScale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -252,7 +257,7 @@ fun WidgetsScreen(state: AppState, contentPadding: PaddingValues) {
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "المادة صلبة، الزجاجي شبه شفاف بحدود لامعة، الضبابي يحاكي Blur (RemoteViews لا يدعم ضبابًا حقيقيًا)، " +
+                        "المادة صلبة، الزجاجي شبه شفاف بحدود لامعة، الضبابي يطبّق Blur حقيقيًا على بكسلات السماء مع طبقة زجاج مصنفر، " +
                             "والشفاف يُظهر خلفية الشاشة. الليلي هو هوية كرار الأصلية.",
                         color = KararColors.TextMuted,
                         fontSize = 9.sp,
@@ -422,12 +427,32 @@ private fun StyleChip(
     onSelect: (String) -> Unit
 ) {
     val selected = key == current
+    val chipSource = remember(key) { MutableInteractionSource() }
+    val bg by animateColorAsState(
+        targetValue = if (selected) KararColors.Gold else KararColors.CardSoft,
+        animationSpec = motionEffects(),
+        label = "widget-style-bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) Color.Transparent else KararColors.Border,
+        animationSpec = motionEffects(),
+        label = "widget-style-border"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) Color(0xFF241A00) else KararColors.TextSecondary,
+        animationSpec = motionEffects(),
+        label = "widget-style-text"
+    )
     Box(
         modifier = modifier
+            .pressScale(chipSource, 0.93f)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) KararColors.Gold else KararColors.CardSoft)
-            .border(1.dp, if (selected) Color.Transparent else KararColors.Border, RoundedCornerShape(12.dp))
-            .clickable {
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = chipSource,
+                indication = null
+            ) {
                 if (WidgetPinBridge.setStyle(key)) onSelect(key)
             }
             .padding(vertical = 8.dp),
@@ -435,7 +460,7 @@ private fun StyleChip(
     ) {
         Text(
             label,
-            color = if (selected) Color(0xFF241A00) else KararColors.TextSecondary,
+            color = textColor,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
