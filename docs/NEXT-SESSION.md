@@ -18,6 +18,8 @@
    - `CalendarScreen.kt`: فصل حبوب «هجري/ميلادي/اليوم» بـ10dp + مورف شكل عند الضغط (`collectIsPressedAsState` + `animateDpAsState`) + تلوين ذهبي لزر «اليوم».
 3. **التحقق:** `:shared:compileAndroidMain` و`:androidApp:compileDebugKotlin` نجحا محليًا (25m30s، Gradle 9.4.1). لا تحقق بصري حي بعد على جهاز حقيقي (يُعتمد على CI للنشر ثم الفحص اليدوي).
 4. **الإصدار:** `1.3.38` (AppVersion، Android `versionCode 10841`، Desktop، Web مع `sw.js` v19 و`index.html` `sw.js?v=19`) — أُعدّ ضمن PR #3 وحدّثت `sw.js` لنفس الإصدار.
+5. **CI والنشر:** التشغيل `53246857758` على الوسم `v1.3.38` (commit `9906d58`): **نجح بالكامل** ونُشر GitHub Release بـ6 أصول (`amsakkarrar-release.apk` و`androidApp-release.apk` ~30.5MB، `amsakkarrar-ios-xcframework.zip` ~91MB، `amsakkarrar-web-pwa.zip` ~30.7MB، `amsakkarrar-windows-x64.msi` ~128.5MB و`amsakkarrar-windows-x64.zip` ~127.5MB). الموقع الحي `https://nightjar-source.github.io/amsakkarrar/` يعرض `V = '1.3.38'` و`sw.js?v=19` وcache `amsakiah-karar-v19`.
+6. **المتبقي:** تحقق بصري حي على جهاز حقيقي (تنزيل APK من الـRelease) لتأكيد الانتقالات والقمر داخل القوس ووسم «غداً» وشريط الصلوات وأيقونات الطقس وأزرار التقويم.
 
 ---
 
