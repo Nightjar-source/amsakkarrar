@@ -1042,9 +1042,12 @@ private fun PrayerStrip(
         Modifier
             .fillMaxWidth()
             // ارتفاع ثابت لشريط الصلوات: يبقى القوس بموضعه ولا يرتفع/ينخفض.
-            .height(if (compact) 146.dp else 164.dp)
+            .height(if (compact) 160.dp else 178.dp)
     ) {
-        val sidePadding = maxWidth * if (compact) 0.36f else 0.38f
+        // حشوة جانبية حسابية دقيقة = (عرض الشريط - عرض البطاقة) / 2
+        // تضمن توسيط أول وآخر صلاة في منتصف الشاشة تماماً على الهواتف والمطويات والتابلت وDeX
+        val cardMinWidth = if (compact) 100.dp else 116.dp
+        val sidePadding = ((maxWidth - cardMinWidth) / 2f).coerceAtLeast(16.dp)
 
         Box(
             modifier = Modifier
@@ -1073,7 +1076,7 @@ private fun PrayerStrip(
                     start = sidePadding,
                     end = sidePadding,
                     top = 20.dp,
-                    bottom = 6.dp
+                    bottom = 12.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
             ) {
