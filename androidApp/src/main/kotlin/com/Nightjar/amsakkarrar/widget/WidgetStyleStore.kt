@@ -27,6 +27,8 @@ object WidgetStyleStore {
 
     private const val KEY = "style"
     private const val KEY_PREFIX = "style_"
+    private const val ALPHA_KEY = "alpha"
+    private const val ALPHA_PREFIX = "alpha_"
 
     private val VALID = setOf(MATERIAL, GLASS, BLUR, TRANSPARENT, DEEP, ARC)
 
@@ -56,9 +58,37 @@ object WidgetStyleStore {
         }
     }
 
+    /** درجة عتامة/شفافية الخلفية (0.15 = شفاف جدًا .. 1.0 = كامل الوضوح). */
+    fun opacity(context: Context): Float =
+        AppDataStore.readWidgetStyle(ALPHA_KEY)?.toFloatOrNull()?.coerceIn(0.15f, 1f) ?: 1f
+
+    fun opacity(context: Context, appWidgetId: Int): Float {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return opacity(context)
+        val raw = AppDataStore.readWidgetStyle(ALPHA_PREFIX + appWidgetId)?.toFloatOrNull()
+        return raw?.coerceIn(0.15f, 1f) ?: opacity(context)
+    }
+
+    fun setOpacity(context: Context, value: Float) {
+        AppDataStore.writeWidgetStyle(ALPHA_KEY, value.coerceIn(0.15f, 1f).toString())
+    }
+
+    fun setOpacity(context: Context, value: Float, appWidgetId: Int) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            setOpacity(context, value)
+        } else {
+            AppDataStore.writeWidgetStyle(ALPHA_PREFIX + appWidgetId, value.coerceIn(0.15f, 1f).toString())
+        }
+    }
+
+    private fun applyAlpha(argb: Long, factor: Float): Long {
+        val baseAlpha = (argb ushr 24) and 0xFF
+        val scaled = (baseAlpha * factor.coerceIn(0.15f, 1f)).toLong().coerceIn(0L, 255L)
+        return (scaled shl 24) or (argb and 0x00FFFFFFL)
+    }
+
     /** لون ARGB للخلفية الرئيسية — لرتكاب ARC يُستبدل بالتدرج الحقيقي داخل الودجت. */
-    fun backgroundArgb(context: Context, appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID): Long =
-        when (current(context, appWidgetId)) {
+    fun backgroundArgb(context: Context, appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID): Long {
+        val base = when (current(context, appWidgetId)) {
             MATERIAL -> 0xFF0E1626
             GLASS -> 0xCC141C2E
             BLUR -> 0xD91B2438
@@ -66,6 +96,8 @@ object WidgetStyleStore {
             ARC -> 0xFF0C1324
             else -> 0xF2050A15
         }
+        return applyAlpha(base, opacity(context, appWidgetId))
+    }
 
     /** لون الحدود اللامعة (يُحاكي border في Glance عبر إطار خارجي). */
     fun borderArgb(context: Context, appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID): Long =
