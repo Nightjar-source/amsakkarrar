@@ -16,6 +16,9 @@ import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
 import platform.UserNotifications.UNAuthorizationStatusAuthorized
 import platform.UserNotifications.UNUserNotificationCenter
+import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.darwin.NSObject
 
 /**
@@ -28,6 +31,16 @@ private class IosPermissionController : PermissionController {
 
     private var locationGranted by mutableStateOf(false)
     private var notificationsGranted by mutableStateOf(false)
+
+    override val capabilities: PermissionCapabilities = PermissionCapabilities(
+        supportsNotifications = true,
+        supportsLocation = true,
+        supportsExactAlarm = false,
+        supportsBatteryExemption = false,
+        supportsAutostart = false,
+        supportsAppSettings = true,
+        platformNote = "في iOS تُدار الإشعارات والموقع مباشرة من إعدادات النظام."
+    )
 
     override val status: PermissionStatus
         get() = PermissionStatus(
@@ -93,7 +106,8 @@ private class IosPermissionController : PermissionController {
     override fun requestBatteryExemption() = Unit
 
     override fun openAppSettings() {
-        // يفتح إعدادات التطبيق؛ يمكن استدعاؤه من Swift عبر الجسر عند الحاجة
+        val url = NSURL.URLWithString(UIApplicationOpenSettingsURLString) ?: return
+        UIApplication.sharedApplication.openURL(url)
     }
 
     override fun openNotificationSettings() = openAppSettings()

@@ -532,38 +532,66 @@ fun SettingsScreen(
 
         // ==================== الصلاحيات ====================
         item {
+            val caps = permissions.capabilities
             SettingsAccordion(title = "الصلاحيات", icon = Icons.Filled.Lock) {
-                PermissionRow("الإشعارات", permissions.status.notifications) { permissions.requestNotifications() }
-                PermissionRow("الموقع (للقبلة والمدن)", permissions.status.location) {
-                    if (permissions.status.location) {
-                        scope.launch { state.detectLocation() }
-                    } else {
-                        state.showLocationPrompt = true
+                if (caps.supportsNotifications) {
+                    PermissionRow("الإشعارات", permissions.status.notifications) { permissions.requestNotifications() }
+                }
+                if (caps.supportsLocation) {
+                    PermissionRow("الموقع (للقبلة والمدن)", permissions.status.location) {
+                        if (permissions.status.location) {
+                            scope.launch { state.detectLocation() }
+                        } else {
+                            state.showLocationPrompt = true
+                        }
                     }
                 }
-                PermissionRow("المنبهات الدقيقة", permissions.status.exactAlarm) { permissions.requestExactAlarm() }
-                PermissionRow("استثناء البطارية", permissions.status.batteryOptimized) { permissions.requestBatteryExemption() }
-                // إرشاد Xiaomi/POCO (MIUI/HyperOS): البدء التلقائي + استثناء البطارية لإشعار الأذان بعد الإغلاق
-                GlassCard(modifier = Modifier.fillMaxWidth(), corner = 16.dp, contentPadding = PaddingValues(12.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (caps.supportsExactAlarm) {
+                    PermissionRow("المنبهات الدقيقة", permissions.status.exactAlarm) { permissions.requestExactAlarm() }
+                }
+                if (caps.supportsBatteryExemption) {
+                    PermissionRow("استثناء البطارية", permissions.status.batteryOptimized) { permissions.requestBatteryExemption() }
+                }
+                if (caps.supportsAutostart) {
+                    // إرشاد Xiaomi/POCO (MIUI/HyperOS): البدء التلقائي + استثناء البطارية لإشعار الأذان بعد الإغلاق
+                    GlassCard(modifier = Modifier.fillMaxWidth(), corner = 16.dp, contentPadding = PaddingValues(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Xiaomi / POCO (MIUI / HyperOS): فعّل «البدء التلقائي» و«بلا قيود على البطارية» حتى يعمل الأذان والإشعار بعد إغلاق التطبيق وإعادة التشغيل.",
+                                color = KararColors.TextMuted,
+                                fontSize = 11.sp
+                            )
+                            SmallAction("فتح إعدادات البدء التلقائي") { permissions.openAutostartSettings() }
+                        }
+                    }
+                }
+                caps.platformNote?.let { note ->
+                    GlassCard(modifier = Modifier.fillMaxWidth(), corner = 16.dp, contentPadding = PaddingValues(12.dp)) {
                         Text(
-                            "Xiaomi / POCO (MIUI / HyperOS): فعّل «البدء التلقائي» و«بلا قيود على البطارية» حتى يعمل الأذان والإشعار بعد إغلاق التطبيق وإعادة التشغيل.",
+                            note,
                             color = KararColors.TextMuted,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
                         )
-                        SmallAction("فتح إعدادات البدء التلقائي") { permissions.openAutostartSettings() }
                     }
                 }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { permissions.openAppSettings() }
-                        .padding(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = KararColors.Gold, modifier = Modifier.size(14.dp))
-                        Text("فتح إعدادات التطبيق في النظام", color = KararColors.Gold, fontSize = 12.sp)
+                if (caps.supportsAppSettings) {
+                    val settingsLinkSource = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .pressScale(settingsLinkSource, 0.97f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(
+                                interactionSource = settingsLinkSource,
+                                indication = null
+                            ) { permissions.openAppSettings() }
+                            .padding(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = KararColors.Gold, modifier = Modifier.size(14.dp))
+                            Text("فتح إعدادات التطبيق في النظام", color = KararColors.Gold, fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -1360,17 +1388,11 @@ private fun MethodSelector(selected: String, onSelect: (String) -> Unit) {
         AnimatedVisibility(
             visible = showAdvanced,
             enter = expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(animationSpec = tween(250)),
+                animationSpec = motionSpatialFluid()
+            ) + fadeIn(animationSpec = motionEffects()),
             exit = shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeOut(animationSpec = tween(200))
+                animationSpec = motionSpatialFluid()
+            ) + fadeOut(animationSpec = motionEffects())
         ) {
             MethodChipsGrid(SETTINGS_METHODS_ADVANCED, selected, onSelect, columns = 2)
         }
@@ -1391,23 +1413,40 @@ private fun MethodChipsGrid(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (code, label) ->
                         val isSelected = selected == code
+                        val chipSource = remember(code) { MutableInteractionSource() }
+                        val chipBg by animateColorAsState(
+                            targetValue = if (isSelected) KararColors.Gold else KararColors.CardSoft,
+                            animationSpec = motionEffects(),
+                            label = "method-chip-bg"
+                        )
+                        val chipBorder by animateColorAsState(
+                            targetValue = if (isSelected) Color.Transparent else KararColors.Border,
+                            animationSpec = motionEffects(),
+                            label = "method-chip-border"
+                        )
+                        val chipText by animateColorAsState(
+                            targetValue = if (isSelected) KararColors.OnGold else KararColors.TextSecondary,
+                            animationSpec = motionEffects(),
+                            label = "method-chip-text"
+                        )
                         Box(
                             Modifier
                                 .weight(1f)
+                                .heightIn(min = 34.dp)
+                                .pressScale(chipSource, 0.94f)
                                 .clip(RoundedCornerShape(50))
-                                .background(if (isSelected) KararColors.Gold else KararColors.CardSoft)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) Color.Transparent else KararColors.Border,
-                                    RoundedCornerShape(50)
-                                )
-                                .clickable { onSelect(code) }
-                                .padding(vertical = 7.dp),
+                                .background(chipBg)
+                                .border(1.dp, chipBorder, RoundedCornerShape(50))
+                                .clickable(
+                                    interactionSource = chipSource,
+                                    indication = null
+                                ) { onSelect(code) }
+                                .padding(horizontal = 6.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 label,
-                                color = if (isSelected) KararColors.OnGold else KararColors.TextSecondary,
+                                color = chipText,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
@@ -1458,18 +1497,33 @@ private fun ImsakModeSelector(current: String, onChange: (String) -> Unit) {
         ) {
             IMSAK_MODES.forEach { (id, label) ->
                 val selected = current == id
+                val imsakSource = remember(id) { MutableInteractionSource() }
+                val imsakBg by animateColorAsState(
+                    targetValue = if (selected) KararColors.Gold else Color.Transparent,
+                    animationSpec = motionEffects(),
+                    label = "imsak-mode-bg"
+                )
+                val imsakText by animateColorAsState(
+                    targetValue = if (selected) Color(0xFF241A00) else KararColors.TextSecondary,
+                    animationSpec = motionEffects(),
+                    label = "imsak-mode-text"
+                )
                 Box(
                     Modifier
                         .weight(1f)
+                        .height(32.dp)
+                        .pressScale(imsakSource, 0.94f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) KararColors.Gold else Color.Transparent)
-                        .clickable { onChange(id) }
-                        .padding(vertical = 7.dp),
+                        .background(imsakBg)
+                        .clickable(
+                            interactionSource = imsakSource,
+                            indication = null
+                        ) { onChange(id) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         label,
-                        color = if (selected) Color(0xFF241A00) else KararColors.TextSecondary,
+                        color = imsakText,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -1634,25 +1688,38 @@ private fun PrayerSelectionCard(
                 Text(subtitle, color = KararColors.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
             }
             Spacer(Modifier.width(8.dp))
+            val allBg by animateColorAsState(
+                targetValue = if (allSelected) accent.copy(alpha = 0.16f) else KararColors.CardSoft,
+                animationSpec = motionEffects(),
+                label = "prayer-all-bg"
+            )
+            val allBorder by animateColorAsState(
+                targetValue = if (allSelected) accent.copy(alpha = 0.6f) else KararColors.Border,
+                animationSpec = motionEffects(),
+                label = "prayer-all-border"
+            )
+            val allText by animateColorAsState(
+                targetValue = if (allSelected) accent else KararColors.TextSecondary,
+                animationSpec = motionEffects(),
+                label = "prayer-all-text"
+            )
             Box(
                 Modifier
+                    .height(28.dp)
                     .pressScale(allSource, 0.92f)
                     .clip(RoundedCornerShape(50))
-                    .background(if (allSelected) accent.copy(alpha = 0.16f) else KararColors.CardSoft, RoundedCornerShape(50))
-                    .border(
-                        1.dp,
-                        if (allSelected) accent.copy(alpha = 0.6f) else KararColors.Border,
-                        RoundedCornerShape(50)
-                    )
+                    .background(allBg, RoundedCornerShape(50))
+                    .border(1.dp, allBorder, RoundedCornerShape(50))
                     .clickable(
                         interactionSource = allSource,
                         indication = null
                     ) { if (allSelected) onNone() else onAll() }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     if (allSelected) "مسح" else "الكل",
-                    color = if (allSelected) accent else KararColors.TextSecondary,
+                    color = allText,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1669,30 +1736,38 @@ private fun PrayerSelectionCard(
             PrayerMeta.order.forEach { id ->
                 val on = id in selected
                 val chipSource = remember(id) { MutableInteractionSource() }
+                val chipBg by animateColorAsState(
+                    targetValue = if (on) accent.copy(alpha = 0.18f) else KararColors.CardSoft,
+                    animationSpec = motionEffects(),
+                    label = "prayer-chip-bg"
+                )
+                val chipBorder by animateColorAsState(
+                    targetValue = if (on) accent.copy(alpha = 0.55f) else KararColors.Border,
+                    animationSpec = motionEffects(),
+                    label = "prayer-chip-border"
+                )
+                val chipText by animateColorAsState(
+                    targetValue = if (on) accent else KararColors.TextSecondary,
+                    animationSpec = motionEffects(),
+                    label = "prayer-chip-text"
+                )
                 Box(
                     Modifier
                         .weight(1f)
+                        .height(32.dp)
                         .pressScale(chipSource, 0.93f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (on) accent.copy(alpha = 0.18f) else KararColors.CardSoft,
-                            RoundedCornerShape(10.dp)
-                        )
-                        .border(
-                            1.dp,
-                            if (on) accent.copy(alpha = 0.55f) else KararColors.Border,
-                            RoundedCornerShape(10.dp)
-                        )
+                        .background(chipBg, RoundedCornerShape(10.dp))
+                        .border(1.dp, chipBorder, RoundedCornerShape(10.dp))
                         .clickable(
                             interactionSource = chipSource,
                             indication = null
-                        ) { onToggle(id) }
-                        .padding(vertical = 7.dp),
+                        ) { onToggle(id) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         PrayerMeta.label(id),
-                        color = if (on) accent else KararColors.TextSecondary,
+                        color = chipText,
                         fontSize = 10.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
