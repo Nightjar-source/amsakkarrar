@@ -6,7 +6,21 @@ import androidx.compose.runtime.remember
 @Composable
 actual fun rememberPermissionController(): PermissionController = remember {
     object : PermissionController {
-        override val status = PermissionStatus(notifications = true, location = false, exactAlarm = true, batteryOptimized = true)
+        override val capabilities = PermissionCapabilities(
+            supportsNotifications = false,
+            supportsLocation = false,
+            supportsExactAlarm = false,
+            supportsBatteryExemption = false,
+            supportsAutostart = false,
+            supportsAppSettings = false,
+            platformNote = "على ويندوز وسطح المكتب لا يحتاج التطبيق لصلاحيات منبه دقيق أو بطارية؛ اختر المدينة يدويًا أو عبر IP."
+        )
+        override val status = PermissionStatus(
+            notifications = false,
+            location = false,
+            exactAlarm = false,
+            batteryOptimized = false
+        )
         override fun refresh() = Unit
         override fun requestNotifications() = Unit
         override fun requestLocation() = Unit

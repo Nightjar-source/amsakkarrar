@@ -31,7 +31,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import com.karrar.amsakiah.ui.motion.motionEffects
+import com.karrar.amsakiah.ui.motion.pressScale
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -88,8 +98,10 @@ class WidgetConfigActivity : ComponentActivity() {
             KararTheme {
                 WidgetConfigScreen(
                     initialStyle = WidgetStyleStore.current(this, appWidgetId),
-                    onApply = { style ->
+                    initialOpacity = WidgetStyleStore.opacity(this, appWidgetId),
+                    onApply = { style, opacity ->
                         WidgetStyleStore.set(this, style, appWidgetId)
+                        WidgetStyleStore.setOpacity(this, opacity, appWidgetId)
                         WidgetUpdater.updateAllAsync(this) {
                             runOnUiThread { finishWithResult() }
                         }
@@ -124,10 +136,12 @@ private data class StyleOption(
 @Composable
 private fun WidgetConfigScreen(
     initialStyle: String,
-    onApply: (String) -> Unit,
+    initialOpacity: Float,
+    onApply: (String, Float) -> Unit,
     onCancel: () -> Unit
 ) {
     var selected by remember { mutableStateOf(initialStyle) }
+    var opacity by remember { mutableFloatStateOf(initialOpacity.coerceIn(0.15f, 1f)) }
     val options = listOf(
         StyleOption(
             WidgetStyleStore.ARC,
@@ -208,19 +222,63 @@ private fun WidgetConfigScreen(
                 StyleOptionCard(
                     option = option,
                     selected = option.key == selected,
+                    opacity = opacity,
                     onClick = { selected = option.key }
                 )
                 Spacer(Modifier.height(10.dp))
             }
 
-            Spacer(Modifier.height(6.dp))
+            // شريط التحكم بدرجة الشفافية (يعكس التغيير فورًا على المعاينة الحية)
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                corner = 20.dp,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "شفافية الخلفية",
+                        color = KararColors.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "${((1f - opacity) * 100f).roundToInt()}% شفافية",
+                        color = KararColors.Gold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = opacity,
+                    onValueChange = { opacity = it.coerceIn(0.15f, 1f) },
+                    valueRange = 0.15f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = KararColors.Gold,
+                        activeTrackColor = KararColors.Gold,
+                        inactiveTrackColor = Color(0x33FFFFFF)
+                    )
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            val cancelSource = remember { MutableInteractionSource() }
+            val applySource = remember { MutableInteractionSource() }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .pressScale(cancelSource, 0.95f)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color(0x14FFFFFF))
-                        .clickable(onClick = onCancel)
+                        .clickable(
+                            interactionSource = cancelSource,
+                            indication = null,
+                            onClick = onCancel
+                        )
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -229,9 +287,13 @@ private fun WidgetConfigScreen(
                 Row(
                     modifier = Modifier
                         .weight(1.4f)
+                        .pressScale(applySource, 0.95f)
                         .clip(RoundedCornerShape(16.dp))
                         .background(KararColors.Gold)
-                        .clickable { onApply(selected) }
+                        .clickable(
+                            interactionSource = applySource,
+                            indication = null
+                        ) { onApply(selected, opacity) }
                         .padding(vertical = 14.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
@@ -255,25 +317,47 @@ private fun WidgetConfigScreen(
 }
 
 @Composable
-private fun StyleOptionCard(option: StyleOption, selected: Boolean, onClick: () -> Unit) {
+private fun StyleOptionCard(
+    option: StyleOption,
+    selected: Boolean,
+    opacity: Float,
+    onClick: () -> Unit
+) {
+    val cardSource = remember(option.key) { MutableInteractionSource() }
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) KararColors.Gold else Color.Transparent,
+        animationSpec = motionEffects(),
+        label = "widget-card-border"
+    )
+    val cardColor by animateColorAsState(
+        targetValue = if (selected) Color(0x1FFFD700) else KararColors.CardSoft,
+        animationSpec = motionEffects(),
+        label = "widget-card-bg"
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (selected) KararColors.Gold else KararColors.TextPrimary,
+        animationSpec = motionEffects(),
+        label = "widget-card-title"
+    )
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .border(
-                1.dp,
-                if (selected) KararColors.Gold else Color.Transparent,
-                RoundedCornerShape(22.dp)
-            )
-            .clickable(onClick = onClick),
+            .pressScale(cardSource, 0.97f)
+            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+            .clickable(
+                interactionSource = cardSource,
+                indication = null,
+                onClick = onClick
+            ),
         corner = 22.dp,
-        color = if (selected) Color(0x1FFFD700) else KararColors.CardSoft,
+        color = cardColor,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     option.title,
-                    color = if (selected) KararColors.Gold else KararColors.TextPrimary,
+                    color = titleColor,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -292,7 +376,7 @@ private fun StyleOptionCard(option: StyleOption, selected: Boolean, onClick: () 
             }
         }
         Spacer(Modifier.height(8.dp))
-        StylePreview(style = option.key)
+        StylePreview(style = option.key, opacity = opacity)
     }
 }
 
@@ -332,7 +416,7 @@ private fun currentClockSnapshot(settings: com.karrar.amsakiah.core.settings.App
  * وARC يرسم سماء اليوم الحقيقية (SkyTheme) بقوس وشمس/هلال حيّين.
  */
 @Composable
-private fun StylePreview(style: String) {
+private fun StylePreview(style: String, opacity: Float = 1f) {
     val (countdown, clock, secondsOfDay) = rememberLiveClock()
     // شمس/قمر المعاينة بنفس الرسم والطور الفلكي الحقيقي المستخدم في الودجت الرئيسي والقوس.
     val previewContext = LocalContext.current
@@ -434,9 +518,21 @@ private fun StylePreview(style: String) {
             WidgetStyleStore.GLASS -> Modifier.background(
                 Brush.verticalGradient(listOf(Color(0xCC141C2E), Color(0xB30D1525)))
             )
-            WidgetStyleStore.BLUR -> Modifier.background(
-                Brush.verticalGradient(listOf(Color(0xD91B2438), Color(0xC0141D30)))
-            )
+            WidgetStyleStore.BLUR -> Modifier
+                .drawBehind {
+                    drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(glow.copy(alpha = glow.alpha * pulse), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.85f),
+                            radius = size.width * 0.65f
+                        ),
+                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.5f, size.height * 0.85f)
+                    )
+                }
+                .blur(18.dp)
+                .background(Color(0x33FFFFFF))
             WidgetStyleStore.TRANSPARENT -> Modifier.background(Color(0x26000000))
             else -> Modifier.drawBehind {
                 drawRect(Brush.verticalGradient(listOf(Color(0xF2050A15), Color(0xE60F1524))))
@@ -456,15 +552,25 @@ private fun StylePreview(style: String) {
             else -> Color(0x1AFFD700)
         }
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(6.dp)
                 .clip(RoundedCornerShape(13.dp))
-                .then(cardModifier)
-                .border(1.dp, borderColor, RoundedCornerShape(13.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
+            // طبقة الخلفية تتغيّر شفافيتها فورًا عند تحريك شريط التمرير مع بقاء النص واضحًا
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = opacity.coerceIn(0.15f, 1f) }
+                    .then(cardModifier)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, borderColor, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SunGlyph(modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(1.dp))
@@ -508,6 +614,7 @@ private fun StylePreview(style: String) {
                         .clip(RoundedCornerShape(50))
                         .background(Brush.horizontalGradient(listOf(KararColors.Gold, Color(0xFFFF9F1C))))
                 )
+            }
             }
         }
     }
