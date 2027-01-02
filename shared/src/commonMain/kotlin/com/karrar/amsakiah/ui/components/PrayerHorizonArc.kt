@@ -31,8 +31,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -109,6 +112,7 @@ fun PrayerHorizonArc(
     // ألوان متكيفة مع الوضعين: على الأسطح الفاتحة تُقرأ من اللوحة الدلالية
     // لضمان تباين واضح للقوس والنقاط ونصوص الشروق/الغروب/القمر.
     val palette = LocalKararPalette.current
+    val textMeasurer = rememberTextMeasurer()
     val inactiveArcColor =
         if (palette.isDark) Color.White.copy(alpha = 0.22f) else palette.textMuted.copy(alpha = 0.45f)
     val dotColor =
@@ -160,6 +164,43 @@ fun PrayerHorizonArc(
                     return Offset(x, y)
                 }
 
+                // ── خط الأفق: خط أفقي رفيع متوهّج يمتد تحت القوس من الحافة للحافة ──
+                val horizonTint =
+                    if (palette.isDark) Color(0xFFCFE0FF) else palette.textMuted
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.10f to horizonTint.copy(alpha = 0.38f),
+                            0.5f to horizonTint.copy(alpha = 0.62f),
+                            0.90f to horizonTint.copy(alpha = 0.38f),
+                            1f to Color.Transparent
+                        ),
+                        startX = 0f,
+                        endX = w
+                    ),
+                    start = Offset(0f, horizonY),
+                    end = Offset(w, horizonY),
+                    strokeWidth = 1.5.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                // توهّج ناعم أسفل خط الأفق
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            lerp(Color(0xFF93C5FD), Color(0xFFFFC107), animatedSunMix).copy(alpha = 0.16f),
+                            Color.Transparent
+                        ),
+                        startX = curveLeft,
+                        endX = curveLeft + curveSpan
+                    ),
+                    start = Offset(curveLeft, horizonY),
+                    end = Offset(curveLeft + curveSpan, horizonY),
+                    strokeWidth = 7.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
                 // القوس غير المكتمل: خط رفيع شفاف ناعم
                 val inactivePath = Path()
                 for (i in 0..steps) {
@@ -202,11 +243,17 @@ fun PrayerHorizonArc(
                 )
 
                 // نقاط أوقات الصلوات الظاهرة على القوس حسب أوقاتها الزمنية الفعلية من todayTimes
+                // مع أوقاتها الصغيرة تحتها (مدمج: ترتيب زمني + تسميات).
                 val dotIds = visibleIds.take(6).filter { it != "sunrise" && it != "sunset" }
                 if (dotIds.isNotEmpty()) {
                     val arcStartHour = todayTimes["fajr"] ?: sunriseHour ?: 5.0
                     val arcEndHour = todayTimes["maghrib"] ?: sunsetHour ?: 18.0
                     val arcSpanHours = (arcEndHour - arcStartHour).takeIf { it > 0.5 }
+                    val dotTimeStyle = TextStyle(
+                        fontSize = if (compact) 8.sp else 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textDirection = TextDirection.Ltr
+                    )
                     dotIds.forEachIndexed { idx, id ->
                         val prayerHour = todayTimes[id]
                         val frac = if (prayerHour != null && arcSpanHours != null) {
@@ -224,6 +271,25 @@ fun PrayerHorizonArc(
                             radius = (if (isNext) 3.6f else 2.4f).dp.toPx(),
                             center = p
                         )
+                        val label = formatTimeOrDash(todayTimes[id])
+                        if (label != "--:--") {
+                            val measured = textMeasurer.measure(
+                                AnnotatedString(label),
+                                style = dotTimeStyle.copy(
+                                    color = if (isNext) nextDotColor else dotColor
+                                )
+                            )
+                            val tx = (p.x - measured.size.width / 2f)
+                                .coerceIn(2.dp.toPx(), (w - measured.size.width - 2.dp.toPx()).coerceAtLeast(0f))
+                            val above = p.y > horizonY - 18.dp.toPx()
+                            val rawTy = if (above) {
+                                p.y - measured.size.height - 3.dp.toPx()
+                            } else {
+                                p.y + (if (isNext) 7.dp else 5.dp).toPx()
+                            }
+                            val ty = rawTy.coerceIn(0f, (h - measured.size.height).coerceAtLeast(0f))
+                            drawText(measured, topLeft = Offset(tx, ty))
+                        }
                     }
                 }
 
@@ -264,6 +330,14 @@ fun PrayerHorizonArc(
                 }
                 if (moonAlpha > 0.01f) {
                     val moonR = (if (compact) 7.2.dp else 8.2.dp).toPx()
+                    // القمر داخل القوس: يُزاح نحو مركز القبة بمقدار نصف قطره + هامش
+                    // حتى لا يجلس فوق خط المسار أو خارجه.
+                    val domeCenter = Offset(w / 2f, horizonY)
+                    val toCenter = domeCenter - body
+                    val toCenterLen = kotlin.math.sqrt(
+                        toCenter.x * toCenter.x + toCenter.y * toCenter.y
+                    ).coerceAtLeast(1f)
+                    val moonCenter = body + toCenter / toCenterLen * (moonR + 5.dp.toPx())
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -271,15 +345,15 @@ fun PrayerHorizonArc(
                                 Color(0x2293C5FD),
                                 Color.Transparent
                             ),
-                            center = body,
+                            center = moonCenter,
                             radius = moonR * 3.0f
                         ),
                         radius = moonR * 3.0f,
-                        center = body,
+                        center = moonCenter,
                         alpha = moonAlpha
                     )
                     drawRealisticMoon(
-                        center = body,
+                        center = moonCenter,
                         radius = moonR,
                         phase = moonPhase,
                         showHalo = true,

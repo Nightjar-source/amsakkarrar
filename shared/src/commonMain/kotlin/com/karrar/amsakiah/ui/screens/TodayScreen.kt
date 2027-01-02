@@ -1,4 +1,4 @@
-﻿package com.karrar.amsakiah.ui.screens
+package com.karrar.amsakiah.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -75,8 +75,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karrar.amsakiah.core.settings.AppSettings
@@ -87,7 +89,9 @@ import com.karrar.amsakiah.core.state.PrayerSchedule
 import com.karrar.amsakiah.core.arc.ArcPhase
 import com.karrar.amsakiah.core.day.dayCycleAt
 import com.karrar.amsakiah.core.weather.WeatherInfo
+import com.karrar.amsakiah.core.astronomy.MoonRiseSet
 import com.karrar.amsakiah.ui.components.KashidaHeader
+import com.karrar.amsakiah.ui.components.PrayerHorizonArc
 import com.karrar.amsakiah.ui.components.SKY_ARC_STAGE_ASPECT
 import com.karrar.amsakiah.ui.components.SkyArc
 import com.karrar.amsakiah.ui.motion.motionEffects
@@ -163,6 +167,17 @@ fun TodayScreen(
     val tomorrowTimes = remember(settings, tomorrowDate) {
         PrayerCalculator.adjustedTimes(PrayerCalculator.timesFor(settings, tomorrowDate), settings)
     }
+    // شروق/غروب القمر الحقيقيان ليوم المدينة المختارة (نفس مصدر البوصلة وتقويم القوس).
+    val dayStartMs = remember(date, settings) {
+        PrayerCalculator.dayStartEpochMs(settings, date)
+    }
+    val moonRiseSet = remember(dayStartMs, settings.latitude, settings.longitude) {
+        com.karrar.amsakiah.core.astronomy.SkyBodyCalculator.moonRiseSet(
+            dayStartMs,
+            settings.latitude,
+            settings.longitude
+        )
+    }
 
     val isShia = remember(settings.methodCode) {
         PrayerCalculator.methodFor(settings.methodCode).isShia
@@ -185,6 +200,12 @@ fun TodayScreen(
     }
     // الليل البصري للسماء والطقس ( النجوم): قبل الشروق أو بعد المغرب.
     val isNight = !cycle.isDaytime || cycle.waitingSunrise
+    // الليل الشرعي للعدّاد/الشريط: مغرب → فجر الغد.
+    val isNightTime = !cycle.isDaytime
+    // اليوم الصلاتي يبدأ عند الفجر: قبل الفجر (بعد منتصف الليل) ما زلنا في ليلة
+    // اليوم السابق، فتُعرض صلوات اليوم القادم بوسم «غداً» حتى يحين الفجر.
+    val fajrTodaySec = ((todayTimes["fajr"] ?: 0.0) * 3600.0).roundToInt()
+    val prayerDayDate = if (nowSeconds < fajrTodaySec) date.plus(DatePeriod(days = -1)) else date
     // طور القمر الفلكي الحقيقي من لحظة الجهاز (لا من رقم اليوم الهجري)
     val nowEpochMs = state.now.toEpochMilliseconds()
     val moonPhase = remember(nowEpochMs / 60_000L) {
@@ -228,24 +249,15 @@ fun TodayScreen(
     val (hoursLeft, minutesLeft, secondsLeft) = PrayerCalculator.countdownText(remainingSeconds)
     val targetLabel = targetId?.let { PrayerMeta.label(it) }.orEmpty()
 
-    // الفجر والإمساك في الليل (بعد المغرب وقبل الفجر):
-    // فلكياً وإسلامياً، الليلة تسبق النهار وتبدأ بمغرب اليوم، لذا فإن الفجر والإمساك القادمين هما خاتمة
-    // هذه الليلة الحالية (ليلة الغد الشرعية)، فلا يُقال لهما «غداً» في العد التنازلي.
-    // أما أوقات الشروق والظهر والعصر والمغرب فتكون في نهار الغد فعلاً وتوسم بـ «غداً [اليوم] [التاريخ]».
-    // وعند منتصف الليل (12 ص) ينقلب التاريخ المدني وتختفي «غداً» لأن الفجر صار في نفس اليوم المدني.
-    // الليل الشرعي من دورة اليوم الموحّدة (مغرب → فجر الغد) لا حساب موازٍ.
-    val isNightTime = !cycle.isDaytime
-    val isTonightFajrOrImsak = isNightTime && (targetId == "imsak" || targetId == "fajr")
-    val showTomorrowLabel = targetIsTomorrow && !isTonightFajrOrImsak
+    // وسم «غداً» يظهر لكل وقت يقع في اليوم الصلاتي التالي (بعد المغرب أو قبل الفجر)،
+    // ويُحسب التاريخ المعروض من تاريخ الحدوث نفسه (targetOcc.date) لا من تاريخ اليوم المدني.
+    val targetDate = targetOcc?.date
+    val showTomorrowLabel = targetDate != null && targetDate > prayerDayDate
 
+    // نص مختصر يضمن ظهور «غداً» كاملة بلا قصّ داخل كبسولة العدّاد (خصوصًا «الظهر»/«العصر»).
     val countdownLabel = if (targetId == null) "" else buildString {
         append("باقي على ").append(targetLabel)
-        if (showTomorrowLabel) {
-            append(" غداً ")
-            append(PrayerCalculator.weekDays[tomorrowDate.dayOfWeek.ordinal])
-            append(' ').append(tomorrowHijri.day)
-            append(' ').append(tomorrowHijri.monthName)
-        }
+        if (showTomorrowLabel) append(" غداً")
     }
 
     val layoutDirection = LocalLayoutDirection.current
@@ -405,6 +417,12 @@ fun TodayScreen(
                         isNightTime = isNightTime,
                         compact = true,
                         use24Hour = state.settings.use24Hour,
+                        moonPhase = moonPhase,
+                        moonRiseSet = moonRiseSet,
+                        southernHemisphere = southernHemisphere,
+                        todayDate = date,
+                        tomorrowDate = tomorrowDate,
+                        prayerDayDate = prayerDayDate,
                         onOpenCalendar = onOpenArcCalendar,
                         onPrayerClick = { id ->
                             if (countdownIds.isNotEmpty()) {
@@ -544,6 +562,12 @@ fun TodayScreen(
                         isNightTime = isNightTime,
                         compact = compact,
                         use24Hour = state.settings.use24Hour,
+                        moonPhase = moonPhase,
+                        moonRiseSet = moonRiseSet,
+                        southernHemisphere = southernHemisphere,
+                        todayDate = date,
+                        tomorrowDate = tomorrowDate,
+                        prayerDayDate = prayerDayDate,
                         onOpenCalendar = onOpenArcCalendar,
                         onPrayerClick = { id ->
                             if (countdownIds.isNotEmpty()) {
@@ -657,7 +681,7 @@ private fun TodayHeader(
                             com.karrar.amsakiah.ui.components.WeatherGlyphIcon(
                                 code = weather.code,
                                 isNight = isNight,
-                                modifier = Modifier.size(if (tiny) 12.dp else 15.dp)
+                                modifier = Modifier.size(if (tiny) 17.dp else 21.dp)
                             )
                             Text(
                                 text = "${weather.temperatureC}°C",
@@ -807,13 +831,13 @@ private fun CountdownSection(
                 // وبلا تراكب: الخارجة تخرج بعرضها الكامل والواردة تدخل بعرضها الكامل
                 // فلا يجتمع اسمان فوق بعضهما في أي إطار (سلايد متتابع نقي).
                 val dir = if (isForward) -1 else 1
-                slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width }
+                (slideInHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> dir * width }
                     .togetherWith(
                         slideOutHorizontally(animationSpec = spatialFluidSpec(reduceMotion)) { width -> -dir * width }
-                    )
+                    )).using(SizeTransform(clip = false))
             },
             label = "prayer-countdown-flip",
-            modifier = Modifier.fillMaxWidth().clipToBounds()
+            modifier = Modifier.fillMaxWidth()
         ) { _ ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -821,22 +845,25 @@ private fun CountdownSection(
             ) {
                 Box(
                     modifier = Modifier
+                        .padding(horizontal = 8.dp)
                         .clip(CircleShape)
                         .background(ink.primary.copy(alpha = 0.06f))
                         .border(1.dp, ink.primary.copy(alpha = 0.12f), CircleShape)
                         .padding(
                             horizontal = if (compact) 16.dp else 24.dp,
                             vertical = 4.dp
-                        )
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = label,
                         color = ink.accent,
                         fontSize = if (compact) 10.sp else 12.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.3.sp,
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                 }
 
@@ -964,6 +991,12 @@ private fun BottomArea(
     isNightTime: Boolean,
     compact: Boolean,
     use24Hour: Boolean,
+    moonPhase: Double,
+    moonRiseSet: MoonRiseSet?,
+    southernHemisphere: Boolean,
+    todayDate: LocalDate,
+    tomorrowDate: LocalDate,
+    prayerDayDate: LocalDate,
     onOpenCalendar: () -> Unit,
     onPrayerClick: (String) -> Unit,
     ink: SkyInk
@@ -999,6 +1032,25 @@ private fun BottomArea(
             }
         }
 
+        Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
+
+        // مسار الصلوات الكامل مع خط الأفق وشروق/غروب القمر الحقيقيين وقرص طور القمر —
+        // أعيد هنا بعد أن كان محذوفًا من الرئيسية، مطابقًا للمرجع البصري.
+        PrayerHorizonArc(
+            visibleIds = visibleIds,
+            todayTimes = todayTimes,
+            nowSeconds = nowSeconds,
+            targetId = targetId,
+            moonPhase = moonPhase,
+            use24Hour = use24Hour,
+            compact = compact,
+            southernHemisphere = southernHemisphere,
+            tomorrowTimes = tomorrowTimes,
+            sunriseHour = todayTimes["sunrise"],
+            sunsetHour = todayTimes["sunset"],
+            moonRiseSet = moonRiseSet
+        )
+
         Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
 
         PrayerStrip(
@@ -1008,9 +1060,11 @@ private fun BottomArea(
             nowSeconds = nowSeconds,
             targetId = targetId,
             targetIsTomorrow = targetIsTomorrow,
-            isNightTime = isNightTime,
             compact = compact,
             use24Hour = use24Hour,
+            todayDate = todayDate,
+            tomorrowDate = tomorrowDate,
+            prayerDayDate = prayerDayDate,
             onPrayerClick = onPrayerClick,
             ink = ink
         )
@@ -1025,81 +1079,86 @@ private fun PrayerStrip(
     nowSeconds: Int,
     targetId: String?,
     targetIsTomorrow: Boolean,
-    isNightTime: Boolean,
     compact: Boolean,
     use24Hour: Boolean,
+    todayDate: LocalDate,
+    tomorrowDate: LocalDate,
+    prayerDayDate: LocalDate,
     onPrayerClick: (String) -> Unit,
     ink: SkyInk
 ) {
-    val listState = rememberLazyListState()
-    val targetIndex = visibleIds.indexOf(targetId)
+    val cardWidth = if (compact) 104.dp else 118.dp
+    val spacing = if (compact) 10.dp else 14.dp
+    val activeIndex = visibleIds.indexOf(targetId).coerceAtLeast(0)
+    val midIndex = (visibleIds.size - 1) / 2f
+    // نشاط العنصر النشط في منتصف الشاشة تمامًا في كل الاتجاهات (RTL/LTR) وكل الصلوات
+    // (الظهر/العصر/العشاء...) بدل الاعتماد على LazyRow الذي كان يزيح البطاقات الطرفية.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val dirSign = if (rtl) -1f else 1f
+    val stepDp = (cardWidth + spacing).value
+    val targetShiftDp = dirSign * -(activeIndex - midIndex) * stepDp
+    val shiftDp by animateDpAsState(
+        targetValue = targetShiftDp.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "prayer-strip-center"
+    )
 
-    LaunchedEffect(targetId, visibleIds) {
-        if (targetIndex >= 0) listState.centerItem(targetIndex)
-    }
-
-    BoxWithConstraints(
-        Modifier
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
             // ارتفاع ثابت لشريط الصلوات: يبقى القوس بموضعه ولا يرتفع/ينخفض.
             .height(if (compact) 146.dp else 164.dp)
+            .clipToBounds()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // قناع تلاشي الحواف كما في المرجع (mask-image linear-gradient).
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.06f to Color.Black,
+                            0.94f to Color.Black,
+                            1f to Color.Transparent
+                        )
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            }
     ) {
-        val sidePadding = maxWidth * if (compact) 0.36f else 0.38f
-
-        Box(
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    // قناع تلاشي الحواف كما في المرجع (mask-image linear-gradient).
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Transparent,
-                                0.06f to Color.Black,
-                                0.94f to Color.Black,
-                                1f to Color.Transparent
-                            )
-                        ),
-                        blendMode = BlendMode.DstIn
-                    )
-                }
+                .align(Alignment.Center)
+                .graphicsLayer { translationX = shiftDp.toPx() },
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            LazyRow(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(
-                    start = sidePadding,
-                    end = sidePadding,
-                    top = 20.dp,
-                    bottom = 6.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
-            ) {
-                itemsIndexed(visibleIds, key = { _, id -> id }) { _, id ->
-                    val todayHour = todayTimes[id] ?: 0.0
-                    val isTonightFajrOrImsak = isNightTime && (id == "imsak" || id == "fajr")
-                    // المنطق الأصلي: عند انتهاء وقت أي صلاة اليوم ينتقل عرضها لوقت اليوم التالي
-                    val isPast = nowSeconds >= (todayHour * 3600).roundToInt()
-                    val showTomorrow = isPast || (id == targetId && targetIsTomorrow && !isTonightFajrOrImsak)
-                    val rawHour = if (showTomorrow) tomorrowTimes[id] ?: todayHour else todayHour
-                    val formatted = PrayerCalculator.formatHour(rawHour, use24Hour)
-                    // في الليل بعد المغرب: لا نكتب (غداً) على الفجر/الإمساك لأن الليلة صارت ليلتهما؛
-                    // وبعد الساعة 12 ليلاً يتغير التاريخ المدني فتسقط (غداً) عن جميع الصلوات تلقائياً.
-                    val displayTomorrowLabel = showTomorrow && !isTonightFajrOrImsak
-                    PrayerCard(
-                        id = id,
-                        label = PrayerMeta.label(id),
-                        time12 = formatted.first,
-                        amPm = formatted.second,
-                        active = id == targetId,
-                        tomorrow = displayTomorrowLabel,
-                        compact = compact,
-                        onClick = { onPrayerClick(id) },
-                        ink = ink
-                    )
-                }
+            visibleIds.forEach { id ->
+                val todayHour = todayTimes[id] ?: 0.0
+                // عند انتهاء وقت الصلاة اليوم ينتقل عرضها لوقت اليوم التالي.
+                val isPast = nowSeconds >= (todayHour * 3600).roundToInt()
+                val useTomorrowTime = isPast || (id == targetId && targetIsTomorrow)
+                val rawHour = if (useTomorrowTime) tomorrowTimes[id] ?: todayHour else todayHour
+                val formatted = PrayerCalculator.formatHour(rawHour, use24Hour)
+                val effectiveDate = if (useTomorrowTime) tomorrowDate else todayDate
+                // وسم «غداً»:
+                // - البطاقات المنقضية تعرض وقت الغد فتُوسم «غداً» دائمًا.
+                // - البطاقة النشطة تُوسم «غداً» إذا كان وقتها في اليوم الصلاتي التالي
+                //   (قبل الفجر: فجر اليوم يُعرض «غداً»؛ بعد المغرب: فجر الغد «غداً»).
+                val isNextPrayerDay = effectiveDate > prayerDayDate
+                val displayTomorrowLabel = isNextPrayerDay && (useTomorrowTime || id == targetId)
+                PrayerCard(
+                    id = id,
+                    label = PrayerMeta.label(id),
+                    time12 = formatted.first,
+                    amPm = formatted.second,
+                    active = id == targetId,
+                    tomorrow = displayTomorrowLabel,
+                    compact = compact,
+                    onClick = { onPrayerClick(id) },
+                    ink = ink,
+                    modifier = Modifier.width(cardWidth)
+                )
             }
         }
     }
@@ -1115,7 +1174,8 @@ private fun PrayerCard(
     tomorrow: Boolean,
     compact: Boolean,
     onClick: () -> Unit,
-    ink: SkyInk
+    ink: SkyInk,
+    modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(if (compact) 20.dp else 24.dp)
     val pressSource = remember { MutableInteractionSource() }
@@ -1146,8 +1206,7 @@ private fun PrayerCard(
     )
 
     Column(
-        modifier = Modifier
-            .widthIn(min = if (compact) 100.dp else 116.dp)
+        modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -1234,25 +1293,3 @@ private fun PrayerCard(
         }
     }
 }
-
-/** توسيط عنصر داخل LazyRow بسلاسة مائية بدون قفزة مفاجئة (يدعم RTL). */
-private suspend fun LazyListState.centerItem(index: Int) {
-    val visible = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-    if (visible == null) {
-        animateScrollToItem(index)
-    }
-    val layout = layoutInfo
-    val item = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-    val itemCenter = item.offset + item.size / 2f
-    animateScrollBy(
-        value = itemCenter - viewportCenter,
-        animationSpec = com.karrar.amsakiah.ui.theme.KararTokens.Motion.let {
-            androidx.compose.animation.core.spring(
-                dampingRatio = it.SpatialDampingFluid,
-                stiffness = it.SpatialStiffnessDefault
-            )
-        }
-    )
-}
-

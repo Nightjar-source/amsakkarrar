@@ -3,6 +3,7 @@ package com.karrar.amsakiah.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -26,6 +27,10 @@ import kotlin.math.sin
  * ترسم نفس الحالات التي ترسمها ودجت المسار في أندرويد انطلاقًا من
  * [WeatherIconState] واحدة: شمس/هلال + غيوم/مطر/رذاذ/ثلج/برق/برد/ضباب.
  * مصدر الحقيقة الوحيد للحالة هو [WeatherVisuals.iconStateFor] في shared.
+ *
+ * تصميم v1.3.38: أشكال أسمك وأوضح وأكثر تشبّعًا (قمر بهلال ممتلئ لا حلقة رفيعة،
+ * شمس بقرص أكبر وأشعة أغلظ، غيمة بظل سفلي واضح) لتُقرأ بوضوح حتى في مقاس 20–24dp
+ * داخل كبسولة الطقس الداكنة.
  */
 @Composable
 fun WeatherGlyphIcon(
@@ -49,135 +54,206 @@ fun DrawScope.drawWeatherGlyph(state: WeatherIconState) {
     val unit = size.minDimension / 24f
     fun p(x: Float, y: Float) = Offset(x * unit, y * unit)
 
-    val sunColor = Color(0xFFFFD54A)
-    val rayColor = Color(0xFFFFC107)
-    val moonColor = Color(0xFFFDE68A)
-    val cloudColor = if (state.isNight) Color(0xFFCBD5E1) else Color(0xFFF1F5F9)
-    val cloudShade = if (state.isNight) Color(0xFF94A3B8) else Color(0xFFCBD5E1)
-    val rainColor = Color(0xFF7DD3FC)
-    val snowColor = Color(0xFFF8FAFC)
-    val boltColor = Color(0xFFFDE047)
-    val fogColor = Color(0xFFCBD5E1)
+    val sunCore = Color(0xFFFFD43B)
+    val sunHighlight = Color(0xFFFFF3B0)
+    val sunRay = Color(0xFFFFB300)
+    val moonColor = Color(0xFFFFE8A3)
+    val cloudColor = if (state.isNight) Color(0xFFD7E3F4) else Color(0xFFFFFFFF)
+    val cloudShade = if (state.isNight) Color(0xFF8FA6C6) else Color(0xFFB6C7DB)
+    val rainColor = Color(0xFF4FC3F7)
+    val snowColor = Color(0xFFF1F7FF)
+    val boltColor = Color(0xFFFFD600)
+    val fogColor = Color(0xFFCDD9E8)
 
-    // 1) الشمس أو القمر/الهلال في الخلفية حسب النهار/الليل.
-    if (state.hasSun) {
-        val cx = 15.5f
-        val cy = 7.5f
-        drawCircle(sunColor, radius = 4.2f * unit, center = p(cx, cy))
+    val hasBody = state.hasSun || state.hasMoon
+    val hasPrecip = state.hasRain || state.hasSnow || state.hasHail
+
+    fun drawSun(cx: Float, cy: Float, r: Float, rayInner: Float, rayOuter: Float) {
+        // هالة دافئة خفيفة ثم القرص المتدرّج
+        drawCircle(sunRay.copy(alpha = 0.22f), radius = r * 1.52f, center = p(cx, cy))
+        drawCircle(sunCore, radius = r, center = p(cx, cy))
+        drawCircle(
+            sunHighlight,
+            radius = r * 0.56f,
+            center = p(cx - r * 0.18f, cy - r * 0.18f)
+        )
         for (i in 0 until 8) {
-            val angle = (i * 45.0) * PI / 180.0
-            val start = p(cx + 5.4f * cos(angle).toFloat(), cy + 5.4f * sin(angle).toFloat())
-            val end = p(cx + 7.0f * cos(angle).toFloat(), cy + 7.0f * sin(angle).toFloat())
-            drawLine(rayColor, start, end, strokeWidth = 1.1f * unit, cap = StrokeCap.Round)
+            val angle = i * (PI / 4.0)
+            val ca = cos(angle).toFloat()
+            val sa = sin(angle).toFloat()
+            drawLine(
+                color = sunRay,
+                start = p(cx + rayInner * ca, cy + rayInner * sa),
+                end = p(cx + rayOuter * ca, cy + rayOuter * sa),
+                strokeWidth = 1.65f * unit,
+                cap = StrokeCap.Round
+            )
         }
-    } else if (state.hasMoon) {
-        val outer = Path().apply {
-            addOval(Rect(p(10.5f, 3.5f), Size(9f * unit, 9f * unit)))
-            addOval(Rect(p(13.0f, 2.5f), Size(8.5f * unit, 8.5f * unit)))
+    }
+
+    fun drawCrescent(cx: Float, cy: Float, r: Float) {
+        // هلال ممتلئ واضح: قرص كامل مضيء يُطرح منه قرص مُزاح (وليس حلقة رفيعة)
+        val outer = Rect(p(cx - r, cy - r), Size(2f * r * unit, 2f * r * unit))
+        val cutR = r * 0.86f
+        val cutCx = cx + r * 0.52f
+        val cutCy = cy - r * 0.30f
+        val inner = Rect(
+            p(cutCx - cutR, cutCy - cutR),
+            Size(2f * cutR * unit, 2f * cutR * unit)
+        )
+        val crescent = Path().apply {
+            addOval(outer)
+            addOval(inner)
             fillType = PathFillType.EvenOdd
         }
-        drawPath(outer, moonColor)
-        // نجمة صغيرة بجوار الهلال.
-        drawCircle(Color(0xFFE2E8F0), radius = 0.7f * unit, center = p(9.0f, 5.0f))
+        drawCircle(moonColor.copy(alpha = 0.20f), radius = r * 1.10f, center = p(cx, cy))
+        drawPath(crescent, moonColor)
+        // نجمة صغيرة دافئة بجوار الهلال
+        drawCircle(
+            Color(0xFFFFF6D5),
+            radius = 0.95f * unit,
+            center = p(cx + r * 0.92f, cy + r * 0.62f)
+        )
     }
 
-    // 2) الغيوم.
-    if (state.hasCloud) {
-        val shiftY = when {
-            state.hasRain || state.hasSnow || state.hasHail -> 0.5f
-            state.hasFog -> 0.5f
-            else -> 2.5f
-        }
-        val shiftX = if (state.hasSun || state.hasMoon) 1.8f else 0f
+    fun drawCloud(cx: Float, topY: Float, width: Float, height: Float) {
+        val left = cx - width / 2f
+        val baseTop = topY + height * 0.46f
+        val baseH = height * 0.52f
+        val corner = CornerRadius(baseH * 0.48f * unit)
+
+        // فتعلات الغيمة
+        drawCircle(
+            cloudColor,
+            radius = height * 0.34f * unit,
+            center = p(cx - width * 0.24f, baseTop + baseH * 0.18f)
+        )
+        drawCircle(
+            cloudColor,
+            radius = height * 0.45f * unit,
+            center = p(cx - width * 0.02f, topY + height * 0.34f)
+        )
+        drawCircle(
+            cloudColor,
+            radius = height * 0.32f * unit,
+            center = p(cx + width * 0.25f, baseTop + baseH * 0.16f)
+        )
+        // القاعدة المستديرة
         drawRoundRect(
             color = cloudColor,
-            topLeft = p(5.5f + shiftX, 9.5f + shiftY),
-            size = Size(14f * unit, 5.2f * unit),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.6f * unit)
+            topLeft = p(left + width * 0.02f, baseTop),
+            size = Size(width * 0.96f * unit, baseH * unit),
+            cornerRadius = corner
         )
-        drawCircle(cloudColor, radius = 3.5f * unit, center = p(10.5f + shiftX, 10.0f + shiftY))
-        drawCircle(cloudColor, radius = 4.2f * unit, center = p(14.0f + shiftX, 9.0f + shiftY))
+        // ظل سفلي يعطي عمقًا ويفصله عن خلفية السماء
         drawRoundRect(
             color = cloudShade,
-            topLeft = p(6.8f + shiftX, 13.0f + shiftY),
-            size = Size(11.5f * unit, 1.4f * unit),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.7f * unit)
+            topLeft = p(left + width * 0.10f, baseTop + baseH * 0.64f),
+            size = Size(width * 0.80f * unit, baseH * 0.36f * unit),
+            cornerRadius = CornerRadius(baseH * 0.18f * unit)
         )
     }
 
-    // 3) الضباب (خطوط أفقية).
+    // 1) الشمس أو القمر/الهلال في الخلفية حسب النهار/الليل.
+    if (state.hasSun && !state.hasCloud) {
+        drawSun(cx = 12f, cy = 12f, r = 5.0f, rayInner = 6.8f, rayOuter = 9.3f)
+    } else if (state.hasMoon && !state.hasCloud) {
+        drawCrescent(cx = 12f, cy = 12f, r = 7.4f)
+    } else if (state.hasSun) {
+        drawSun(cx = 16.3f, cy = 7.4f, r = 4.0f, rayInner = 5.6f, rayOuter = 7.2f)
+    } else if (state.hasMoon) {
+        drawCrescent(cx = 16.0f, cy = 7.6f, r = 4.9f)
+    }
+
+    // 2) الغيوم: مع الشمس/القمر أصغر وأسفل؛ في حالات الهطول تُرفع قليلًا لإفساح المجال.
+    if (state.hasCloud) {
+        val cloudTopY = when {
+            hasBody && hasPrecip -> 7.1f
+            hasBody -> 8.8f
+            hasPrecip -> 4.8f
+            state.hasFog -> 5.2f
+            else -> 6.8f
+        }
+        val cloudW = if (hasBody) 15.5f else 18.5f
+        val cloudH = if (hasBody) 8.2f else 10.0f
+        val cloudCx = if (hasBody) 11.0f else 12.0f
+        drawCloud(cx = cloudCx, topY = cloudTopY, width = cloudW, height = cloudH)
+    }
+
+    // 3) الضباب (خطوط أفقية أسمك).
     if (state.hasFog) {
-        val ys = floatArrayOf(16.8f, 19.0f, 21.0f)
+        val ys = floatArrayOf(16.8f, 19.0f, 21.2f)
         for ((idx, y) in ys.withIndex()) {
-            val startX = if (idx % 2 == 0) 4.5f else 7.0f
-            val endX = if (idx % 2 == 0) 19.5f else 17.5f
+            val startX = if (idx % 2 == 0) 4.0f else 7.0f
+            val endX = if (idx % 2 == 0) 20.0f else 17.0f
             drawLine(
                 fogColor,
                 p(startX, y),
                 p(endX, y),
-                strokeWidth = 1.3f * unit,
+                strokeWidth = 1.6f * unit,
                 cap = StrokeCap.Round
             )
         }
     }
 
-    // 4) المطر/الرذاذ.
+    // 4) المطر/الرذاذ: قطرات أسمك وأطول.
     if (state.hasRain) {
         val heavy = state.family.name == "HEAVY_RAIN" || state.family.name == "THUNDER" || state.family.name == "HAIL"
-        val drops = if (heavy) 4 else if (state.family.name == "DRIZZLE") 2 else 3
-        val xs = if (heavy) floatArrayOf(7.5f, 10.5f, 13.5f, 16.5f) else floatArrayOf(8.5f, 12.5f, 16.5f)
+        val drizzle = state.family.name == "DRIZZLE"
+        val drops = if (heavy) 4 else if (drizzle) 2 else 3
+        val xs = if (heavy) floatArrayOf(7.2f, 10.4f, 13.6f, 16.8f) else floatArrayOf(8.2f, 12.0f, 15.8f)
         for (i in 0 until drops) {
             val x = xs[i]
-            val top = 16.4f + (i % 2) * 0.6f
-            val bottom = if (state.family.name == "DRIZZLE") top + 1.6f else top + 3.2f
+            val top = 17.6f + (i % 2) * 0.5f
+            val bottom = if (drizzle) top + 1.7f else top + 3.4f
             drawLine(
                 rainColor,
                 p(x, top),
-                p(x - 0.6f, bottom),
-                strokeWidth = 1.25f * unit,
+                p(x - 0.7f, bottom),
+                strokeWidth = if (drizzle) 1.35f * unit else 1.65f * unit,
                 cap = StrokeCap.Round
             )
         }
     }
 
-    // 5) الثلج (ندفات).
+    // 5) الثلج (ندفات أكثر وضوحًا).
     if (state.hasSnow) {
-        val pts = floatArrayOf(8f, 18f, 12f, 20f, 16f, 18f)
-        for (i in pts.indices step 2) {
-            val cx = pts[i]
-            val cy = pts[i + 1]
-            drawLine(snowColor, p(cx - 1.2f, cy), p(cx + 1.2f, cy), strokeWidth = 1.0f * unit, cap = StrokeCap.Round)
-            drawLine(snowColor, p(cx, cy - 1.2f), p(cx, cy + 1.2f), strokeWidth = 1.0f * unit, cap = StrokeCap.Round)
-            drawLine(snowColor, p(cx - 0.8f, cy - 0.8f), p(cx + 0.8f, cy + 0.8f), strokeWidth = 0.8f * unit, cap = StrokeCap.Round)
-            drawLine(snowColor, p(cx - 0.8f, cy + 0.8f), p(cx + 0.8f, cy - 0.8f), strokeWidth = 0.8f * unit, cap = StrokeCap.Round)
+        val flakeCenters = arrayOf(7.5f to 19.2f, 12.0f to 20.6f, 16.5f to 19.2f)
+        for ((cx, cy) in flakeCenters) {
+            val arm = 1.35f
+            val sw = 1.35f * unit
+            drawLine(snowColor, p(cx - arm, cy), p(cx + arm, cy), strokeWidth = sw, cap = StrokeCap.Round)
+            drawLine(snowColor, p(cx, cy - arm), p(cx, cy + arm), strokeWidth = sw, cap = StrokeCap.Round)
+            drawLine(snowColor, p(cx - arm * 0.72f, cy - arm * 0.72f), p(cx + arm * 0.72f, cy + arm * 0.72f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+            drawLine(snowColor, p(cx - arm * 0.72f, cy + arm * 0.72f), p(cx + arm * 0.72f, cy - arm * 0.72f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
         }
     }
 
-    // 6) البرق.
+    // 6) البرق (أكبر وأوضح داخل الغيمة المرفوعة).
     if (state.hasBolt) {
         val bolt = Path().apply {
-            moveTo(12.8f * unit, 14.8f * unit)
-            lineTo(10.2f * unit, 19.2f * unit)
-            lineTo(12.2f * unit, 19.2f * unit)
+            moveTo(13.4f * unit, 13.6f * unit)
+            lineTo(10.2f * unit, 18.8f * unit)
+            lineTo(12.6f * unit, 18.8f * unit)
             lineTo(11.2f * unit, 22.8f * unit)
-            lineTo(15.0f * unit, 17.6f * unit)
-            lineTo(13.0f * unit, 17.6f * unit)
-            lineTo(14.2f * unit, 14.8f * unit)
+            lineTo(15.6f * unit, 17.2f * unit)
+            lineTo(13.2f * unit, 17.2f * unit)
+            lineTo(14.8f * unit, 13.6f * unit)
             close()
         }
         drawPath(bolt, boltColor)
     }
 
-    // 7) البرد (حبيبات).
+    // 7) البرد (حبيبات أكبر بحدّ أزرق).
     if (state.hasHail) {
-        val pts = floatArrayOf(8.5f, 19.0f, 12.5f, 20.5f, 16.5f, 19.5f)
-        for (i in pts.indices step 2) {
-            drawCircle(Color.White, radius = 1.05f * unit, center = p(pts[i], pts[i + 1]))
+        val pts = arrayOf(7.8f to 19.4f, 12.0f to 21.0f, 16.2f to 19.4f)
+        for ((cx, cy) in pts) {
+            drawCircle(Color.White, radius = 1.25f * unit, center = p(cx, cy))
             drawCircle(
-                Color(0xFF93C5FD),
-                radius = 1.05f * unit,
-                center = p(pts[i], pts[i + 1]),
-                style = Stroke(width = 0.45f * unit)
+                Color(0xFF64B5F6),
+                radius = 1.25f * unit,
+                center = p(cx, cy),
+                style = Stroke(width = 0.55f * unit)
             )
         }
     }

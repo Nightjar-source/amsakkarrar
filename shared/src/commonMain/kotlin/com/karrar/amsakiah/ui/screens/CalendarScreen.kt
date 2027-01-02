@@ -1,7 +1,9 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,6 +72,7 @@ import com.karrar.amsakiah.ui.adaptive.contentEnd
 import com.karrar.amsakiah.ui.adaptive.contentStart
 import com.karrar.amsakiah.ui.components.GlassCard
 import com.karrar.amsakiah.ui.motion.monthSlideTransition
+import com.karrar.amsakiah.ui.motion.motionSpatialFluid
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.motion.staggeredPopIn
 import com.karrar.amsakiah.ui.platform.rememberReduceMotion
@@ -247,7 +250,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                             }
                         }
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(10.dp))
                     ModePill(
                         label = "ميلادي",
                         selected = mode == CalendarMode.GREGORIAN,
@@ -262,6 +265,7 @@ fun CalendarScreen(state: AppState, contentPadding: PaddingValues) {
                         }
                     )
                     Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     TodayPill(onClick = { resetToToday() })
                 }
 
@@ -524,12 +528,20 @@ private fun YearPicker(
 @Composable
 private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
     val pillSource = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(50)
+    // تحوّل شكل M3 Expressive عند الضغط: كبسولة دائرية 18dp → مستطيل مستدير 12dp
+    // بانحناء Fluid، مع انكماش طفيف — إحساس مادي واضح لكل زر على حدة.
+    val pressed by pillSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 12.dp else 18.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "mode-pill-shape"
+    )
+    val shape = RoundedCornerShape(corner)
     // التعبئة المختارة teal دلالي مع محتوى onTeal (داكن في الليلي/أبيض في الفاتح):
     // تباين ≥ 5:1 في الوضعين — كان النص الداكن الثابت على teal الفاتح يفشل في الوضع الفاتح.
     Box(
         modifier = Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 38.dp)
             .clip(shape)
             .pressScale(pillSource, 0.93f)
             .background(
@@ -566,20 +578,31 @@ private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TodayPill(onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(50)
+    val pressed by source.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 11.dp else 18.dp,
+        animationSpec = motionSpatialFluid(),
+        label = "today-pill-shape"
+    )
+    val shape = RoundedCornerShape(corner)
     Box(
         modifier = Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 38.dp)
             .clip(shape)
             .pressScale(source, 0.93f)
             .background(KararColors.SurfaceHigh, shape)
-            .border(1.dp, KararColors.Border, shape)
+            .background(KararColors.Gold.copy(alpha = 0.16f), shape)
+            .border(
+                1.dp,
+                KararColors.Gold.copy(alpha = if (pressed) 0.75f else 0.45f),
+                shape
+            )
             .clickable(
                 interactionSource = source,
                 indication = LocalIndication.current,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

@@ -31,6 +31,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * أبعاد viewBox المطابقة حرفيًا لـ`amsak3d.tsx`:
@@ -235,6 +236,35 @@ fun SkyArc(
                 )
             )
 
+            // 1.5) خط الأفق: خط أفقي متدرّج يصل طرفَي القوس (30,260) و(370,260)
+            // ويمتدّ بهدوء حتى حدود المسرح — مرجع «خط الأفق» في مسار الصلوات.
+            val horizonY = py(260f)
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0f to Color.Transparent,
+                        0.12f to skyText.copy(alpha = 0.30f),
+                        0.5f to skyText.copy(alpha = 0.42f),
+                        0.88f to skyText.copy(alpha = 0.30f),
+                        1f to Color.Transparent
+                    ),
+                    startX = px(VB_X - edgeMargin),
+                    endX = px(VB_X + VB_W + edgeMargin)
+                ),
+                start = Offset(px(VB_X - edgeMargin), horizonY),
+                end = Offset(px(VB_X + VB_W + edgeMargin), horizonY),
+                strokeWidth = 1.4f * s,
+                cap = StrokeCap.Round
+            )
+            // توهّج رفيع تحت خط الأفق
+            drawLine(
+                color = skyText.copy(alpha = 0.08f),
+                start = Offset(px(30f), horizonY),
+                end = Offset(px(370f), horizonY),
+                strokeWidth = 6f * s,
+                cap = StrokeCap.Round
+            )
+
             val progressPath = buildArc(0f, animatedProgress)
             // ألوان المسار تتحوّل بسلاسة مع مزج الشمس/القمر (ليل أزرق ↔ نهار ذهبي).
             val sun = animatedSunMix.coerceIn(0f, 1f)
@@ -300,14 +330,24 @@ fun SkyArc(
             // عبر sunMix (فجر→شروق: القمر يبهت والشمس تشرق؛ مغرب→شفق: العكس).
             val (ux, uy) = arcPoint(animatedProgress)
             val body = Offset(px(ux), py(uy))
+            // القمر يُزاح للداخل (نحو مركز القبة) بمقدار نصف قطره + هامش، فلا يغطّي
+            // خط القوس ولا يطفو خارجه؛ يبقى واضحًا داخل القوس بأطواره الحقيقية.
+            val moonRadiusUnits = 15f
+            val dxIn = ARC_CX - ux
+            val dyIn = ARC_CY - uy
+            val inwardLen = sqrt(dxIn * dxIn + dyIn * dyIn).coerceAtLeast(1f)
+            val moonInset = moonRadiusUnits + 9f
+            val moonUx = ux + (dxIn / inwardLen) * moonInset
+            val moonUy = uy + (dyIn / inwardLen) * moonInset
+            val moonBody = Offset(px(moonUx), py(moonUy))
             if (sun > 0.01f) {
                 drawRealisticSun(center = body, radius = 15f * s, alpha = sun)
             }
             if (sun < 0.99f) {
                 // القمر الفلكي الموحّد ثلاثي الأبعاد مع الضياء الأزرق وتضاريس البحار وحد الظل الناعم
                 drawRealisticMoon(
-                    center = body,
-                    radius = 17.5f * s,
+                    center = moonBody,
+                    radius = moonRadiusUnits * s,
                     phase = moonPhase,
                     showHalo = true,
                     alpha = 1f - sun,
