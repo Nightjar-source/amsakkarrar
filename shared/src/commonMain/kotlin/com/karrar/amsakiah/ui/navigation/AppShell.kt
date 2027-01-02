@@ -1,6 +1,7 @@
 package com.karrar.amsakiah.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -1018,8 +1019,7 @@ private fun UnifiedTopBar(
         modifier = modifier
             .widthIn(max = KararTokens.Size.topBarMaxWidth)
             .fillMaxWidth()
-            .height(height)
-            .animateContentSize(animationSpec = motionSpatialFluid()),
+            .height(height),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1056,12 +1056,29 @@ private fun UnifiedTopBar(
                 .weight(1f)
                 .fillMaxHeight(),
             transitionSpec = {
-                (scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion)) +
-                    fadeIn(animationSpec = effectsSpec(reduceMotion)))
-                    .togetherWith(
-                        scaleOut(targetScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion)) +
-                            fadeOut(animationSpec = effectsSpec(reduceMotion))
-                    )
+                val enter = if (targetState) {
+                    expandHorizontally(
+                        expandFrom = Alignment.End,
+                        animationSpec = spatialFluidSpec(reduceMotion),
+                        clip = true
+                    ) + fadeIn(animationSpec = effectsSpec(reduceMotion)) +
+                        scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion))
+                } else {
+                    fadeIn(animationSpec = effectsSpec(reduceMotion)) +
+                        scaleIn(initialScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion))
+                }
+                val exit = if (initialState) {
+                    shrinkHorizontally(
+                        shrinkTowards = Alignment.End,
+                        animationSpec = spatialFluidSpec(reduceMotion),
+                        clip = true
+                    ) + fadeOut(animationSpec = effectsSpec(reduceMotion)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion))
+                } else {
+                    fadeOut(animationSpec = effectsSpec(reduceMotion)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = spatialFluidSpec(reduceMotion))
+                }
+                enter.togetherWith(exit).using(SizeTransform(clip = false))
             },
             label = "topbar-search-mode"
         ) { isSearch ->
