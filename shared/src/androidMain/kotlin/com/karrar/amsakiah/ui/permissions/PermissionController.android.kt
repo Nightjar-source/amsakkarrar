@@ -21,6 +21,15 @@ import androidx.compose.ui.platform.LocalContext
 
 private class AndroidPermissionController(private val context: Context) : PermissionController {
 
+    override val capabilities: PermissionCapabilities = PermissionCapabilities(
+        supportsNotifications = true,
+        supportsLocation = true,
+        supportsExactAlarm = Build.VERSION.SDK_INT >= 31,
+        supportsBatteryExemption = true,
+        supportsAutostart = true,
+        supportsAppSettings = true
+    )
+
     override var status by mutableStateOf(readStatus())
         private set
 

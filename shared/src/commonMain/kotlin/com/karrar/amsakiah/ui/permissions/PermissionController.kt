@@ -10,8 +10,25 @@ data class PermissionStatus(
     val summary: String = ""
 )
 
+/**
+ * قدرات الصلاحيات الفعلية لكل نظام تشغيل:
+ * تفصل واجهة الإعدادات تلقائيًا بين Android و iOS و Desktop (Windows) و Web PWA
+ * فلا تُعرض أزرار المنبهات الدقيقة أو استثناء البطارية أو البدء التلقائي إلا على أندرويد.
+ */
+data class PermissionCapabilities(
+    val supportsNotifications: Boolean = true,
+    val supportsLocation: Boolean = true,
+    val supportsExactAlarm: Boolean = false,
+    val supportsBatteryExemption: Boolean = false,
+    val supportsAutostart: Boolean = false,
+    val supportsAppSettings: Boolean = false,
+    val platformNote: String? = null
+)
+
 interface PermissionController {
     val status: PermissionStatus
+    val capabilities: PermissionCapabilities
+        get() = PermissionCapabilities()
     fun refresh()
     fun requestNotifications()
     fun requestLocation()
