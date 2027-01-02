@@ -103,7 +103,10 @@ import com.karrar.amsakiah.ui.components.SpringDialog
 import com.karrar.amsakiah.ui.components.MergedAccordion
 import com.karrar.amsakiah.ui.components.CityPickerSheet
 import com.karrar.amsakiah.ui.motion.motionEffects
+import com.karrar.amsakiah.ui.motion.effectsSpec
 import com.karrar.amsakiah.ui.motion.motionSpatialFluid
+import com.karrar.amsakiah.ui.motion.spatialFluidSpec
+import com.karrar.amsakiah.ui.platform.rememberReduceMotion
 import com.karrar.amsakiah.ui.motion.pressScale
 import com.karrar.amsakiah.ui.theme.KararColors
 import com.karrar.amsakiah.ui.theme.KararTokens
@@ -1170,6 +1173,7 @@ private fun HeroAction(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val reduceMotion = rememberReduceMotion()
     Row(
         modifier = modifier
             .heightIn(min = 38.dp)
@@ -1192,11 +1196,11 @@ private fun HeroAction(
             targetState = text,
             transitionSpec = {
                 (
-                    slideInVertically(animationSpec = motionSpatialFluid()) { it / 2 } +
-                        fadeIn(animationSpec = motionEffects())
+                    slideInVertically(animationSpec = spatialFluidSpec(reduceMotion)) { it / 2 } +
+                        fadeIn(animationSpec = effectsSpec(reduceMotion))
                     ).togetherWith(
-                    slideOutVertically(animationSpec = motionSpatialFluid()) { -it / 2 } +
-                        fadeOut(animationSpec = motionEffects())
+                    slideOutVertically(animationSpec = spatialFluidSpec(reduceMotion)) { -it / 2 } +
+                        fadeOut(animationSpec = effectsSpec(reduceMotion))
                 ).using(SizeTransform(clip = false))
             },
             label = "hero-action-label"
