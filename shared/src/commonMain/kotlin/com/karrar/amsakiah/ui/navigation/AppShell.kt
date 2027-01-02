@@ -867,28 +867,21 @@ private fun sceneTransition(direction: Int, reduceMotion: Boolean): ContentTrans
             null
         )
     }
+    // سلايد طبقات نقي: الواردة تنزلق بكامل عرضها فوق الخارجة التي تتراجع ثلث العرض بلا فجوة سوداء.
     val sign = if (direction >= 0) 1 else -1
-    val outMs = 90
-    val inMs = 210
-    val outgoing = fadeOut(
-        animationSpec = tween(outMs, easing = KararTokens.Motion.Fluid)
-    ) + scaleOut(
-        animationSpec = tween(outMs, easing = KararTokens.Motion.Fluid),
-        targetScale = 0.96f
+    val incoming = slideInHorizontally(
+        animationSpec = tween<IntOffset>(durationMillis = 280, easing = KararTokens.Motion.Fluid),
+        initialOffsetX = { sign * it }
     )
-    val incoming = fadeIn(
-        animationSpec = tween(inMs, delayMillis = outMs, easing = KararTokens.Motion.Fluid)
-    ) + slideInHorizontally(
-        animationSpec = tween(inMs, delayMillis = outMs, easing = KararTokens.Motion.Fluid)
-    ) { sign * it / 16 } + scaleIn(
-        animationSpec = tween(inMs, delayMillis = outMs, easing = KararTokens.Motion.Fluid),
-        initialScale = 0.98f
+    val outgoing = slideOutHorizontally(
+        animationSpec = tween<IntOffset>(durationMillis = 300, easing = KararTokens.Motion.Fluid),
+        targetOffsetX = { -sign * it / 3 }
     )
     return ContentTransform(
         targetContentEnter = incoming,
         initialContentExit = outgoing,
         targetContentZIndex = 1f,
-        sizeTransform = null
+        sizeTransform = androidx.compose.animation.SizeTransform(clip = false)
     )
 }
 

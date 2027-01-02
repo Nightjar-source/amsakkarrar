@@ -1227,13 +1227,31 @@ private fun PrayerCard(
             )
         }
         if (tomorrow) {
-            Text(
-                text = "(غداً)",
-                color = if (active) OnSky.gold else ink.accent,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (active) OnSky.gold.copy(alpha = 0.22f)
+                        else Color(0xCC0F172A)
+                    )
+                    .border(
+                        width = 0.7.dp,
+                        color = if (active) OnSky.gold.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f),
+                        shape = CircleShape
+                    )
+                    .padding(horizontal = 7.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "غداً",
+                    color = if (active) OnSky.gold else Color(0xFFFDE047),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
