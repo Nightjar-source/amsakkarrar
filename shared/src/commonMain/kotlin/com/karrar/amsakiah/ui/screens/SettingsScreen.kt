@@ -1,7 +1,12 @@
 ﻿package com.karrar.amsakiah.ui.screens
 
 import kotlin.math.roundToInt
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -28,7 +33,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1134,26 +1141,47 @@ private fun HeroAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
+            .heightIn(min = 38.dp)
+            .pressScale(interactionSource, 0.94f)
             .clip(RoundedCornerShape(14.dp))
             .background(container)
             .border(1.dp, border, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(5.dp))
-        Text(
-            text = text,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false
-        )
+        AnimatedContent(
+            targetState = text,
+            transitionSpec = {
+                (
+                    slideInVertically(animationSpec = motionSpatialFluid()) { it / 2 } +
+                        fadeIn(animationSpec = motionEffects())
+                    ).togetherWith(
+                    slideOutVertically(animationSpec = motionSpatialFluid()) { -it / 2 } +
+                        fadeOut(animationSpec = motionEffects())
+                ).using(SizeTransform(clip = false))
+            },
+            label = "hero-action-label"
+        ) { current ->
+            Text(
+                text = current,
+                color = color,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -1475,18 +1503,33 @@ private fun DstSegmentedRow(current: String, onChange: (String) -> Unit) {
     ) {
         DST_MODES.forEach { (id, label) ->
             val selected = current == id
+            val dstSource = remember(id) { MutableInteractionSource() }
+            val dstBg by animateColorAsState(
+                targetValue = if (selected) Color(0xFF7DD3FC) else Color.Transparent,
+                animationSpec = motionEffects(),
+                label = "dst-mode-bg"
+            )
+            val dstText by animateColorAsState(
+                targetValue = if (selected) Color(0xFF062033) else KararColors.TextSecondary,
+                animationSpec = motionEffects(),
+                label = "dst-mode-text"
+            )
             Box(
                 Modifier
                     .weight(1f)
+                    .height(32.dp)
+                    .pressScale(dstSource, 0.94f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) Color(0xFF7DD3FC) else Color.Transparent)
-                    .clickable { onChange(id) }
-                    .padding(vertical = 7.dp),
+                    .background(dstBg)
+                    .clickable(
+                        interactionSource = dstSource,
+                        indication = null
+                    ) { onChange(id) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     label,
-                    color = if (selected) Color(0xFF062033) else KararColors.TextSecondary,
+                    color = dstText,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -1697,42 +1740,50 @@ private fun ThemeModeRow(
                     )
                     Row(
                         modifier = Modifier
-                            .pressScale(modeSource, 0.92f)
+                            .height(32.dp)
+                            .pressScale(modeSource, 0.93f)
                             .clip(RoundedCornerShape(50))
                             .background(bg)
                             .clickable(
                                 interactionSource = modeSource,
                                 indication = null
                             ) { onChange(mode) }
-                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             icon,
                             contentDescription = ThemeMode.label(mode),
                             tint = tint,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         AnimatedVisibility(
                             visible = selected,
                             enter = expandHorizontally(
-                                animationSpec = tween(durationMillis = 220, easing = KararTokens.Motion.Fluid),
-                                expandFrom = Alignment.Start
+                                animationSpec = motionSpatialFluid(),
+                                expandFrom = Alignment.Start,
+                                clip = true
                             ) + fadeIn(motionEffects()),
                             exit = shrinkHorizontally(
-                                animationSpec = tween(durationMillis = 200, easing = KararTokens.Motion.Fluid),
-                                shrinkTowards = Alignment.Start
+                                animationSpec = motionSpatialFluid(),
+                                shrinkTowards = Alignment.Start,
+                                clip = true
                             ) + fadeOut(motionEffects())
                         ) {
-                            Text(
-                                ThemeMode.label(mode),
-                                color = KararColors.OnGold,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxHeight(),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    ThemeMode.label(mode),
+                                    color = tint,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(start = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
